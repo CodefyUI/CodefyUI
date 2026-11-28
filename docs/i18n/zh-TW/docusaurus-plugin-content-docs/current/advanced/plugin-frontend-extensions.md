@@ -11,7 +11,7 @@ description: 隨外掛包附上一個 JavaScript bundle，讓外掛能新增 UI 
 :::note 可用性
 前端擴充功能自 CodefyUI **1.3.0** 起內建。請執行 `cdui --version` 確認；若顯示更舊的版本，請執行 `cdui update`。
 
-停靠面板、工具列按鈕、執行事件與執行歷史介面（`api.runs`）需要 **apiVersion 3**（CodefyUI 2.0.0 起）；`graph.getView` 需要 **apiVersion 4**（CodefyUI 2.3.0 起）；`api.workspace` 與六個代理畫布操作需要 **apiVersion 5**（CodefyUI 2.5.0 起）；側欄（`dock: "side"`）與 `ui.setPanelOpen` / `ui.isPanelOpen` 需要 **apiVersion 6**（CodefyUI 3.3.0 起）。使用前請先檢查功能版本，詳見 [API 版本](#api-versions)。
+停靠面板、工具列按鈕、執行事件與執行歷史介面（`api.runs`）需要 **apiVersion 3**（CodefyUI 2.0.0 起）；`graph.getView` 需要 **apiVersion 4**（CodefyUI 2.3.0 起）；`api.workspace` 與六個代理畫布操作需要 **apiVersion 5**（CodefyUI 2.5.0 起）；側欄（`dock: "side"`）與 `ui.setPanelOpen` / `ui.isPanelOpen` 需要 **apiVersion 6**（CodefyUI 3.3.0 起）；`workspace.saveGraph` / `openSavedGraph` 與分頁列的 `unsaved` / `savedGraph` 需要 **apiVersion 7**（CodefyUI 3.5.0 起）。使用前請先檢查功能版本，詳見 [API 版本](#api-versions)。
 :::
 
 ## API 版本 {/* #api-versions */}
@@ -26,6 +26,7 @@ description: 隨外掛包附上一個 JavaScript bundle，讓外掛能新增 UI 
 | 4 | 2.3.0 | `graph.getView`——使用者正在看圖表的哪一層 |
 | 5 | 2.5.0 | `workspace.*`——分頁、快照與比較後寫入；`move_node`、`set_segment` / `remove_segment`、`add_note` / `update_note`、`set_node_meta` |
 | 6 | 3.3.0 | `dock: "side"` 側欄面板與 `side` 尺寸選項；`ui.setPanelOpen` / `ui.isPanelOpen` |
+| 7 | 3.5.0 | `workspace.saveGraph` / `openSavedGraph`；每個分頁列的 `unsaved` 與 `savedGraph`；節點定義的 `dynamic_ports`；操作結果的 `removed_edge_ids` |
 
 使用超過外掛最低需求版本的新功能前，請先檢查目前的 API 版本，並在版本不足時降級處理，不要直接拋出錯誤：
 
@@ -227,7 +228,7 @@ const remove = api.ui.addToolbarButton({
 | 方法 | 簽名 | 說明 |
 |------|------|------|
 | `getGraph` | `() => SerializedGraph` | 回傳**完整**圖表，包括節點、邊、參數、`subgraphs` 中的區塊定義，以及圖表指定裝置時的 `settings`。不論使用者目前開啟哪一層，這個方法一律回傳頂層圖表。請視為唯讀；詳見下文。 |
-| `getNodeDefinitions` | `() => NodeDefinition[]` | 回傳完整的節點面板：型別、連接埠 schema、參數 schema。 |
+| `getNodeDefinitions` | `() => NodeDefinition[]` | 回傳完整的節點面板：型別、連接埠 schema、參數 schema。**apiVersion 7：** port 由參數決定的節點（`PythonScript`、`Split`、`ComposeTransform`、`Switch`）帶有 `dynamic_ports: { inputs?, outputs? }`，每一邊是 `{ count_param, prefix, first_index, min, max, types_param?, fixed?, grows_on_connect? }`：port 名稱是 `prefix` 加上從 `first_index` 起算的編號，數量由 `count_param` 決定。它的 `inputs` / `outputs` 是預設參數下的 port。 |
 | `applyOperations` | `(ops: GraphOp[]) => ApplyResult` | **同步**套用一批圖表操作（直接回傳結果，非 Promise）。整個批次最多建立**一個復原步驟**，並套用至使用者目前開啟的畫布——參見[使用者正在看哪一層](#which-level-the-user-is-looking-at)。 |
 | `onGraphChanged` | `(callback: () => void) => () => void` | 訂閱圖表變更事件，包括使用者進入或離開區塊。callback 不帶參數；請在其中呼叫 `getGraph()` 取得內容。回傳取消訂閱函式。 |
 | `getView` | `() => GraphView` | **apiVersion 4。** 唯讀：使用者正在看圖表的哪一層。 |
@@ -241,7 +242,7 @@ const remove = api.ui.addToolbarButton({
 | `op` | 欄位 | 說明 |
 |------|------|------|
 | `"add_node"` | `node_type: string`、`ref?: string`、`params?: Record<string, unknown>`、`position?: { x: number; y: number }` | 新增指定類型的節點。`ref` 是呼叫端自選的別名，同一批次中後續操作可用它代替產生的節點 id。`position` 預設為錯落排列。 |
-| `"connect"` | `source: string`、`source_handle: string`、`target: string`、`target_handle: string` | 連接一個輸出 handle 到一個輸入 handle。`source`/`target` 接受節點 id 或先前 `add_node` 的 `ref`。觸發邊請用 `source_handle: "trigger"`。一個輸入只接一個來源：`target_handle` 已經有邊時會被取代，`replaced_edge_ids` 會列出它。同一對 handle 連兩次會失敗。 |
+| `"connect"` | `source: string`、`source_handle: string`、`target: string`、`target_handle: string` | 連接一個輸出 handle 到一個輸入 handle。`source`/`target` 接受節點 id 或先前 `add_node` 的 `ref`。觸發邊請用 `source_handle: "trigger"`。一個輸入只接一個來源：`target_handle` 已經有邊時會被取代，`replaced_edge_ids` 會列出它。同一對 handle 連兩次會失敗。由參數產生的 port（`output_ports: 2` 之後 `PythonScript` 的 `out2`、`Split` 的 `chunk_3`）以節點目前的狀態檢查，包括同一批次較早的 `set_params` 或 `add_node`；接到 `Switch` 最後一個輸入時會像畫布一樣再多一個輸入。`set_params` 拿掉 port 時，接在上面的線會像畫布一樣一起移除，並列在 `removed_edge_ids`（apiVersion 7）。 |
 | `"set_params"` | `node_id: string`、`params: Record<string, unknown>` | 將參數值合併進節點。 |
 | `"remove_node"` | `node_id: string` | 移除節點及所有與其相連的邊。 |
 | `"remove_edge"` | `source: string`、`target: string`、`source_handle?: string`、`target_handle?: string` | 中斷兩節點間相符的邊。 |
@@ -264,6 +265,7 @@ interface OpResult {
   node_id?: string;   // 解析出的節點 id，凡是建立或修改節點的操作都會帶；remove_node 不帶
   segment_id?: string; // apiVersion 5：set_segment 建立或取代的那個 id
   replaced_edge_ids?: string[]; // connect 在已有連線的輸入上取代掉的邊
+  removed_edge_ids?: string[];  // apiVersion 7：set_params 拿掉 port 時一起移除的線
 }
 
 interface ApplyResult {
@@ -334,6 +336,35 @@ api.graph.applyOperations(ops);
 | `snapshot` | `(tabId?) => WorkspaceSnapshot` | 回傳分頁識別資訊、即時 `view` 與完整圖表。省略 id 時使用作用中分頁；id 不存在時回傳 `{ error: "unknown_tab" }`，不會拋出錯誤。 |
 | `applyOperations` | `(request) => WorkspaceApplyResult` | 對指定分頁套用一個批次，可選擇只在版本號仍相符時才寫入，也可選擇全有全無。 |
 | `onChanged` | `(callback) => () => void` | 訂閱所有分頁的分頁與文件變更。回傳一個取消訂閱函式。 |
+| `saveGraph` | `(request?) => Promise<WorkspaceSaveResult>` | **apiVersion 7。** 用工具列 Save 的方式儲存分頁，不開對話框。見[儲存與開啟已存檔的圖](#saving-and-opening-saved-graphs)。 |
+| `openSavedGraph` | `(name, options?) => Promise<WorkspaceOpenSavedResult>` | **apiVersion 7。** 用 Graphs 面板點一列的方式開啟已存檔的圖。 |
+
+#### 儲存與開啟已存檔的圖 {/* #saving-and-opening-saved-graphs */}
+
+需要 `api.apiVersion >= 7`。`workspace.tabs()` 的每一列與每次成功的 `snapshot()` 另外帶有：
+
+- `unsaved: boolean`：關閉這個分頁會不會遺失內容。判斷方式和分頁的關閉確認相同：開啟或上次存檔之後文件有沒有變動。
+- `savedGraph: { name: string; file: string } | null`：分頁綁定的已存檔圖（它的 Save 會寫到那裡），從沒存過的分頁（範例、匯入、新畫布）是 `null`。`file` 就是 `/api/agent/context` 列出的檔名。不叫 `graph`，是因為 `snapshot()` 已經用這個名稱表示文件本身。
+
+`workspace.saveGraph(request?)` 用和工具列 Save 完全相同的方式儲存分頁：同樣的序列化、分頁標成已儲存、Graphs 面板與 Source Control 跟著更新、同樣的跨專案防呆（不會把另一個專案的分頁存進這個專案）、同樣的成功提示。它不開任何對話框，所以呼叫前請先讓使用者看到要寫入的內容。`request` 是 `{ tabId?, name?, overwrite? }`：
+
+- 已綁定的分頁沒給 `name`：原地儲存；
+- 給了和綁定的圖不同的 `name`：另存成新圖，並把分頁改綁到它；
+- 沒綁定的分頁沒給 `name`：`needs_name`；
+- `name` 已經是另一張圖的名稱：`exists`（訊息會寫出是哪張圖），除非 `overwrite: true`。
+
+回傳 `{ ok: true, tabId, name, file, created }` 或 `{ ok: false, code, message }`，不會丟例外。`code` 為 `unknown_tab`、`read_only`、`editing_subgraph`（使用者在那個分頁裡進入了區塊）、`needs_name`、`invalid_name`（一行 1 到 120 個字元，至少有一個字母或數字）、`exists`、`cross_project`、`project_changed`（另一個視窗切換了伺服器的專案）或 `failed`。
+
+`workspace.openSavedGraph(name, options?)` 用和點 Graphs 面板一列相同的方式開啟已存檔的圖：用檔名，或用只有一張圖使用的標題。它會開一個綁定到那張圖的分頁；已經有分頁開著它時，切到那個分頁，不重新讀檔。`options.activate` 預設為 `true`；設為 `false` 時使用者留在原本的分頁。回傳 `{ ok: true, tabId, alreadyOpen }` 或 `{ ok: false, code, message }`，`code` 為 `not_found`、`unreadable`、`too_many_tabs` 或 `failed`。
+
+```js
+if (api.apiVersion >= 7) {
+  const saved = await api.workspace.saveGraph({ name: 'iris-mlp' });
+  if (!saved.ok && saved.code === 'exists') {
+    // 先問使用者，再呼叫：api.workspace.saveGraph({ name: 'iris-mlp', overwrite: true })
+  }
+}
+```
 
 #### 版本號 {/* #revisions */}
 
@@ -679,7 +710,7 @@ interface RunMetricPoint {
 
 | 方法 | 簽名 | 說明 |
 |------|------|------|
-| `fetch` | `(path: string, init?: RequestInit) => Promise<Response>` | 參數與瀏覽器的 `fetch` 相同。POST、PUT、PATCH 與 DELETE 會加上 session token 標頭 `X-CodefyUI-Token`（GET、HEAD 與 OPTIONS 原樣送出）；收到 `403` 時會重新讀取 token，若伺服器在此期間重新啟動過就重試一次。session token 只會送往編輯器本身的 origin：送往其他 origin 的 POST、PUT、PATCH 或 DELETE 會被拒絕，不會送出任何 request，promise 會以 `TypeError` 失敗。呼叫其他伺服器請使用 `window.fetch`。所有對 CodefyUI 後端的呼叫都應使用此方法，並傳入路徑，例如 `/api/llm/chat`。 |
+| `fetch` | `(path: string, init?: RequestInit) => Promise<Response>` | 參數與瀏覽器的 `fetch` 相同。POST、PUT、PATCH 與 DELETE 會加上 session token 標頭 `X-CodefyUI-Token`（GET、HEAD 與 OPTIONS 原樣送出，只有送往編輯器本身 `/api/agent/...` 的 GET 會附上 token，因為那些路由需要它）；收到 `403` 時會重新讀取 token，若伺服器在此期間重新啟動過就重試一次。session token 只會送往編輯器本身的 origin：送往其他 origin 的 POST、PUT、PATCH 或 DELETE 會被拒絕，不會送出任何 request，promise 會以 `TypeError` 失敗。呼叫其他伺服器請使用 `window.fetch`。所有對 CodefyUI 後端的呼叫都應使用此方法，並傳入路徑，例如 `/api/llm/chat`。 |
 
 ### `api.storage` — 命名空間鍵值儲存 {/* #apistorage--namespaced-key-value-store */}
 
