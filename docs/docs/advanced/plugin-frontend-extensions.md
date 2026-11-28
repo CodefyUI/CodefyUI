@@ -11,7 +11,7 @@ A plugin pack can ship a JavaScript bundle alongside its Python nodes. When the 
 :::note Availability
 Frontend extensions are in CodefyUI **1.3.0** and later. Check `cdui --version`; if it reports an older version, run `cdui update`.
 
-Dock panels, toolbar buttons, execution events and the runs facade need **apiVersion 3** (CodefyUI 2.0.0 and later); `graph.getView` needs **apiVersion 4** (CodefyUI 2.3.0 and later); `api.workspace` and the six agent canvas operations need **apiVersion 5** (CodefyUI 2.5.0 and later); the side dock (`dock: "side"`) and `ui.setPanelOpen` / `ui.isPanelOpen` need **apiVersion 6** (CodefyUI 3.3.0 and later). Feature-check before you use them — see [API versions](#api-versions).
+Dock panels, toolbar buttons, execution events and the runs facade need **apiVersion 3** (CodefyUI 2.0.0 and later); `graph.getView` needs **apiVersion 4** (CodefyUI 2.3.0 and later); `api.workspace` and the six agent canvas operations need **apiVersion 5** (CodefyUI 2.5.0 and later); the side dock (`dock: "side"`) and `ui.setPanelOpen` / `ui.isPanelOpen` need **apiVersion 6** (CodefyUI 3.3.0 and later); `workspace.saveGraph` / `openSavedGraph` and the tab rows' `unsaved` / `savedGraph` need **apiVersion 7** (CodefyUI 3.5.0 and later). Feature-check before you use them — see [API versions](#api-versions).
 :::
 
 ## API versions
@@ -26,6 +26,7 @@ Dock panels, toolbar buttons, execution events and the runs facade need **apiVer
 | 4 | 2.3.0 | `graph.getView` — which level of the graph the user is looking at |
 | 5 | 2.5.0 | `workspace.*` — tabs, snapshots and compare-and-swap writes; `move_node`, `set_segment` / `remove_segment`, `add_note` / `update_note`, `set_node_meta` |
 | 6 | 3.3.0 | `dock: "side"` panels with `side` sizing options; `ui.setPanelOpen` / `ui.isPanelOpen` |
+| 7 | 3.5.0 | `workspace.saveGraph` / `openSavedGraph`; `unsaved` and `savedGraph` on every tab row; `dynamic_ports` on node definitions; `removed_edge_ids` on op results |
 
 Check it before reaching for anything newer than the version you require, and degrade rather than throw:
 
@@ -227,7 +228,7 @@ Re-adding an id replaces the button. The remove function you get back belongs to
 | Method | Signature | Description |
 |--------|-----------|-------------|
 | `getGraph` | `() => SerializedGraph` | Return the **whole** graph (nodes, edges, params, block definitions under `subgraphs`, and `settings` when the graph assigns a device) — always the top level, whatever the user has open. Treat it as read-only; see below. |
-| `getNodeDefinitions` | `() => NodeDefinition[]` | Return the full node palette: types, port schemas, param schemas. |
+| `getNodeDefinitions` | `() => NodeDefinition[]` | Return the full node palette: types, port schemas, param schemas. **apiVersion 7:** a node whose ports follow its params (`PythonScript`, `Split`, `ComposeTransform`, `Switch`) carries `dynamic_ports: { inputs?, outputs? }`, each `{ count_param, prefix, first_index, min, max, types_param?, fixed?, grows_on_connect? }`: the ports are `prefix` + index from `first_index`, for the count in `count_param`. Its `inputs` / `outputs` are the default params' ports. |
 | `applyOperations` | `(ops: GraphOp[]) => ApplyResult` | Apply a batch of graph operations **synchronously** (returns the result directly — not a Promise). The whole batch is committed as **at most one undo step**, and it applies to the canvas the user has open — see [Which level the user is looking at](#which-level-the-user-is-looking-at). |
 | `onGraphChanged` | `(callback: () => void) => () => void` | Subscribe to graph changes — including the user stepping into or out of a block. The callback takes no arguments; call `getGraph()` from it. Returns an unsubscribe function. |
 | `getView` | `() => GraphView` | **apiVersion 4.** Read-only: which level of the graph the user is looking at. |
@@ -241,7 +242,7 @@ All thirteen operation types share the property `op` (the discriminant string). 
 | `op` | Fields | Description |
 |------|--------|-------------|
 | `"add_node"` | `node_type: string`, `ref?: string`, `params?: Record<string, unknown>`, `position?: { x: number; y: number }` | Add a node of the given type. `ref` is a caller-chosen alias that later ops in the same batch can use in place of the generated node id. `position` defaults to a staggered layout. |
-| `"connect"` | `source: string`, `source_handle: string`, `target: string`, `target_handle: string` | Connect an output handle to an input handle. `source`/`target` accept a node id or a `ref` from an earlier `add_node`. Use `source_handle: "trigger"` for a trigger edge. An input takes one source: when `target_handle` already has an edge, it is replaced and `replaced_edge_ids` names it. Connecting the same two handles twice fails. |
+| `"connect"` | `source: string`, `source_handle: string`, `target: string`, `target_handle: string` | Connect an output handle to an input handle. `source`/`target` accept a node id or a `ref` from an earlier `add_node`. Use `source_handle: "trigger"` for a trigger edge. An input takes one source: when `target_handle` already has an edge, it is replaced and `replaced_edge_ids` names it. Connecting the same two handles twice fails. Ports a node's params create (a `PythonScript`'s `out2` after `output_ports: 2`, a `Split`'s `chunk_3`) are checked against the node as it is now, including a `set_params` or `add_node` earlier in the same batch; a wire onto a `Switch`'s last input adds another, as on the canvas. A `set_params` that removes ports removes the wires on them, as the canvas does, and lists their ids in `removed_edge_ids` (apiVersion 7). |
 | `"set_params"` | `node_id: string`, `params: Record<string, unknown>` | Merge parameter values into a node. |
 | `"remove_node"` | `node_id: string` | Remove a node and all edges connected to it. |
 | `"remove_edge"` | `source: string`, `target: string`, `source_handle?: string`, `target_handle?: string` | Disconnect matching edge(s) between two nodes. |
@@ -264,6 +265,7 @@ interface OpResult {
   node_id?: string;   // resolved node id, from ops that create or edit one; not remove_node
   segment_id?: string; // apiVersion 5: the id set_segment created or replaced
   replaced_edge_ids?: string[]; // the edges connect replaced on an input that already had one
+  removed_edge_ids?: string[];  // apiVersion 7: the wires set_params removed with the ports it took away
 }
 
 interface ApplyResult {
@@ -334,6 +336,35 @@ Requires `api.apiVersion >= 5`. On an older editor `api.workspace` is `undefined
 | `snapshot` | `(tabId?) => WorkspaceSnapshot` | A tab's identity, live `view`, and whole graph. No id means the active tab. An unknown id returns `{ error: "unknown_tab" }` rather than throwing. |
 | `applyOperations` | `(request) => WorkspaceApplyResult` | Apply a batch to a named tab, optionally only if its revision still matches, optionally all-or-nothing. |
 | `onChanged` | `(callback) => () => void` | Subscribe to tab and document changes across every tab. Returns an unsubscribe function. |
+| `saveGraph` | `(request?) => Promise<WorkspaceSaveResult>` | **apiVersion 7.** Save a tab as the toolbar's Save does, without dialogs. See [Saving and opening saved graphs](#saving-and-opening-saved-graphs). |
+| `openSavedGraph` | `(name, options?) => Promise<WorkspaceOpenSavedResult>` | **apiVersion 7.** Open a saved graph as a Graphs panel row does. |
+
+#### Saving and opening saved graphs
+
+Requires `api.apiVersion >= 7`. Every `workspace.tabs()` row and every successful `snapshot()` also carries:
+
+- `unsaved: boolean`: closing the tab would lose work. It is the same test the tab's close confirm makes: the document changed since it was opened or last saved.
+- `savedGraph: { name: string; file: string } | null`: the saved graph the tab is bound to, where its Save writes, or `null` for a tab never saved (an example, an import, a new canvas). `file` is the stem `/api/agent/context` lists. It is not called `graph` because `snapshot()` already uses that name for the document.
+
+`workspace.saveGraph(request?)` saves a tab exactly as the toolbar's Save does: the same serialization, the tab marked saved, the Graphs panel and Source Control updated, the guard that never saves a tab from another project into this one, and the same success toast. It opens no dialog, so show the user what is about to be written before you call it. `request` is `{ tabId?, name?, overwrite? }`:
+
+- no `name` on a bound tab: save in place;
+- a `name` different from the bound graph's: save as a new graph and bind the tab to it;
+- no `name` on an unbound tab: `needs_name`;
+- a `name` another graph already has: `exists` (the message names that graph), unless `overwrite: true`.
+
+It answers `{ ok: true, tabId, name, file, created }` or `{ ok: false, code, message }`, never throwing. `code` is one of `unknown_tab`, `read_only`, `editing_subgraph` (the user is inside a block in that tab), `needs_name`, `invalid_name` (1 to 120 characters on one line with a letter or digit), `exists`, `cross_project`, `project_changed` (another window switched the server's project) and `failed`.
+
+`workspace.openSavedGraph(name, options?)` opens a saved graph as a click on its Graphs panel row does: by file stem, or by a title only one graph has. It opens a tab bound to the graph, or, when a tab already holds it, raises that tab without re-reading it. `options.activate` defaults to `true`; with `false` the user stays on their tab. It answers `{ ok: true, tabId, alreadyOpen }` or `{ ok: false, code, message }` with `code` one of `not_found`, `unreadable`, `too_many_tabs` and `failed`.
+
+```js
+if (api.apiVersion >= 7) {
+  const saved = await api.workspace.saveGraph({ name: 'iris-mlp' });
+  if (!saved.ok && saved.code === 'exists') {
+    // Ask the user, then: api.workspace.saveGraph({ name: 'iris-mlp', overwrite: true })
+  }
+}
+```
 
 #### Revisions
 
@@ -679,7 +710,7 @@ It is deliberately **read-only in this version**. There is no `submit` and no `c
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `fetch` | `(path: string, init?: RequestInit) => Promise<Response>` | The browser `fetch` with the same arguments. On POST, PUT, PATCH and DELETE it adds the session token header `X-CodefyUI-Token` (GET, HEAD and OPTIONS go out unchanged); after a `403` it reads the token again and retries once if the server has restarted since. The token goes only to the editor's own origin: a POST, PUT, PATCH or DELETE to any other origin is refused (the promise rejects with a `TypeError` and nothing is sent), so call `window.fetch` for other servers. Use this for all calls to the CodefyUI backend, addressed by a path such as `/api/llm/chat`. |
+| `fetch` | `(path: string, init?: RequestInit) => Promise<Response>` | The browser `fetch` with the same arguments. On POST, PUT, PATCH and DELETE it adds the session token header `X-CodefyUI-Token` (GET, HEAD and OPTIONS go out unchanged, except a GET to the editor's own `/api/agent/...`, which carries the token because those routes require it); after a `403` it reads the token again and retries once if the server has restarted since. The token goes only to the editor's own origin: a POST, PUT, PATCH or DELETE to any other origin is refused (the promise rejects with a `TypeError` and nothing is sent), so call `window.fetch` for other servers. Use this for all calls to the CodefyUI backend, addressed by a path such as `/api/llm/chat`. |
 
 ### `api.storage` — namespaced key-value store
 

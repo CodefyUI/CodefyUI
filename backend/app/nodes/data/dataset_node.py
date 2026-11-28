@@ -57,6 +57,58 @@ class DatasetNode(BaseNode):
         return data_dir
 
     @classmethod
+    def _dataset_root(cls, data_dir: str, name: str, split: str) -> tuple[str, bool]:
+        """``(root, bundled)``: where this dataset is read from (round 6 H0b).
+
+        The project's (or ``data_dir``'s) copy when it has the dataset's
+        files; else the copy the install bundles (``backend/data/MNIST``),
+        read in place with ``download=False`` so nothing is ever written
+        into the install; else ``data_dir`` as resolved today, where
+        torchvision downloads it. Before this, project mode always used
+        ``<project>/assets/data``, so the first quick-start example needed a
+        network download on a fresh install.
+
+        The bundled copy is considered only for a relative ``data_dir`` --
+        any relative one in project mode, which maps them all to
+        ``assets/data``, and the default ``./data`` otherwise (a server not
+        started from ``backend/``). An absolute ``data_dir`` is honoured.
+        """
+        from pathlib import Path, PurePosixPath
+
+        from ...config import settings
+        from ...core.data_paths import bundled_dataset_names, bundled_dataset_root
+
+        resolved = cls._resolve_data_dir(data_dir)
+        if Path(data_dir).is_absolute():
+            return resolved, False
+        default_spelling = PurePosixPath(str(data_dir).replace("\\", "/")) == PurePosixPath("data")
+        if settings.PROJECT_DIR is None and not default_spelling:
+            return resolved, False
+        if cls._has_files(name, split, resolved):
+            return resolved, False
+        bundled = str(bundled_dataset_root())
+        if name in bundled_dataset_names() and cls._has_files(name, split, bundled):
+            return bundled, True
+        return resolved, False
+
+    @classmethod
+    def _has_files(cls, name: str, split: str, root: str) -> bool:
+        """Whether *root* holds *name*'s files (every owned path exists, and
+        a directory is not empty). Unknown layout: False."""
+        try:
+            owned = cls._owned_paths(name, split, root)
+        except Exception:
+            return False
+        if not owned:
+            return False
+        for path in owned:
+            if not path.exists():
+                return False
+            if path.is_dir() and not any(path.iterdir()):
+                return False
+        return True
+
+    @classmethod
     def _owned_paths(cls, name: str, split: str, root: str) -> list[Any] | None:
         """Where *name*'s files live under *root*, or None if unknown (#259).
 
@@ -140,7 +192,7 @@ class DatasetNode(BaseNode):
         name = str(params.get("name", "MNIST") or "MNIST")
         split = str(params.get("split", "train") or "train")
         try:
-            resolved = cls._resolve_data_dir(data_dir)
+            resolved, _bundled = cls._dataset_root(data_dir, name, split)
             owned = cls._owned_paths(name, split, resolved)
         except Exception:
             # Includes a torchvision import failure. A fingerprint answers
@@ -224,7 +276,8 @@ class DatasetNode(BaseNode):
 
         name = params.get("name", "MNIST")
         split = params.get("split", "train")
-        data_dir = self._resolve_data_dir(params.get("data_dir", "./data"))
+        data_dir, bundled = self._dataset_root(
+            str(params.get("data_dir", "./data") or "./data"), str(name), str(split))
 
         is_train = split == "train"
 
@@ -260,7 +313,9 @@ class DatasetNode(BaseNode):
 
         kwargs: dict[str, Any] = {
             "root": data_dir,
-            "download": True,
+            # Never into the install: a bundled copy is read in place, and
+            # the install directory may be read-only.
+            "download": not bundled,
             # Through ``seeded_for_node`` rather than raw: an augmenting
             # chain gets the reproducibility wrapper here, which is the one
             # place that decision is made for a dataset this node builds.

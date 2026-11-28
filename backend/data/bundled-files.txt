@@ -1,0 +1,22 @@
+# Every file the install bundles under backend/data (core.data_paths.
+# bundled_files). Kept equal to `git ls-files backend/data` by
+# tests/test_bundled_data.py; regenerate it when a bundled file is added.
+data/MNIST/raw/t10k-images-idx3-ubyte
+data/MNIST/raw/t10k-images-idx3-ubyte.gz
+data/MNIST/raw/t10k-labels-idx1-ubyte
+data/MNIST/raw/t10k-labels-idx1-ubyte.gz
+data/MNIST/raw/train-images-idx3-ubyte
+data/MNIST/raw/train-images-idx3-ubyte.gz
+data/MNIST/raw/train-labels-idx1-ubyte
+data/MNIST/raw/train-labels-idx1-ubyte.gz
+data/bundled-files.txt
+data/images/test_digit.png
+data/samples/digits.csv
+data/samples/iris.csv
+data/samples/mix/facts.txt
+data/samples/mix/stories.txt
+data/samples/rag/01-what-is-codefyui.md
+data/samples/rag/02-nodes-and-edges.md
+data/samples/rag/03-training-basics.md
+data/samples/rag/04-embeddings-and-rag.md
+data/samples/rag/05-optional-packs.md

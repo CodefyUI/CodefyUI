@@ -1075,6 +1075,15 @@ export interface GraphSaveResult {
  * dialog. Nothing is lost by it -- this class is identified by `instanceof`,
  * never by its `name`, and the message below carries the stem for a log.
  */
+/** A write refused because another window switched the server's project. */
+export class ProjectChangedError extends Error {
+  constructor(message: string) {
+    super(message);
+    Object.setPrototypeOf(this, ProjectChangedError.prototype);
+    this.name = 'ProjectChangedError';
+  }
+}
+
 export class GraphExistsError extends Error {
   constructor(
     /**
@@ -1129,6 +1138,15 @@ export async function saveGraph(
     if (res.status === 409) {
       const body = await res.json().catch(() => null);
       const detail = (body as { detail?: unknown } | null)?.detail;
+      // Another window switched the server to a different project: this
+      // window's save would land in it, and was refused.
+      if (
+        typeof detail === 'object' && detail !== null
+        && (detail as { code?: unknown }).code === 'project_changed'
+      ) {
+        const message = (detail as { message?: unknown }).message;
+        throw new ProjectChangedError(typeof message === 'string' ? message : 'project changed');
+      }
       if (
         typeof detail === 'object' &&
         detail !== null &&

@@ -6,14 +6,19 @@
  * changes.
  */
 import {
-  useTabStore, lastCommitOrigin, documentChanged,
+  useTabStore, lastCommitOrigin, documentChanged, tabHasUnsavedWork,
   type GraphDocument, type TabState,
 } from '../store/tabStore';
+import {
+  openWorkspaceSavedGraph, saveWorkspaceGraph,
+  type WorkspaceOpenSavedResult, type WorkspaceSaveRequest, type WorkspaceSaveResult,
+} from './workspaceGraphs';
 import { useNodeDefStore } from '../store/nodeDefStore';
 import { useToastStore } from '../store/toastStore';
 import type { ToastType } from '../store/toastStore';
 import { useUIStore } from '../store/uiStore';
 import { apiFetch } from '../api/_auth';
+import { isAgentFileWrite, noticeAgentFileWrite } from '../components/Projects/agentModsWrite';
 import {
   getRun, getRunMetrics, listRuns,
   type RunInfo as HostRunInfo, type RunListPage as HostRunListPage,
@@ -25,6 +30,7 @@ import { layoutAllTargetIds, layoutFitBounds, layoutTargetsChanged } from '../ut
 import { resolveUnboundDocument } from '../utils/openExample';
 import { subgraphViewPath } from '../utils/subgraph';
 import { MAX_WORKSPACE_GRAPH_BYTES, MAX_WORKSPACE_TABS } from '../utils/workspaceLimits';
+import { definitionsWithDynamicPorts } from '../utils/livePorts';
 import { applyGraphOps, type ApplyOutcome, type GraphOp, type OpResult } from './ops';
 import { registerNodeRenderer, type PluginNodeRenderer } from './nodeRenderers';
 import {
@@ -102,6 +108,10 @@ export interface WorkspaceTabInfo {
   active: boolean;
   /** This tab's live block-editing context, whether or not it is active. */
   view: GraphView;
+  /** apiVersion 7: closing it would ask -- `tabHasUnsavedWork`. */
+  unsaved: boolean;
+  /** apiVersion 7: the saved graph the tab is bound to, or null. */
+  savedGraph: { name: string; file: string } | null;
 }
 
 export type WorkspaceSnapshot =
@@ -239,7 +249,7 @@ export function currentGraphView(): GraphView {
 }
 
 export interface CodefyUIPluginAPI {
-  apiVersion: 6;
+  apiVersion: 7;
   pluginId: string;
   ui: {
     addFloatingWidget(opts: { id: string }): HTMLElement;
@@ -282,6 +292,10 @@ export interface CodefyUIPluginAPI {
     snapshot(tabId?: string): WorkspaceSnapshot;
     applyOperations(request: WorkspaceApplyRequest): WorkspaceApplyResult;
     onChanged(cb: (event: WorkspaceEvent) => void): () => void;
+    /** apiVersion 7: save a tab as the toolbar's Save does, without dialogs. */
+    saveGraph(request?: WorkspaceSaveRequest): Promise<WorkspaceSaveResult>;
+    /** apiVersion 7: open a saved graph as a Graphs panel row does. */
+    openSavedGraph(name: string, options?: { activate?: boolean }): Promise<WorkspaceOpenSavedResult>;
   };
   nodes: {
     /** Register a custom renderer for a node type's card body. Returns an unregister fn. */
@@ -321,6 +335,10 @@ function tabInfoOf(tab: TabState, activeTabId: string): WorkspaceTabInfo {
     source: tab.source,
     active: tab.id === activeTabId,
     view: graphViewOf(tab),
+    unsaved: tabHasUnsavedWork(tab),
+    savedGraph: tab.currentGraphFile
+      ? { name: tab.currentGraphName || tab.currentGraphFile, file: tab.currentGraphFile }
+      : null,
   };
 }
 
@@ -795,6 +813,18 @@ function warnIfUnknownNodeType(pluginId: string, nodeType: string): void {
   );
 }
 
+/** Whether *url* names this page's own `/api/agent/...`. */
+export function isOwnAgentRoute(url: unknown): boolean {
+  const raw = typeof Request !== 'undefined' && url instanceof Request ? url.url : String(url);
+  try {
+    const resolved = new URL(raw, document.baseURI);
+    return resolved.origin === window.location.origin
+      && resolved.pathname.startsWith('/api/agent/');
+  } catch {
+    return false;
+  }
+}
+
 export function buildPluginAPI(
   pluginId: string,
   getWidgetContainer: (id: string) => HTMLElement,
@@ -812,7 +842,7 @@ export function buildPluginAPI(
     // `ui.isPanelOpen`. Additive like every bump before it: a plugin checks
     // `api.apiVersion >= 6` before asking for a side panel, and an older
     // editor simply has neither member.
-    apiVersion: 6,
+    apiVersion: 7,
     pluginId,
     ui: {
       addFloatingWidget: ({ id }) => getWidgetContainer(id),
@@ -837,7 +867,7 @@ export function buildPluginAPI(
     },
     graph: {
       getGraph: () => useTabStore.getState().getSerializedGraph(),
-      getNodeDefinitions: () => useNodeDefStore.getState().definitions,
+      getNodeDefinitions: () => definitionsWithDynamicPorts(useNodeDefStore.getState().definitions),
       applyOperations: (ops) => commitGraphOperations(ops, pluginId),
       onGraphChanged: (cb) => {
         // Track the unsubscribe so the host can tear it down on a dev
@@ -871,6 +901,8 @@ export function buildPluginAPI(
         trackCleanup?.(unsubscribe);
         return unsubscribe;
       },
+      saveGraph: (request) => saveWorkspaceGraph(request),
+      openSavedGraph: (name, options) => openWorkspaceSavedGraph(name, options),
     },
     nodes: {
       registerRenderer: (nodeType, renderer) => {
@@ -904,7 +936,17 @@ export function buildPluginAPI(
       metrics: (id, name) => getRunMetrics(id, name),
     },
     http: {
-      fetch: (url, init) => apiFetch(url, init),
+      // A GET to this server's /api/agent/ (project files, data files) carries
+      // the session token too: those reads take it at route level, and the
+      // token only goes to this page's own origin (round 6 H5).
+      // A write into mods/ (`mods_consent_required: true`) is told to the
+      // editor at once: the chip's mods icon and a toast that opens the
+      // trust prompt (round 6, round 3). The plugin gets the response as is.
+      fetch: async (url, init) => {
+        const response = await apiFetch(url, init, { authenticate: isOwnAgentRoute(url) });
+        if (isAgentFileWrite(url, init)) void noticeAgentFileWrite(response.clone());
+        return response;
+      },
     },
     storage: {
       get: (key) => window.localStorage.getItem(ns(key)),

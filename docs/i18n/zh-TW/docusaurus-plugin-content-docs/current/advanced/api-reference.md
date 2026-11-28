@@ -371,6 +371,17 @@ run 會記錄兩項送出時的資訊；自 #344 起，另外記錄兩項實際�
 | `/api/llm/codex/status` | GET | open | 回報 OpenAI-Codex OAuth 登入狀態。 |
 | `/api/llm/codex/logout` | POST | token | 清除已儲存的 OpenAI-Codex OAuth token。 |
 
+**串流事件。** `/api/llm/chat` 回傳 server-sent events，每一行 `data:` 是一個 JSON 物件：
+
+- `{"type": "text_delta", "text"}`：回答的文字，邊產生邊送；
+- `{"type": "reasoning_delta", "text"}`：上游有送推理過程時的推理片段，來源是 OpenAI 相容端點的 `delta.reasoning`／`delta.reasoning_content`（Ollama、vLLM）、Codex 的 reasoning 事件、Anthropic 的 thinking delta。它不會出現在回答裡。用戶端可以在模型長時間推理時顯示它還在工作；不認得這個事件的用戶端會忽略它。`/api/llm/models` 以 `capabilities.reasoning_stream: true` 表示會送這個事件。
+- `{"type": "done", "message", "stop_reason", "usage"}`：最後一個事件，完整的工具呼叫在 `message.tool_calls`；
+- `{"type": "error", "message"}`：取代 `done`。
+
+**錯誤。** `error` 一定寫出例外類別與發生了什麼，例如 `upstream request failed: ReadTimeout: the endpoint sent no data for 600 seconds` 或 `ConnectError: cannot reach 127.0.0.1:11434`。伺服器 log 記一行類別、provider 與模型（不記金鑰與對話內容）。還沒收到回應的任何一個位元組就發生的傳輸層錯誤會自動重試一次；逾時，或已經收到資料之後的錯誤，不重試。
+
+**逾時。** 連線 10 秒。讀取逾時（上游最多可以多久不送任何資料）在 `custom` 端點是 600 秒（本機會先推理的模型在第一個字之前可能沉默好幾分鐘），其他 provider 是 120 秒。`CODEFYUI_LLM_READ_TIMEOUT`（秒）可以覆寫所有 provider，每個請求都會重新讀取。
+
 ## 代理技能與情境 {/* #agent-skills-and-context */}
 
 技能是什麼、從哪裡來，見[代理技能](./skills)。
@@ -383,7 +394,12 @@ run 會記錄兩項送出時的資訊；自 #344 起，另外記錄兩項實際�
 | `/api/skills/enabled` | PUT | token | `{id, enabled}`：啟用或停用技能，存在 `<user data>/skills/state.json`。 |
 | `/api/skills/install` | POST | token、loopback | `{source}`：伺服器磁碟上的資料夾或 `.zip` / `.tar.gz` / `.tgz`，或 HTTPS git URL（可加 `@ref` 與 `#子資料夾`）。把找到的每個技能安裝到 `user` 來源，回傳 `{installed: [...], skipped: [{name, code, message}]}`。來源被拒回 400 與 `{code, message, hint}`；找到的技能全部已安裝回 409 `exists`；另一個安裝進行中回 409 `busy`；伺服器不是綁定 loopback 時回 403 `remote_install_refused`，除非設定 `CODEFYUI_ALLOW_REMOTE_SKILL_INSTALL=1`。 |
 | `/api/skills/{id}` | DELETE | token、loopback | 刪除已安裝（`user`）的技能；連結進來的技能只移除連結。其他來源回 400，刪除後仍有殘留回 500 `delete_failed`，伺服器不是綁定 loopback 時與安裝一樣回 403。 |
-| `/api/agent/context` | GET | open | 給代理外掛的 `{project, instructions, skills}`：開啟中的專案（`dir`、`name`、`graphs`）或 `null`、專案的 `AGENTS.md`（`{path, content, truncated}`，超過 32 KB 截斷）或 `null`，以及使用中技能（已啟用、有效、未被蓋掉）的摘要。 |
+| `/api/agent/context` | GET | open | 給代理外掛的 `{project, instructions, skills}`：開啟中的專案或 `null`、專案的 `AGENTS.md`（`{path, content, truncated}`，超過 32 KB 截斷）或 `null`，以及使用中技能（已啟用、有效、未被蓋掉）的摘要。`project` 是 `{dir, name, graphs, git, graph_format, mods: {state, nodes}}`：是不是 git repo、新圖用 `"dir"` 還是 `"file"` 格式，以及 mods 的狀態與它註冊的 `project:` 節點類型。 |
+| `/api/agent/data-files` | GET | token | `{bundled, project, uploads, truncated}`：節點參數可以指到的所有資料檔，寫法就是參數接受的寫法。`bundled`：內建樣本（`data/samples/iris.csv`、`data/samples/rag` 資料夾）、內附影像的檔名（`test_digit.png`，`kind: "image"`）與內附資料集的 `Dataset` 名稱（`MNIST`，`kind: "dataset"`）。`project`：專案 `data/` 與 `assets/data/` 底下的檔案，用專案相對路徑。`uploads`：上傳區的檔案，用檔名。每筆是 `{path, size, kind}`，`kind` 為 `csv`、`text`、`dir`、`image`、`dataset` 或 `other`；CSV 另有 `columns`，小於 2 MB 時還有 `rows`。每組最多 200 筆，`truncated` 標出哪一組被截斷。 |
+| `/api/agent/files` | GET | token | `?path=`（專案相對路徑，用 `/` 分隔；根目錄留空）。資料夾：`{path, entries: [{path, kind, size}], truncated, omitted}`，只列一層、最多 500 筆，symlink 不列出、計入 `omitted`。檔案：`{path, content, sha256, truncated, size, binary}`，`content` 是 UTF-8 文字檔的前 64 KB（二進位檔為 null），`sha256` 是整個檔案的雜湊（超過 16 MB 為 null）。永遠不讀：`.git/`、dotenv 檔、其他隱藏路徑（`.gitignore`、`.gitattributes`、`.env.example` 與 `.github/` 除外），以及看起來像憑證的檔名（`*.pem`、`*.key`、`id_rsa*`、`credentials*`、`secret*`、`*token*.json` 等）：403 `path_not_readable`。路徑含 `..`、反斜線、`:` 或是絕對路徑：400 `invalid_path`。路徑上任何一段是 symlink：403。`data/samples/` 底下和讀檔節點一樣以內建樣本補上專案沒有的部分：專案沒有的檔案從安裝目錄讀取，帶 `bundled: true` 與 `read_only: true`；根目錄、`data` 與 `data/samples/...` 的列表會加上專案沒有的內建項目（`bundled: true`）。專案自己的檔案優先。 |
+| `/api/agent/files` | PUT | token | `{path, content, expected_sha256}`：寫入一個 UTF-8 文字檔（CRLF 存成 LF，最大 256 KB，不可有控制字元），回傳 `{path, sha256, created, mods_consent_required, agent_instructions}`。可寫入：`mods/nodes/<name>.py`、`mods/presets/<name>.json`（必須是合法 JSON）、`docs/**` 與 `notes/**`（`.md .txt .json .yaml .yml .csv`）、`data/**` 與 `assets/data/**`（`.csv .tsv .json .jsonl .txt .md .yaml .yml`，但不含 `data/samples/`），以及專案根目錄的 `<name>.md`；其他一律 403 `path_not_writable`。`expected_sha256` 是 compare-and-swap：`null` 表示檔案必須不存在，雜湊值表示檔案必須仍是那個內容；否則 409 `file_changed` 並附上 `current_sha256`。寫入是原子操作，不會跟隨 symlink。寫進 `mods/` 的檔案在載入前一定會請使用者確認信任，即使是你自己的專案（`mods_consent_required: true`）；寫入本身不執行任何東西。寫到根目錄的 `AGENTS.md` 時 `agent_instructions` 為 true，這個檔會進入之後每一次代理對話的 prompt。 |
+
+兩個 `files` 路由都需要有開啟的專案（否則 409 `no_project`）；這裡的 GET 也需要 session token，雖然 `auth_guard` 對其他 GET 不檢查。來自另一個專案視窗的讀寫回 409 `project_changed`。外掛用 `api.http.fetch` 呼叫，它會對同源的 `/api/agent/` 請求附上 token。在 Windows 上，資料夾的逐層檢查無法持有目錄 handle，所以檢查與改名之間被其他行程換成 symlink 的資料夾在那裡攔不到；Linux 與 macOS 上攔得到。
 
 ## 限制與錯誤 {/* #limits-and-errors */}
 

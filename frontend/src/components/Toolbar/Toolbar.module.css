@@ -112,6 +112,35 @@
   }
 }
 
+/* The same two moves under the Large text size (round 6 H7), at the widths
+   scaled by its 1.15: a media query measures the window in CSS pixels and
+   cannot see the font scale, so at Large the 1470px English toolbar wrapped
+   to two rows. The entries stay, in the File menu. */
+@media (max-width: 1839px) {
+  :global(html[data-font-size='large']) .ghost.wideOnly {
+    display: none;
+  }
+
+  :global(html[data-font-size='large']) .menuItem.narrowOnly {
+    display: block;
+  }
+}
+
+@media (max-width: 1609px) {
+  :global(html[data-font-size='large']) .ghost.wideOnlyMid {
+    display: none;
+  }
+
+  :global(html[data-font-size='large']) .menuItem.narrowOnlyMid {
+    display: block;
+  }
+
+  :global(html[data-font-size='large']) .deviceSelect {
+    max-width: 11rem;
+    text-overflow: ellipsis;
+  }
+}
+
 /* ----- Vertical separator -----
    Render this only as the last child of a .cluster, never as a direct child
    of .root. .root wraps, so a divider that is a root flex item of its own can

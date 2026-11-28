@@ -169,13 +169,7 @@ export async function saveActiveGraph(opts: { saveAs?: boolean } = {}): Promise<
     // A client cannot ask this question. It can only be told the answer.
   }
 
-  // The tab this save started on, re-read AFTER the dialogs above. `tab` is
-  // a snapshot from before them, and serializing it would throw away every
-  // edit the user made while the name dialog was open -- which is most of
-  // what they were doing with the seconds the dialog cost them. The live
-  // object is the one to save; the id is what keeps it the RIGHT one.
-  const liveStore = useTabStore.getState();
-  const liveTab = liveStore.tabs.find((tb) => tb.id === tab.id);
+  const liveTab = useTabStore.getState().tabs.find((tb) => tb.id === tab.id);
   if (liveTab === undefined) {
     // The tab was closed while the dialog was open, so there is no longer a
     // graph to write. Silently, and that is a decision rather than an
@@ -190,259 +184,308 @@ export async function saveActiveGraph(opts: { saveAs?: boolean } = {}): Promise<
   }
 
   try {
-    // `getSerializedGraphOf(liveTab)`, never `getSerializedGraph()`: the
-    // latter serializes the ACTIVE tab, which after a dialog is not
-    // necessarily the tab being saved.
-    //
-    // `subgraphs` (core#137) is NOT optional dressing: a collapsed block's
-    // instance node only stores `subgraph:<id>`, and the definition holding
-    // its inner nodes/edges lives solely in this list. Drop it here and the
-    // saved file keeps the instance while losing everything inside it —
-    // unrecoverably, since nothing else on disk has a copy. The bug was
-    // invisible in normal use because the tab's IndexedDB autosave DOES
-    // persist `subgraphs`, so blocks survived browser reloads and were only
-    // lost when the user did the deliberate, trust-building thing: Save.
-    const { nodes, edges, presets, segmentGroups, subgraphs, settings } =
-      liveStore.getSerializedGraphOf(liveTab);
-    // The revision these bytes are, for `markTabSaved` below (#596): the tab
-    // becomes "saved" at THIS revision, so an edit made while the request or
-    // the overwrite question is open keeps counting as unsaved.
-    const savedRevision = liveTab.revision;
-    // The request, in one place, because it is sent TWICE on the path that
-    // ends in an overwrite: once as itself, and once more with `overwrite`
-    // after the user has agreed to replace what the first attempt ran into.
-    // The canvas is read exactly ONCE, above, and both attempts carry those
-    // same bytes -- re-serializing between them would save whatever the user
-    // typed while the confirm was on screen, which is not the graph they were
-    // shown and agreed to overwrite with.
-    const post = (extra: { file?: string; overwrite?: boolean } = {}) =>
-      saveGraph({
-        nodes, edges, name: targetName,
-        // The address, and only when this tab is bound to one. An omitted
-        // `file` is the server's original behaviour -- the stem comes from the
-        // name -- which is what a graph named a moment ago at the prompt above
-        // is asking for. `name` above is the title in both cases, and the
-        // server never writes this field into the file.
-        ...(targetFile !== null ? { file: targetFile } : {}),
-        // From the live tab too: the description is edited in the Inspector,
-        // which is on screen the whole time the name dialog is not.
-        description: liveTab.description ?? '', presets, segmentGroups, subgraphs,
-        // Spelled out as `false`, never left off, and that is the handshake:
-        // the route reads an ABSENT `overwrite` as "this client has never
-        // heard of the guard, write it" -- which is what keeps a 2.8.0 dist's
-        // Ctrl+S working against a 2.8.2 backend, since `file` did not exist
-        // before 2.8.1 and those saves name no address either. Sending the
-        // field is this build saying it does know, and has a user standing by
-        // to answer the 409 with the confirm below. Omit it here and an
-        // unaddressed Save As silently overwrites again, which is #455.
-        overwrite: false,
-        // Only when the graph assigns a device or a seed: the serializer emits
-        // the block only then, and a file with neither stays byte-identical.
-        ...(settings ? { settings } : {}),
-        // Last, so a retry's address and its `overwrite: true` win over the
-        // two above. The addresses are the same string whenever both are
-        // present -- the server only refuses a request that named no address
-        // -- and the server's spelling is the one the dialog just named to
-        // the user.
-        ...extra,
-      });
-
-    // The address this save actually put on the wire, for the `savedFile`
-    // fallback below. It moves onto the server's stem when a retry adopts one.
-    let addressSent = targetFile;
-    // Whether the user was asked to replace another graph and said yes. Only
-    // then is there anything for another tab's binding to have become wrong
-    // about -- a refused or uncontested save overwrote nothing.
-    let confirmedOverwrite = false;
-    // The saving tab's binding as it stands at the moment of the write.
-    // Re-read after the overwrite confirm, because that dialog is one more
-    // window in which the user can act on this tab.
-    let boundAtWrite = liveTab.currentGraphFile;
-
-    let result: GraphSaveResult;
-    try {
-      result = await post();
-    } catch (err) {
-      if (!(err instanceof GraphExistsError)) throw err;
-      // The name is taken, and the SERVER is the one saying so -- the only
-      // party that can, since the stem is `_sanitize_name(title)` in CPython's
-      // Unicode tables and this build's replica of that rule disagrees with it
-      // on 14,049 code points (#455). Nothing has been written: the route
-      // refuses first and writes second, so this is a question, not a loss.
-      //
-      // Unless the file it names is the one this tab is already sitting on --
-      // a Save As of a graph under its own name, which is not a collision to
-      // warn about and retries below with no dialog at all. The server cannot
-      // make that call, having no idea which file the asking tab is on. The
-      // comparison is exact, with the server's spelling on both sides: the
-      // tab's binding came from a previous save's response, so a difference
-      // here is a difference in fact, and folding case would skip the dialog
-      // on files a retry is not going to touch.
-      if (err.file !== boundAtWrite) {
-        const okConfirm = await confirm({
-          // The TITLE the file carries, because that is the only form of this
-          // graph the user has ever seen -- the stem beside it is an
-          // implementation detail of where it is stored.
-          title: t('toolbar.save.overwriteConfirm', { name: err.name }),
-          confirmText: t('toolbar.save'),
-          variant: 'danger',
-        });
-        // No. Nothing was written, so there is nothing to report and nothing
-        // to undo -- and a toast here would be an error message for a choice
-        // the user just made deliberately.
-        if (!okConfirm) return;
-        const stillOpen = useTabStore.getState().tabs.find((tb) => tb.id === tab.id);
-        if (stillOpen === undefined) {
-          // The tab was closed while the confirm was open, so the graph this
-          // save is carrying no longer exists -- and the yes it just collected
-          // is a yes to destroy a file on its behalf. The refused attempt
-          // wrote nothing; this returns before the retry can.
-          return;
-        }
-        boundAtWrite = stillOpen.currentGraphFile;
-        confirmedOverwrite = true;
-      }
-      // `err.file` on the retry, never a stem re-derived here: it is the file
-      // the dialog named and the file the server will replace, and the whole
-      // of this bug is the two not being the same string. Sending it back also
-      // makes the retry an ADDRESSED save, which the server's guard leaves
-      // alone -- `overwrite` and the address say the same thing twice, on
-      // purpose, so neither half alone can turn a second question into a
-      // silent write.
-      addressSent = err.file;
-      result = await post({ file: err.file, overwrite: true });
-    }
-    // What the server just wrote, AS THE SERVER SPELLS IT. The route answers
-    // with the stem it sanitized and wrote, and taking it from there is the
-    // only way to be sure: `sanitizeGraphName` is a replica of the backend's
-    // `_sanitize_name`, and a replica of a rule is not the rule. This one
-    // tests `[\p{L}\p{N}]` against Node's ICU tables where the backend uses
-    // CPython's `str.isalnum()`, and the two Unicode versions disagree on
-    // 14,049 code points. The write LANDED correctly either way -- the server
-    // re-sanitizes whatever `file` it is handed -- but a binding built from
-    // the replica's answer names a stem `GET /api/graph/list` will never
-    // report, so the Graphs panel marks no row Current and the exact-match
-    // clear below finds no tab.
-    //
-    // The fallback is for a frontend built from source meeting a backend
-    // older than the field, which is the same reason `renameGraph`'s caller
-    // in `GraphsTab` carries one: the address we sent (so a bound tab's
-    // binding still never moves as a side effect of being saved, and an
-    // overwrite retry still binds to the stem the dialog named), else the
-    // replica's best guess at the stem derived from the name. A BLANK `file`
-    // takes that fallback too rather than being believed -- an empty stem is
-    // not an address, and a tab bound to one would send `file: ""` on its
-    // next save, which the route reads as "no address given".
-    const savedFile =
-      typeof result?.file === 'string' && result.file
-        ? result.file
-        : addressSent ?? sanitizeGraphName(targetName);
-    // Both halves of the binding, so the NEXT save of this tab writes the
-    // name the user just typed rather than the stem it was sanitized into.
-    // This is what makes the 2.8.0-restored tab's one-time prompt a one-time
-    // prompt.
-    liveStore.setTabGraphFile(tab.id, savedFile, targetName);
-    // The file now holds the graph as it stood at `savedRevision`, so closing
-    // the tab before anything else changes asks nothing (#596).
-    liveStore.markTabSaved(tab.id, savedRevision);
-    if (Array.isArray(result?.dropped_edges) && result.dropped_edges.length > 0) {
-      liveStore.removeDroppedEdges(tab.id, result.dropped_edges);
-    }
-    if (Array.isArray(result?.dropped) && result.dropped.length > 0) {
-      useToastStore.getState().addToast(
-        useI18n.getState().t('graphs.droppedOnSave', { count: result.dropped.length }),
-        'warning',
-      );
-    }
-    // Save As and a first save give the tab the name just chosen. A save in
-    // place names nothing new, so a label the user typed into the tab stays.
-    if (!inPlace) liveStore.renameTab(tab.id, targetName);
-    if (savedFile !== boundAtWrite) {
-      // This save wrote a file the SAVING tab was not bound to a moment ago,
-      // and a confirmed Save As is allowed to write over a file another tab
-      // IS bound to. That other tab's binding is now a lie: the file holds
-      // this graph, not the one that tab is showing. Left alone, its next
-      // Save is promptless and in place, so it writes its own older graph
-      // back over the work just saved here -- and the Graphs panel's "this
-      // graph is already open, raise its tab" branch finds it first (array
-      // order) and raises the stale tab instead of this one. Clearing the
-      // binding makes that tab ask for a name on its next Save rather than
-      // write, which is the same treatment the panel's rename and delete
-      // already give every bound tab, for the same stated reason. The saving
-      // tab is excepted because its binding is the one this save just made
-      // true. A save that targeted the tab's own binding does not normally
-      // reach here at all: `savedFile` IS that binding, so nothing about any
-      // other tab changed.
-      liveStore.rebindGraphFile(savedFile, null, tab.id);
-    }
-    if (confirmedOverwrite) {
-      // The same clear again, for a tab whose binding differs from the file
-      // just written ONLY IN CASE -- which the exact comparison above cannot
-      // see, and which on the two filesystems most of our users are on is the
-      // same physical file.
-      //
-      // `rebindGraphFile` compares stems with `===` on purpose: on a
-      // case-SENSITIVE filesystem `My_Graph` and `my_graph` really are two
-      // files, and folding them there would raise the wrong tab from the
-      // Graphs panel and mark the wrong row Current. The gap that leaves is a
-      // tab which still believes it owns the file:
-      //
-      //   tab A saves "My Graph" -> `My_Graph.json`, binds `My_Graph`
-      //   tab B's Save As of "my graph" is refused with a 409 -- on NTFS the
-      //     server finds `My_Graph.json` under the stem it derived,
-      //     `my_graph` -- the user accepts, and the save's `os.replace`
-      //     re-spells the ENTRY to `my_graph.json`; tab B binds `my_graph`
-      //   the clear above looks for `my_graph` and never matches `My_Graph`
-      //   tab A's next Save is promptless, sends `file: "My_Graph"`, and on
-      //     NTFS lands on that same physical file -- over tab B's graph, with
-      //     no dialog
-      //
-      // So the app warns that two names are one file and then treats them as
-      // two. Reproduced end to end over real HTTP by a reviewer, in both
-      // non-project and project mode.
-      //
-      // Folded here and only here, after a confirmed overwrite: clearing a
-      // binding is destructive to the tab it is done to -- it turns that
-      // tab's one-click Save into a dialog -- so it is done only where a file
-      // really has just been replaced with somebody else's graph. The saving
-      // tab is excepted for the reason it is above: its binding is the one
-      // this save just made true. Over-folding costs a dialog (JS
-      // `toLowerCase` folds more than NTFS does, the Kelvin sign and capital
-      // sharp s among them); under-folding costs a graph.
-      //
-      // A binding an undo would bring back counts too: a tab emptied by Clear
-      // Canvas is bound to nothing while its history still holds the file
-      // (`graphFilesHeldBy`), and `rebindGraphFile` drops those as well.
-      const held = new Set(
-        useTabStore.getState().tabs.flatMap((other) => (other.id === tab.id ? [] : graphFilesHeldBy(other))),
-      );
-      for (const stem of held) {
-        if (stem === savedFile || stem.toLowerCase() !== savedFile.toLowerCase()) continue;
-        liveStore.rebindGraphFile(stem, null, tab.id);
-      }
-    }
-    if (projectMode) {
-      liveStore.stampTabProject(tab.id, projectDir);
-      // A project save writes two files into the repository, and the Source
-      // Control tab polls on a fifteen-second interval. This is what makes
-      // them appear under Changes while the hand is still on the keyboard.
-      // Nothing is listening unless that tab is open, which is why this file
-      // needs no knowledge of it -- see `utils/worktreeWrite.ts`.
-      announceWorktreeWrite();
-    }
-    // The sidebar's Graphs panel is listing the very file this call just
-    // wrote: a prompted save adds a row, an in-place save moves that row's
-    // timestamp. It sits in the success half of the try because a refused,
-    // cancelled or failed save changed nothing on the server, and re-reading
-    // the list for one would only make the panel flicker. Unlike the
-    // worktree signal above it is NOT gated on project mode -- the panel
-    // lists saved graphs wherever they live, so a save with no project open
-    // still owes it a row. Nothing is listening unless that panel is
-    // mounted, which is why this file needs no knowledge of it -- see
-    // `utils/graphsWrite.ts`.
-    announceGraphsWrite();
+    const outcome = await commitTabSave({
+      tabId: tab.id, targetName, targetFile, inPlace,
+      onExists: (err) => confirm({
+        // The TITLE the file carries, because that is the only form of this
+        // graph the user has ever seen -- the stem beside it is an
+        // implementation detail of where it is stored.
+        title: t('toolbar.save.overwriteConfirm', { name: err.name }),
+        confirmText: t('toolbar.save'),
+        variant: 'danger',
+      }),
+    });
+    // Declined, or the tab closed during the question: nothing was written,
+    // and a toast would report a choice the user just made.
+    if (outcome.kind !== 'saved') return;
     addToast(t('toolbar.save.success', { name: targetName }), 'success');
   } catch (e) {
     addToast(t('toolbar.save.fail', { error: (e as Error).message }), 'error');
   }
+}
+
+/** What `commitTabSave` did. */
+export type CommitTabSaveOutcome =
+  | { kind: 'saved'; file: string; name: string; created: boolean }
+  /** The name is another graph's and `onExists` said no; nothing was written. */
+  | { kind: 'declined'; existing: { file: string; name: string } }
+  /** The tab closed before the write; nothing was written. */
+  | { kind: 'gone' };
+
+/**
+ * The write half of a save: serialize the tab, post it, and make the editor
+ * agree with what was written (the binding, the saved mark, other tabs'
+ * bindings, the project stamp, Source Control and the Graphs panel). The
+ * toolbar's Save and the plugin API's `workspace.saveGraph` (round 6 H4)
+ * both end here, so the two cannot write differently.
+ *
+ * `targetFile` null lets the server derive the address from `targetName`.
+ * `onExists` is asked when that name belongs to ANOTHER graph's file and
+ * resolves true to overwrite it -- the toolbar asks the user, the plugin
+ * API reads its `overwrite` flag. Network and server errors throw. The
+ * reasons for each step are in `saveActiveGraph`'s comments below, which
+ * this was extracted from.
+ */
+export async function commitTabSave(request: {
+  tabId: string;
+  targetName: string;
+  targetFile: string | null;
+  inPlace: boolean;
+  onExists: (err: GraphExistsError) => Promise<boolean>;
+}): Promise<CommitTabSaveOutcome> {
+  const { tabId, targetName, targetFile, inPlace, onExists } = request;
+  const projectDir = useProjectStore.getState().projectDir;
+  const liveStore = useTabStore.getState();
+  const liveTab = liveStore.tabs.find((tb) => tb.id === tabId);
+  if (liveTab === undefined) return { kind: 'gone' };
+  // `getSerializedGraphOf(liveTab)`, never `getSerializedGraph()`: the
+  // latter serializes the ACTIVE tab, which after a dialog is not
+  // necessarily the tab being saved.
+  //
+  // `subgraphs` (core#137) is NOT optional dressing: a collapsed block's
+  // instance node only stores `subgraph:<id>`, and the definition holding
+  // its inner nodes/edges lives solely in this list. Drop it here and the
+  // saved file keeps the instance while losing everything inside it —
+  // unrecoverably, since nothing else on disk has a copy. The bug was
+  // invisible in normal use because the tab's IndexedDB autosave DOES
+  // persist `subgraphs`, so blocks survived browser reloads and were only
+  // lost when the user did the deliberate, trust-building thing: Save.
+  const { nodes, edges, presets, segmentGroups, subgraphs, settings } =
+    liveStore.getSerializedGraphOf(liveTab);
+  // The revision these bytes are, for `markTabSaved` below (#596): the tab
+  // becomes "saved" at THIS revision, so an edit made while the request or
+  // the overwrite question is open keeps counting as unsaved.
+  const savedRevision = liveTab.revision;
+  // The request, in one place, because it is sent TWICE on the path that
+  // ends in an overwrite: once as itself, and once more with `overwrite`
+  // after the user has agreed to replace what the first attempt ran into.
+  // The canvas is read exactly ONCE, above, and both attempts carry those
+  // same bytes -- re-serializing between them would save whatever the user
+  // typed while the confirm was on screen, which is not the graph they were
+  // shown and agreed to overwrite with.
+  const post = (extra: { file?: string; overwrite?: boolean } = {}) =>
+    saveGraph({
+      nodes, edges, name: targetName,
+      // The address, and only when this tab is bound to one. An omitted
+      // `file` is the server's original behaviour -- the stem comes from the
+      // name -- which is what a graph named a moment ago at the prompt above
+      // is asking for. `name` above is the title in both cases, and the
+      // server never writes this field into the file.
+      ...(targetFile !== null ? { file: targetFile } : {}),
+      // From the live tab too: the description is edited in the Inspector,
+      // which is on screen the whole time the name dialog is not.
+      description: liveTab.description ?? '', presets, segmentGroups, subgraphs,
+      // Spelled out as `false`, never left off, and that is the handshake:
+      // the route reads an ABSENT `overwrite` as "this client has never
+      // heard of the guard, write it" -- which is what keeps a 2.8.0 dist's
+      // Ctrl+S working against a 2.8.2 backend, since `file` did not exist
+      // before 2.8.1 and those saves name no address either. Sending the
+      // field is this build saying it does know, and has a user standing by
+      // to answer the 409 with the confirm below. Omit it here and an
+      // unaddressed Save As silently overwrites again, which is #455.
+      overwrite: false,
+      // Only when the graph assigns a device or a seed: the serializer emits
+      // the block only then, and a file with neither stays byte-identical.
+      ...(settings ? { settings } : {}),
+      // Last, so a retry's address and its `overwrite: true` win over the
+      // two above. The addresses are the same string whenever both are
+      // present -- the server only refuses a request that named no address
+      // -- and the server's spelling is the one the dialog just named to
+      // the user.
+      ...extra,
+    });
+
+  // The address this save actually put on the wire, for the `savedFile`
+  // fallback below. It moves onto the server's stem when a retry adopts one.
+  let addressSent = targetFile;
+  // Whether the user was asked to replace another graph and said yes. Only
+  // then is there anything for another tab's binding to have become wrong
+  // about -- a refused or uncontested save overwrote nothing.
+  let confirmedOverwrite = false;
+  // The saving tab's binding as it stands at the moment of the write.
+  // Re-read after the overwrite confirm, because that dialog is one more
+  // window in which the user can act on this tab.
+  let boundAtWrite = liveTab.currentGraphFile;
+
+  let result: GraphSaveResult;
+  // A first save of a name nobody has: the only case in which the write
+  // made a new file (an addressed save, and a retry after a 409, replace
+  // one).
+  let created = targetFile === null;
+  try {
+    result = await post();
+  } catch (err) {
+    if (!(err instanceof GraphExistsError)) throw err;
+    // The name is taken, and the SERVER is the one saying so -- the only
+    // party that can, since the stem is `_sanitize_name(title)` in CPython's
+    // Unicode tables and this build's replica of that rule disagrees with it
+    // on 14,049 code points (#455). Nothing has been written: the route
+    // refuses first and writes second, so this is a question, not a loss.
+    //
+    // Unless the file it names is the one this tab is already sitting on --
+    // a Save As of a graph under its own name, which is not a collision to
+    // warn about and retries below with no dialog at all. The server cannot
+    // make that call, having no idea which file the asking tab is on. The
+    // comparison is exact, with the server's spelling on both sides: the
+    // tab's binding came from a previous save's response, so a difference
+    // here is a difference in fact, and folding case would skip the dialog
+    // on files a retry is not going to touch.
+    if (err.file !== boundAtWrite) {
+      // The caller decides: the toolbar asks the user (naming the TITLE the
+      // file carries, the only form of it the user has seen), the plugin
+      // API answers from the request's `overwrite`. No: nothing was
+      // written, so there is nothing to report and nothing to undo.
+      if (!(await onExists(err))) return { kind: 'declined', existing: { file: err.file, name: err.name } };
+      const stillOpen = useTabStore.getState().tabs.find((tb) => tb.id === tabId);
+      if (stillOpen === undefined) {
+        // The tab was closed while the question was open, so the graph this
+        // save is carrying no longer exists -- and the yes it just collected
+        // is a yes to destroy a file on its behalf. The refused attempt
+        // wrote nothing; this returns before the retry can.
+        return { kind: 'gone' };
+      }
+      boundAtWrite = stillOpen.currentGraphFile;
+      confirmedOverwrite = true;
+    }
+    // `err.file` on the retry, never a stem re-derived here: it is the file
+    // the dialog named and the file the server will replace, and the whole
+    // of this bug is the two not being the same string. Sending it back also
+    // makes the retry an ADDRESSED save, which the server's guard leaves
+    // alone -- `overwrite` and the address say the same thing twice, on
+    // purpose, so neither half alone can turn a second question into a
+    // silent write.
+    addressSent = err.file;
+    created = false;
+    result = await post({ file: err.file, overwrite: true });
+  }
+  // What the server just wrote, AS THE SERVER SPELLS IT. The route answers
+  // with the stem it sanitized and wrote, and taking it from there is the
+  // only way to be sure: `sanitizeGraphName` is a replica of the backend's
+  // `_sanitize_name`, and a replica of a rule is not the rule. This one
+  // tests `[\p{L}\p{N}]` against Node's ICU tables where the backend uses
+  // CPython's `str.isalnum()`, and the two Unicode versions disagree on
+  // 14,049 code points. The write LANDED correctly either way -- the server
+  // re-sanitizes whatever `file` it is handed -- but a binding built from
+  // the replica's answer names a stem `GET /api/graph/list` will never
+  // report, so the Graphs panel marks no row Current and the exact-match
+  // clear below finds no tab.
+  //
+  // The fallback is for a frontend built from source meeting a backend
+  // older than the field, which is the same reason `renameGraph`'s caller
+  // in `GraphsTab` carries one: the address we sent (so a bound tab's
+  // binding still never moves as a side effect of being saved, and an
+  // overwrite retry still binds to the stem the dialog named), else the
+  // replica's best guess at the stem derived from the name. A BLANK `file`
+  // takes that fallback too rather than being believed -- an empty stem is
+  // not an address, and a tab bound to one would send `file: ""` on its
+  // next save, which the route reads as "no address given".
+  const savedFile =
+    typeof result?.file === 'string' && result.file
+      ? result.file
+      : addressSent ?? sanitizeGraphName(targetName);
+  // Both halves of the binding, so the NEXT save of this tab writes the
+  // name the user just typed rather than the stem it was sanitized into.
+  // This is what makes the 2.8.0-restored tab's one-time prompt a one-time
+  // prompt.
+  liveStore.setTabGraphFile(tabId, savedFile, targetName);
+  // The file now holds the graph as it stood at `savedRevision`, so closing
+  // the tab before anything else changes asks nothing (#596).
+  liveStore.markTabSaved(tabId, savedRevision);
+  if (Array.isArray(result?.dropped_edges) && result.dropped_edges.length > 0) {
+    liveStore.removeDroppedEdges(tabId, result.dropped_edges);
+  }
+  if (Array.isArray(result?.dropped) && result.dropped.length > 0) {
+    useToastStore.getState().addToast(
+      useI18n.getState().t('graphs.droppedOnSave', { count: result.dropped.length }),
+      'warning',
+    );
+  }
+  // Save As and a first save give the tab the name just chosen. A save in
+  // place names nothing new, so a label the user typed into the tab stays.
+  if (!inPlace) liveStore.renameTab(tabId, targetName);
+  if (savedFile !== boundAtWrite) {
+    // This save wrote a file the SAVING tab was not bound to a moment ago,
+    // and a confirmed Save As is allowed to write over a file another tab
+    // IS bound to. That other tab's binding is now a lie: the file holds
+    // this graph, not the one that tab is showing. Left alone, its next
+    // Save is promptless and in place, so it writes its own older graph
+    // back over the work just saved here -- and the Graphs panel's "this
+    // graph is already open, raise its tab" branch finds it first (array
+    // order) and raises the stale tab instead of this one. Clearing the
+    // binding makes that tab ask for a name on its next Save rather than
+    // write, which is the same treatment the panel's rename and delete
+    // already give every bound tab, for the same stated reason. The saving
+    // tab is excepted because its binding is the one this save just made
+    // true. A save that targeted the tab's own binding does not normally
+    // reach here at all: `savedFile` IS that binding, so nothing about any
+    // other tab changed.
+    liveStore.rebindGraphFile(savedFile, null, tabId);
+  }
+  if (confirmedOverwrite) {
+    // The same clear again, for a tab whose binding differs from the file
+    // just written ONLY IN CASE -- which the exact comparison above cannot
+    // see, and which on the two filesystems most of our users are on is the
+    // same physical file.
+    //
+    // `rebindGraphFile` compares stems with `===` on purpose: on a
+    // case-SENSITIVE filesystem `My_Graph` and `my_graph` really are two
+    // files, and folding them there would raise the wrong tab from the
+    // Graphs panel and mark the wrong row Current. The gap that leaves is a
+    // tab which still believes it owns the file:
+    //
+    //   tab A saves "My Graph" -> `My_Graph.json`, binds `My_Graph`
+    //   tab B's Save As of "my graph" is refused with a 409 -- on NTFS the
+    //     server finds `My_Graph.json` under the stem it derived,
+    //     `my_graph` -- the user accepts, and the save's `os.replace`
+    //     re-spells the ENTRY to `my_graph.json`; tab B binds `my_graph`
+    //   the clear above looks for `my_graph` and never matches `My_Graph`
+    //   tab A's next Save is promptless, sends `file: "My_Graph"`, and on
+    //     NTFS lands on that same physical file -- over tab B's graph, with
+    //     no dialog
+    //
+    // So the app warns that two names are one file and then treats them as
+    // two. Reproduced end to end over real HTTP by a reviewer, in both
+    // non-project and project mode.
+    //
+    // Folded here and only here, after a confirmed overwrite: clearing a
+    // binding is destructive to the tab it is done to -- it turns that
+    // tab's one-click Save into a dialog -- so it is done only where a file
+    // really has just been replaced with somebody else's graph. The saving
+    // tab is excepted for the reason it is above: its binding is the one
+    // this save just made true. Over-folding costs a dialog (JS
+    // `toLowerCase` folds more than NTFS does, the Kelvin sign and capital
+    // sharp s among them); under-folding costs a graph.
+    //
+    // A binding an undo would bring back counts too: a tab emptied by Clear
+    // Canvas is bound to nothing while its history still holds the file
+    // (`graphFilesHeldBy`), and `rebindGraphFile` drops those as well.
+    const held = new Set(
+      useTabStore.getState().tabs.flatMap((other) => (other.id === tabId ? [] : graphFilesHeldBy(other))),
+    );
+    for (const stem of held) {
+      if (stem === savedFile || stem.toLowerCase() !== savedFile.toLowerCase()) continue;
+      liveStore.rebindGraphFile(stem, null, tabId);
+    }
+  }
+  if (projectDir !== null) {
+    liveStore.stampTabProject(tabId, projectDir);
+    // A project save writes two files into the repository, and the Source
+    // Control tab polls on a fifteen-second interval. This is what makes
+    // them appear under Changes while the hand is still on the keyboard.
+    // Nothing is listening unless that tab is open, which is why this file
+    // needs no knowledge of it -- see `utils/worktreeWrite.ts`.
+    announceWorktreeWrite();
+  }
+  // The sidebar's Graphs panel is listing the very file this call just
+  // wrote: a prompted save adds a row, an in-place save moves that row's
+  // timestamp. It sits in the success half of the try because a refused,
+  // cancelled or failed save changed nothing on the server, and re-reading
+  // the list for one would only make the panel flicker. Unlike the
+  // worktree signal above it is NOT gated on project mode -- the panel
+  // lists saved graphs wherever they live, so a save with no project open
+  // still owes it a row. Nothing is listening unless that panel is
+  // mounted, which is why this file needs no knowledge of it -- see
+  // `utils/graphsWrite.ts`.
+  announceGraphsWrite();
+  return { kind: 'saved', file: savedFile, name: targetName, created };
 }

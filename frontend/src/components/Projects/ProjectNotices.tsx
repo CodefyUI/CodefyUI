@@ -58,6 +58,9 @@ export function ProjectNotices() {
   const overview = useProjectStore((s) => s.overview);
   const [consentOpen, setConsentOpen] = useState(false);
   const modsOpen = useProjectStore((s) => s.modsReviewOpen);
+  // An agent's write has its own toast (agentModsWrite.ts); the banner
+  // would say the same thing twice.
+  const agentModsPending = useProjectStore((s) => s.agentModsPaths.length > 0);
   useProjectDriftCheck();
 
   useEffect(() => {
@@ -119,7 +122,7 @@ export function ProjectNotices() {
 
   return (
     <>
-      {!stale && overview?.mods?.disk_changed && createPortal(
+      {!stale && overview?.mods?.disk_changed && !agentModsPending && createPortal(
         <div role="status" className={styles.modsDiskBanner} data-testid="mods-disk-changed">
           <span>{t('projects.mods.diskChanged')}</span>
           <button type="button" onClick={() => {

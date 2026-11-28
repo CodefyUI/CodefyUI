@@ -386,7 +386,10 @@
 
 .staleBanner {
   position: fixed;
-  top: var(--sp-2);
+  /* Below the toolbar row, never over it (round 6 H7): the project chip
+     and the toolbar stay readable, which is what tells the user which
+     project this window still shows. */
+  top: calc(var(--h-toolbar) + var(--sp-2));
   left: 50%;
   z-index: 8900;
   display: flex;

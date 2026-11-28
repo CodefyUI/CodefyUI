@@ -3,7 +3,7 @@ name: build-graph
 description: Build or edit a CodefyUI node graph on the canvas - add nodes, wire typed ports, connect the Start trigger, set parameters, lay out, and fix validation errors. Use when the user asks to create, extend, rewire or repair a graph, or when validation reports missing inputs, type mismatches or no entry points.
 license: AGPL-3.0-only
 metadata:
-  codefyui-skill-version: "1"
+  codefyui-skill-version: "2"
 ---
 
 # Build a CodefyUI graph
@@ -38,6 +38,38 @@ source of truth for those names: never guess a port or a param, look it up first
    `float` params stay within `min_value`..`max_value`. `secret` params are never written
    into saved graphs; do not invent or echo their values.
 
+## Start from an example
+
+Before building from scratch, search the shipped examples for the nearest one and open
+it, or copy its exact parameters. The examples run as shipped, so their values are known
+good. This matters most for **data paths**: copy them character for character instead of
+guessing.
+
+## Data comes from catalog nodes
+
+- Load data with the catalog's reader nodes: `CSVReader` for tables, `Dataset` for
+  torchvision datasets, `ImageReader`, `DocumentLoader`, `TextCorpusDataset`. List the
+  available files first (your agent's data-file tool, or `GET /api/agent/data-files`)
+  and use the `path` it gives exactly.
+- Bundled samples are spelled `data/samples/<name>` (`data/samples/iris.csv`,
+  `data/samples/digits.csv`, `data/samples/rag`). That spelling works in every mode. A
+  bare `digits.csv` does not.
+- MNIST and the bundled image `test_digit.png` ship with the install too: `Dataset` with
+  `name: "MNIST"` and `data_dir: "./data"`, `ImageReader` with `path: "test_digit.png"`.
+- **Do not load data in a `PythonScript`.** A script may import only `collections`,
+  `itertools`, `json`, `math`, `numpy`, `re`, `statistics` and `torch`. `sklearn`,
+  `pandas`, `os` and file access are refused (validate reports `script_policy` with the
+  line). A missing capability belongs in a catalog node or a project node, not a script.
+
+## PythonScript ports are set by its params
+
+`PythonScript` has `input_ports` and `output_ports` params (1 to 8). Its ports are named
+`in1`..`inN` and `out1`..`outN`, and the script returns a dict keyed by those names. Set
+the counts first (`add_node` with `params`, or `set_params`), then connect `out2` and
+the rest; this works in the same batch. Lowering a count removes the wires on the ports
+that go away. `Split` (`chunks`), `ComposeTransform` (`steps`) and `Switch` (`inputs`)
+work the same way. The node catalog marks such nodes with `dynamic_ports`.
+
 ## Workflow
 
 1. **Plan** the nodes and wires in a sentence or two before touching the canvas.
@@ -48,7 +80,9 @@ source of truth for those names: never guess a port or a param, look it up first
    `Start` trigger as you go.
 4. **Lay out** with one `auto_layout` at the end of the structural edits (the same as
    `Shift+L`): it arranges left to right, puts the section a skip connection bypasses
-   below it, and fits the view. Do not lay out after every small batch.
+   below it, and fits the view. Do not lay out after every small batch. **Only lay out
+   when nodes or wires were added or removed.** A change that only sets parameters keeps
+   the user's layout as it is.
 5. **Validate** (`POST /api/graph/validate`, or your agent's validate tool) and fix what
    it reports. Validation is structural; it does not prove the graph will run or train.
 6. **Run only when asked.** Running executes real code: it can download datasets, write
@@ -69,6 +103,7 @@ the corrected failing operation; re-sending the whole batch duplicates nodes.
 | `param_not_an_option` | A `select` value outside its options | Use one of the listed options |
 | `param_below_min` / `param_above_max` | A number outside its range | Move it into range |
 | `cycle` | Wires form a loop | Remove the edge that closes it |
+| `script_policy` | A `PythonScript` imports a module the policy refuses | Use a catalog node for that work, or import only the listed modules |
 
 More codes, and the runtime errors a run can still hit (shape and channel mismatches),
 are in [validation errors](references/validation-errors.md).

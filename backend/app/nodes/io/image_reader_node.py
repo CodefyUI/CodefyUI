@@ -61,7 +61,7 @@ class ImageReaderNode(BaseNode):
         from pathlib import Path
 
         from ...config import settings
-        from ...core.data_paths import working_dir_file
+        from ...core.data_paths import bundled_image, working_dir_file
 
         p = Path(path)
         if p.is_absolute():
@@ -76,6 +76,11 @@ class ImageReaderNode(BaseNode):
         candidate = settings.IMAGES_DIR / p
         if candidate.is_file():
             return candidate
+        # Then an image the install bundles (``test_digit.png``): in project
+        # mode IMAGES_DIR is the project's, which does not have it (round 6
+        # H0b). Read in place, never copied.
+        if (bundled := bundled_image(path)) is not None:
+            return bundled
         # Otherwise the path as written, i.e. relative to the working directory
         # of the process running the graph. That is what CSVReader does outside
         # project mode, and what lets an exported script read an image sitting

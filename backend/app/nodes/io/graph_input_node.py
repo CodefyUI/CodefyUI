@@ -47,7 +47,14 @@ def _resolve_canvas_image_path(path_value: Any) -> Any:
         return None
     p = Path(path_str)
     if not p.is_absolute():
-        p = settings.IMAGES_DIR / p
+        from ...core.data_paths import bundled_image
+
+        own = settings.IMAGES_DIR / p
+        # The image store first; then an image the install bundles, which
+        # a project's own store does not hold (round 6 H0b).
+        if not own.is_file() and (bundled := bundled_image(path_str)) is not None:
+            return bundled
+        p = own
     return p
 
 

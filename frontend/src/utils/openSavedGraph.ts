@@ -1,6 +1,9 @@
 import type { Node } from '@xyflow/react';
 import { useNodeDefStore } from '../store/nodeDefStore';
 import { useTabStore } from '../store/tabStore';
+import { useProjectStore } from '../store/projectStore';
+import { useUIStore } from '../store/uiStore';
+import { canFillTab } from './tabFill';
 import type { GraphDocument } from '../store/tabStore';
 import type {
   NodeData,
@@ -9,7 +12,7 @@ import type {
   SubgraphDefinition,
 } from '../types';
 import { resolveSerializedNodes, resolveSerializedEdges } from '.';
-import { autoLayout, stackUnboundNotes } from './autoLayout';
+import { autoLayout, nodesBoundingBox, stackUnboundNotes } from './autoLayout';
 import { readGraphDevice, readGraphSeed } from './graphSettings';
 import {
   effectivePresets,
@@ -222,4 +225,89 @@ export async function reloadTabFromDisk(
 ): Promise<boolean> {
   const doc = await readSavedGraphDocument(file, file);
   return useTabStore.getState().loadGraphDocumentInto(tabId, doc);
+}
+
+
+/** Files whose read is in flight, so a second open of one is turned away. */
+const openingFiles = new Set<string>();
+
+export type OpenSavedGraphOutcome =
+  /** Read into `tabId`, which is now bound to the file. */
+  | { kind: 'opened'; tabId: string; filled: boolean; tooNew: boolean; formatVersion: unknown }
+  /**
+   * Already open in `tabId` (raised when `activate`). `raced`: bound by
+   * something else while the read was in the air. `wasActive`: it was the
+   * tab in front already, so nothing on screen moved.
+   */
+  | { kind: 'already'; tabId: string; raced: boolean; wasActive: boolean }
+  /** The same file is being opened right now. */
+  | { kind: 'busy' }
+  /** A new tab was needed and there are `limit` already. */
+  | { kind: 'too_many_tabs'; limit: number };
+
+/**
+ * Open one saved graph the way a click on its Graphs panel row does -- the
+ * panel and the plugin API's `workspace.openSavedGraph` both come here
+ * (round 6 H4), so the two cannot drift.
+ *
+ * - Open in a tab already: that tab is raised, never re-read (it may hold
+ *   unsaved edits, and two tabs bound to one file each overwrite the other).
+ * - A second open of a file whose read is in flight is turned away. The
+ *   set is module-wide rather than per panel: the Graphs panel unmounts
+ *   mid-read when the user switches sidebar tabs, and a remounted panel's
+ *   second click must still find the first read.
+ * - Raising a background tab is silent (the canvas changing answers it);
+ *   `wasActive` lets the panel say "already open" when nothing moved, and
+ *   only when that answers a click rather than settles a race (`raced`).
+ * - Read BEFORE any tab exists, so an unreadable graph leaves no empty tab;
+ *   checked again once the read is back, for a binding made meanwhile.
+ * - Into the tab in front when an Import would fill it (`canFillTab`) and
+ *   `activate` is on, else into a new tab, bound to the file, stamped with
+ *   the open project.
+ *
+ * Throws `GraphMissingError` for a file that is gone, and the read's error
+ * for anything else. `maxTabs` refuses before creating a tab past it.
+ */
+export async function openSavedGraphTab(
+  graph: { file: string; name: string },
+  options: { activate?: boolean; maxTabs?: number } = {},
+): Promise<OpenSavedGraphOutcome> {
+  const activate = options.activate ?? true;
+  const already = (raced: boolean): OpenSavedGraphOutcome | null => {
+    const state = useTabStore.getState();
+    const open = state.tabs.find((tb) => tb.currentGraphFile === graph.file);
+    if (open === undefined) return null;
+    const wasActive = state.activeTabId === open.id;
+    if (activate && !wasActive) state.setActiveTab(open.id);
+    return { kind: 'already', tabId: open.id, raced, wasActive };
+  };
+  const before = already(false);
+  if (before) return before;
+  if (openingFiles.has(graph.file)) return { kind: 'busy' };
+  openingFiles.add(graph.file);
+  try {
+    const doc = await readSavedGraphDocument(graph.file, graph.file);
+    const raced = already(true);
+    if (raced) return raced;
+    const { activeTabId, getTab, tabs } = useTabStore.getState();
+    const fill = activate && canFillTab(getTab(activeTabId)) ? activeTabId : null;
+    if (fill === null && options.maxTabs !== undefined && tabs.length >= options.maxTabs) {
+      return { kind: 'too_many_tabs', limit: options.maxTabs };
+    }
+    const tabId = fill ?? useTabStore.getState().createTab({ title: graph.name, activate });
+    const tooNew = useTabStore.getState().loadGraphDocumentInto(tabId, { ...doc, name: graph.name });
+    // The filled tab keeps the view it had, which after a pan can show
+    // nothing of this graph; a new tab is framed as it comes forward.
+    if (fill !== null) {
+      const bounds = nodesBoundingBox(doc.nodes);
+      if (bounds !== null) useUIStore.getState().requestLayoutFit(fill, bounds);
+    }
+    // The stamp is what the Source Control tab's reload offers read.
+    const projectDir = useProjectStore.getState().projectDir;
+    if (projectDir !== null) useTabStore.getState().stampTabProject(tabId, projectDir);
+    return { kind: 'opened', tabId, filled: fill !== null, tooNew, formatVersion: doc.formatVersion };
+  } finally {
+    // Also on a throw, so a failed read does not wedge the file shut.
+    openingFiles.delete(graph.file);
+  }
 }

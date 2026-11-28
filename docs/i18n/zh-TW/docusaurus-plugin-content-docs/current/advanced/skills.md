@@ -50,9 +50,10 @@ CodefyUI 會在五個地方尋找。兩個技能同名時，使用下表中順�
 
 | 技能 | 用途 |
 | --- | --- |
-| `build-graph` | 建立或修改圖：節點與 port 型別、`Start` 觸發、驗證錯誤與修法、自動排版 |
-| `train-and-evaluate` | 訓練與評估模型：標準的 `TrainingLoop` 圖、seed、閱讀訓練分頁、checkpoint、語言模型與 PushWorld VLA |
+| `build-graph` | 建立或修改圖：先找最接近的範例、用目錄裡的節點與確切的樣本路徑載入資料、`PythonScript` 可匯入的模組與動態 port、`Start` 觸發、驗證錯誤與修法、什麼時候才自動排版 |
+| `train-and-evaluate` | 訓練與評估模型：標準的 `TrainingLoop` 圖、seed、閱讀訓練分頁、checkpoint、語言模型與 PushWorld VLA，以及執行失敗時怎麼做（先讀錯誤、修圖，再請使用者核准重跑） |
 | `run-experiments` | 參數搜尋、消融與多 seed 比較：實驗設計、重複次數、怎麼解讀區間，以及證據支持不了的結論 |
+| `author-project-node` | 在開啟的專案的 `mods/nodes/` 寫一個節點：最小的 `BaseNode`、port 與參數、`project:<NODE_NAME>` 的命名，以及為什麼要等使用者同意信任專案的 mods 並重新載入節點之後才會出現 |
 
 ## 安裝技能 {/* #installing-a-skill */}
 

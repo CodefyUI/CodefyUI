@@ -13,10 +13,7 @@ import { sanitizeGraphName } from '../../utils';
 import { confirm, prompt } from '../../utils/dialog';
 import { getGraphsWriteListener, setGraphsWriteListener } from '../../utils/graphsWrite';
 import { importFile } from '../../utils/importGraphFile';
-import { canFillTab } from '../../utils/tabFill';
-import { nodesBoundingBox } from '../../utils/autoLayout';
-import { useUIStore } from '../../store/uiStore';
-import { readSavedGraphDocument } from '../../utils/openSavedGraph';
+import { openSavedGraphTab } from '../../utils/openSavedGraph';
 import { saveActiveGraph } from '../../utils/saveActiveGraph';
 import { announceWorktreeWrite } from '../../utils/worktreeWrite';
 import { relativeTime } from '../SourceControl/scm';
@@ -222,11 +219,6 @@ export function GraphsTab() {
     (s) => s.tabs.find((tb) => tb.id === s.activeTabId)?.currentGraphFile ?? null,
   );
 
-  // The files whose read is in flight: one entry per row that has been
-  // clicked and has no tab yet. A ref rather than state, because nothing on
-  // screen is drawn from it and a re-render per click would be noise.
-  const opening = useRef(new Set<string>());
-
   // Which list read is the current one. Every rename, delete and Save As
   // refetches and the refresh button is one click away, so two reads in
   // flight together is ordinary -- and the one that answers LAST is not the
@@ -293,141 +285,41 @@ export function GraphsTab() {
     return sortGraphs(q ? graphs.filter((g) => graphMatches(g, q)) : graphs);
   }, [graphs, query]);
 
-  /**
-   * Bring the tab that holds this graph to the front -- or, when it is
-   * already the tab in front, say so instead.
-   *
-   * Switching to a BACKGROUND tab is deliberately silent: the whole canvas
-   * changes under the click, which answers it better than any sentence
-   * could. The active tab has no such answer. `setActiveTab` would write the
-   * id that is already in `activeTabId`, every selector would compare equal
-   * and NOTHING on screen would move -- no tab switch, no focus, no redraw
-   * -- while the button still announces "Open <name>". A click that produces
-   * no response reads as a click that missed, and gets made again. It is
-   * also the commonest click of all, because the row marked Current is the
-   * row the user just opened.
-   *
-   * `announceNoOp` says whether "it is already here" is an ANSWER to the
-   * click or the resolution of a race, and only the first of those is worth a
-   * sentence. The check before the read answers a click: the user pressed a
-   * row whose graph is open in this very tab, and without the toast nothing
-   * at all happens. The recheck after the read is a race being settled --
-   * something bound this file while the read was in the air -- and raising
-   * the tab silently is the whole of the right answer there. Said out loud,
-   * it turns ONE user click into "already open in this tab": the panel
-   * unmounts mid-read when the user switches sidebar tabs, its in-flight Set
-   * dies with the instance, the remounted panel issues a second read, and
-   * whichever continuation loses finds the tab the winner has just created.
-   */
-  const raiseTab = useCallback(
-    (tabId: string, name: string, opts: { announceNoOp: boolean }) => {
-      if (useTabStore.getState().activeTabId === tabId) {
-        if (opts.announceNoOp) {
-          useToastStore.getState().addToast(t('graphs.alreadyOpen', { name }), 'info');
-        }
-        return;
-      }
-      useTabStore.getState().setActiveTab(tabId);
-    },
-    [t],
-  );
-
   const handleOpen = useCallback(
     async (graph: SavedGraphSummary) => {
-      // Already open somewhere? Raise that tab instead of reading a second
-      // copy of the file in. Two tabs bound to one graph is a data-loss
-      // shape rather than a cosmetic one -- each one's next Save silently
-      // overwrites whatever the other last wrote -- and a list of rows the
-      // user clicks through is the easiest place in the app to build it.
-      // Deliberately NOT re-read into that tab either: it may be holding
-      // unsaved edits, and once a graph is open, bringing it to the front is
-      // the whole of what "open this graph" can safely mean.
-      const open = useTabStore.getState().tabs.find(
-        (tb) => tb.currentGraphFile === graph.file,
-      );
-      if (open !== undefined) {
-        // Announced: this is the click's answer, and when the tab is the one
-        // already in front nothing else about it moves.
-        raiseTab(open.id, graph.name, { announceNoOp: true });
-        return;
-      }
-      // The check above can only see tabs that EXIST, and this row's tab is
-      // not made until its read answers -- so a second click inside that
-      // window looks at a store where nothing is bound to the file yet and
-      // sails straight past it. Turned away here, before it costs a second
-      // read of the same file and a second run at creating a tab for it:
-      // two tabs bound to one graph is the data-loss shape the check above
-      // is for, and it is worse now that each tab's Save is a promptless
-      // overwrite of the bound file.
-      if (opening.current.has(graph.file)) return;
-      opening.current.add(graph.file);
+      // One path for this row and the plugin API's `workspace.openSavedGraph`
+      // (round 6 H4): raise a tab already bound to the file rather than read
+      // a second copy (two tabs bound to one graph each overwrite the other),
+      // turn away a second click while the read is in the air, read before
+      // any tab exists, and fill the tab in front only when an Import would.
+      // The rules and their reasons are on `openSavedGraphTab`.
       try {
-        // Read BEFORE the tab exists, so a graph that cannot be read leaves
-        // no empty tab behind to close.
-        const doc = await readSavedGraphDocument(graph.file, graph.file);
-        // Asked again now the read is back. The mark above stops a second
-        // CLICK on this row; only this stops a second BINDING that arrived
-        // from somewhere else while the read was in the air -- an import, a
-        // Save As, a Source Control reload -- and a tab bound that way is
-        // just as real a second writer of the file. Neither guard covers
-        // the other's half of the window, so dropping either leaves it open.
-        const raced = useTabStore.getState().tabs.find(
-          (tb) => tb.currentGraphFile === graph.file,
-        );
-        if (raced !== undefined) {
-          // Silent: somebody bound the file while this read was in flight,
-          // which is not a fact about the click. See `raiseTab` for the
-          // single click this used to answer twice.
-          raiseTab(raced.id, graph.name, { announceNoOp: false });
+        const outcome = await openSavedGraphTab(graph);
+        if (outcome.kind === 'already') {
+          // Said only when it answers the click: the tab in front already
+          // holds this graph, so nothing on screen moved. A tab bound by
+          // something else while the read was in flight is raised silently.
+          if (outcome.wasActive && !outcome.raced) {
+            useToastStore.getState().addToast(t('graphs.alreadyOpen', { name: graph.name }), 'info');
+          }
           return;
         }
-        // Into the tab in front when an Import would fill it (`canFillTab`),
-        // under the name a tab opened for the graph would get, and into a tab
-        // of its own otherwise: a canvas with anything on it is never replaced.
-        const { activeTabId, getTab } = useTabStore.getState();
-        const fill = canFillTab(getTab(activeTabId)) ? activeTabId : null;
-        const tabId = fill ?? useTabStore.getState().createTab({ title: graph.name });
-        const tooNew = useTabStore.getState().loadGraphDocumentInto(tabId, {
-          ...doc,
-          name: graph.name,
-        });
-        // The filled tab was on screen already and keeps the view it had,
-        // which after a pan can show nothing of this graph. A new tab is framed
-        // by the canvas as it comes forward.
-        if (fill !== null) {
-          const bounds = nodesBoundingBox(doc.nodes);
-          if (bounds !== null) useUIStore.getState().requestLayoutFit(fill, bounds);
-        }
-        if (tooNew) {
+        if (outcome.kind === 'opened' && outcome.tooNew) {
           useToastStore.getState().addToast(
             t('project.readOnly.loadNotice', {
-              version: doc.formatVersion as string | number,
+              version: outcome.formatVersion as string | number,
             }),
             'warning',
           );
         }
-        // The tab, new or filled (`canFillTab`), is the active one, which is
-        // what `stampActiveTabProject` writes to. The stamp is what the Source
-        // Control tab's affected-tab filter reads, so a graph opened from here
-        // without one would sit outside every reload offer the project ever
-        // makes.
-        const projectDir = useProjectStore.getState().projectDir;
-        if (projectDir !== null) useTabStore.getState().stampActiveTabProject(projectDir);
       } catch (e) {
         useToastStore.getState().addToast(
           t('toolbar.load.fail', { error: (e as Error).message }),
           'error',
         );
-      } finally {
-        // In a `finally`, so a read that threw does not wedge the row shut.
-        // The toast above tells the user the open failed, which is an
-        // invitation to try again, and a mark left behind would make every
-        // later click on that row do nothing at all for the rest of the
-        // session -- with nothing on screen to explain why.
-        opening.current.delete(graph.file);
       }
     },
-    [raiseTab, t],
+    [t],
   );
 
   const handleRename = useCallback(

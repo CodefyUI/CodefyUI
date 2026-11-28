@@ -214,6 +214,10 @@ function App() {
       '--font-scale',
       FONT_SCALE[fontSize] ?? '1',
     );
+    // For CSS that has to know the size in a media query, which cannot read
+    // a custom property: the toolbar moves its secondary buttons into the
+    // File menu at wider windows under Large (round 6 H7).
+    document.documentElement.dataset.fontSize = fontSize;
   }, [fontSize]);
 
   useEffect(() => {

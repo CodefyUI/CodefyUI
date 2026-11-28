@@ -3,7 +3,7 @@ name: train-and-evaluate
 description: Train, evaluate, checkpoint and compare models in CodefyUI - the standard TrainingLoop graph, seeds and reproducibility, reading the Training tab and run metrics, saving and resuming checkpoints, plus language-model and PushWorld VLA training. Use when the user wants to train a model, measure it, resume a run, or explain a loss curve.
 license: AGPL-3.0-only
 metadata:
-  codefyui-skill-version: "1"
+  codefyui-skill-version: "2"
 ---
 
 # Train and evaluate a model
@@ -110,6 +110,18 @@ With the default `scheduler_step = epoch`, keep `LRScheduler.T_max` equal to `ep
   [references/lm-training.md](references/lm-training.md).
 - Vision-language-action policies on PushWorld (`VLAModel`, `VLARollout`):
   [references/vla-pushworld.md](references/vla-pushworld.md).
+
+## When a run fails
+
+1. **Read the error first.** The run's error names the node and says what went wrong:
+   a file not found (with the places it looked and the bundled samples), a shape
+   mismatch, an import a script may not make.
+2. **Fix the cause in the graph**: the path, the layer size, the node that should do the
+   work instead of a script. Validate again.
+3. **Then ask to run again.** Say what failed and what you changed. The run needs the
+   user's approval, so request it with your run tool and let the approval card ask; do
+   not ask in text first and stop. Never re-run the same graph unchanged: it fails the
+   same way.
 
 ## Before you run
 
