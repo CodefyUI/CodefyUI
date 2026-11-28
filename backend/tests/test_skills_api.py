@@ -387,7 +387,7 @@ _NOT_NODES = {"ANY", "TENSOR", "MODEL", "DATASET", "DATALOADER", "OPTIMIZER", "L
               # author-project-node: the Python API a node file uses, and the
               # example node it writes (project:ClipNorm, not a built-in).
               "BaseNode", "ParamType", "INT", "FLOAT", "BOOL", "SELECT", "CODE",
-              "SECRET", "ClipNorm"}
+              "SECRET", "ClipNorm", "PIL"}
 
 
 def _skill_texts():

@@ -89,15 +89,33 @@ called `Conv2d` is `project:Conv2d`, never the built-in. Two files defining the 
 
 1. Write the file with your project-file tool (`mods/nodes/<name>.py`). The write runs
    and imports nothing.
-2. **The node is not available yet.** Tell the user. CodefyUI asks them to trust the
-   project's mods: the prompt lists every file, what the scan found (for example "Line 3
-   imports socket: needs network"), and which files changed. A file the scan had
-   findings for loads only if they tick **Trust these files completely**.
-3. The user clicks **Reload Nodes** (toolbar, or the File menu on a narrow window), or
-   accepts the prompt that appears. Only then does `project:<NODE_NAME>` exist.
-4. Do not claim the node works, and do not `add_node` it, until the catalog lists it.
-   If it is missing after a reload, the prompt was declined or the file failed to load:
-   ask the user what the prompt or the toast said.
+2. **The node is not available yet.** Tell the user. The editor shows a mods icon on the
+   project chip and a toast with **Review and load**. That opens CodefyUI's trust prompt,
+   which lists every file in `mods/`, which ones changed, and what the scan found in each.
+3. **Say which finding you expect, before the user opens the prompt.** The scan reports
+   the first thing in a file that the in-canvas rules would not allow:
+
+   | the file uses | the prompt says |
+   |---|---|
+   | `import os` | imports os: needs process-env |
+   | `import pathlib` (also `shutil`, `glob`, `tempfile`) | imports pathlib: needs filesystem |
+   | `import requests` (also `urllib`, `socket`, `http`) | imports requests: needs network |
+   | `import subprocess` | imports subprocess, which the scan never allows |
+   | `eval(...)` | uses a call or attribute the scan does not allow (eval) |
+
+   `numpy`, `torch`, `sklearn`, `scipy`, `pandas`, `PIL` and plain `open()` give no
+   finding. Prefer them: read a file with `open()`, not `pathlib`.
+4. **A file with no finding loads once the user agrees.** Do not tell them to tick
+   **Trust these files completely**. That box is needed only when the prompt lists a
+   finding for your file. In that case, name the finding you expected, say what it lets
+   the code do, and leave the choice to the user. If the prompt lists a finding you did
+   not expect, say so; do not talk the user into trusting it.
+5. The user clicks **Review and load** (or **Reload Nodes** on the toolbar or the File
+   menu) and agrees in the prompt. Only then does `project:<NODE_NAME>` exist.
+6. Do not claim the node works, and do not `add_node` it, until the catalog lists it.
+   If it is missing after a reload, the prompt was declined, the file had a finding and
+   was not trusted completely, or it failed to load: ask the user what the prompt or the
+   toast said.
 
 A file you write into `mods/` always goes through that prompt, even in a project the
 user owns and edits without one.

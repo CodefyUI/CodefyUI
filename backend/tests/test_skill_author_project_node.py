@@ -62,3 +62,33 @@ def test_the_skill_names_the_prompt_and_the_reload():
     for phrase in ("project:<NODE_NAME>", "Reload Nodes", "Trust these files completely",
                    "mods/nodes/", "not available yet"):
         assert phrase in text
+
+
+def test_the_skill_does_not_ask_for_full_trust_by_default():
+    # Round 6, round 3: the model told every user to tick "Trust these files
+    # completely", which is needed only for a file the scan had a finding for.
+    text = " ".join(_SKILL.read_text(encoding="utf-8").split())
+    assert "Do not tell them to tick **Trust these files completely**" in text
+    assert "needed only when the prompt lists a finding for your file" in text
+    assert "Say which finding you expect" in text
+
+
+def test_the_expected_findings_are_what_the_scan_says():
+    """Every row of the skill's finding table is the scan's own verdict, and
+    every library it calls finding-free gives none."""
+    import re
+
+    from app.core.mods import scan_file
+
+    text = _SKILL.read_text(encoding="utf-8")
+    rows = re.findall(r"^\s*\| `([^`]+)`[^|]*\| ([^|]+?) \|$", text, re.M)
+    assert len(rows) >= 5
+    for code, says in rows:
+        source = code.replace("(...)", "('1')") + "\n"
+        finding = scan_file("mods/nodes/x.py", source.encode())["finding"]
+        assert finding is not None, code
+        assert finding["message"].startswith("line 1: " + says), (code, finding["message"])
+    free = re.search(r"^\s*(`numpy`.*?) give no\s*$", text, re.M | re.S).group(1)
+    for lib in re.findall(r"`([^`]+)`", free):
+        source = "x = open('a')\n" if lib == "open()" else f"import {lib}\n"
+        assert scan_file("mods/nodes/x.py", source.encode())["finding"] is None, lib
