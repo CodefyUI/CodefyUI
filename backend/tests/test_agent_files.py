@@ -384,19 +384,32 @@ async def test_no_token_is_403(project):
         assert (await anon.get("/api/agent/context")).status_code == 200
 
 
-def test_every_agent_route_but_context_requires_the_token():
-    from fastapi.routing import APIRoute
-
+async def test_every_agent_route_but_context_requires_the_token(project):
+    # Enumerated through app.openapi(), which flattens included routers on
+    # every FastAPI version: from 0.139 (what CI resolves) app.routes no
+    # longer lists them, and a loop over it found nothing (the PR #871
+    # lesson, again). Each route is then called without the token.
     from app.api import routes_agent_files
     from app.core.api_keys import require_session_token
 
-    paths = set()
-    for route in app.routes:
-        if isinstance(route, APIRoute) and route.path.startswith("/api/agent/"):
-            paths.add(route.path)
+    routes = [(method.upper(), path)
+              for path, item in app.openapi().get("paths", {}).items()
+              if path.startswith("/api/agent/")
+              for method in item if method in ("get", "put", "post", "patch", "delete")]
+    assert routes, "app.openapi() lists no /api/agent/ route: the enumeration is broken"
+    paths = {path for _, path in routes}
     assert paths >= {"/api/agent/files", "/api/agent/data-files", "/api/agent/context"}
     deps = [d.dependency for d in routes_agent_files.router.dependencies]
     assert require_session_token in deps
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE_URL) as bare:
+        for method, path in routes:
+            body = {"path": "notes/a.md", "content": "x", "expected_sha256": None}
+            resp = await bare.request(method, path, json=body if method != "GET" else None)
+            if path == "/api/agent/context":
+                assert resp.status_code == 200, (method, path)  # tokenless by design (Q3)
+            else:
+                assert resp.status_code == 403, (method, path, resp.status_code)
 
 
 async def test_a_window_on_another_project_gets_409(client):
