@@ -315,6 +315,23 @@ async def test_content_checks(client):
     assert resp.status_code == 400 and code(resp) == "invalid_content"
 
 
+@pytest.mark.parametrize("path", ["notes/nul.md", "notes/a.md", "../x.md", "graphs/g.json"])
+async def test_content_that_can_never_be_stored_is_invalid_content_whatever_the_path(
+        client, project, path):
+    # Round 6 review: a NUL in the content answered invalid_path, because the
+    # probe's file name (nul) is a Windows device name and the path was
+    # checked first. The content is checked first now.
+    resp = await put(client, path, "a\x00b")
+    assert resp.status_code == 400 and code(resp) == "invalid_content"
+    assert "U+0000" in resp.json()["detail"]["message"]
+    assert not (project / "notes").exists()
+
+
+async def test_a_good_body_on_a_device_name_is_still_invalid_path(client):
+    resp = await put(client, "notes/nul.md", "fine\n")
+    assert resp.status_code == 400 and code(resp) == "invalid_path"
+
+
 async def test_compare_and_swap(client, project):
     first = await put(client, "notes/a.md", "one\n")
     assert first.json()["created"] is True

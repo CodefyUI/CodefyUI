@@ -396,8 +396,12 @@ def write_rule(parts: list[str]) -> WriteRule:
     raise _not_writable(f"'{'/'.join(parts)}' is not in a writable folder.")
 
 
-def prepare_content(content: Any, rule: WriteRule) -> bytes:
-    """The bytes to store: LF line endings, UTF-8, checked."""
+def prepare_content(content: Any) -> tuple[str, bytes]:
+    """The text and bytes to store: LF line endings, UTF-8, checked.
+
+    Needs no path, so :func:`write_file` runs it first: content that could
+    never be stored answers ``invalid_content`` whatever the path is (a probe
+    named ``nul.md`` used to get the path's ``invalid_path`` instead)."""
     if not isinstance(content, str):
         raise AgentFileError(400, "invalid_content", "content must be a string.")
     text = content.replace("\r\n", "\n").replace("\r", "\n")
@@ -417,13 +421,17 @@ def prepare_content(content: Any, rule: WriteRule) -> bytes:
         raise AgentFileError(413, "file_too_large",
                              f"The file would be {len(data)} bytes; the limit is "
                              f"{WRITE_LIMIT_BYTES} bytes.", limit=WRITE_LIMIT_BYTES)
+    return text, data
+
+
+def check_content_for(rule: WriteRule, text: str) -> None:
+    """What the target's kind adds to :func:`prepare_content`."""
     if rule.kind == "mods_preset":
         try:
             json.loads(text)
         except ValueError as exc:
             raise AgentFileError(400, "invalid_content",
                                  f"A preset must be valid JSON: {exc}.") from None
-    return data
 
 
 _HAS_DIR_FD = (os.open in os.supports_dir_fd and os.mkdir in os.supports_dir_fd
@@ -563,12 +571,13 @@ def write_file(project: Path, raw_path: Any, content: Any, expected_sha256: Any)
             and all(c in "0123456789abcdef" for c in expected_sha256)):
         raise AgentFileError(400, "invalid_content",
                              "expected_sha256 must be null or 64 lower-case hex digits.")
+    text, data = prepare_content(content)
     parts = parse_path(raw_path)
     located = locate(project, parts, refuse_code="path_not_writable")
     rule = write_rule(located.parts)
     if located.info is not None and not stat.S_ISREG(located.info.st_mode):
         raise AgentFileError(403, "path_not_writable", "The target is not a regular file.")
-    data = prepare_content(content, rule)
+    check_content_for(rule, text)
     sha = hashlib.sha256(data).hexdigest()
 
     def before_replace() -> None:
