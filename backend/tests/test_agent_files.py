@@ -502,9 +502,14 @@ async def test_data_files(client, project, monkeypatch, tmp_path):
     (uploads / "up.csv").write_bytes(b"x\n1\n")
     monkeypatch.setattr(settings, "DATA_FILES_DIR", uploads)
     body = (await client.get("/api/agent/data-files")).json()
-    assert [e["path"] for e in body["bundled"]] == bundled_sample_names()
-    for entry in body["bundled"]:
+    samples = [e for e in body["bundled"] if e["kind"] not in ("image", "dataset")]
+    assert [e["path"] for e in samples] == bundled_sample_names()
+    for entry in samples:
         assert CSVReaderNode._resolve_path(entry["path"]).exists()
+    # Round 6 H0b: the bundled image by its bare name, MNIST by dataset name.
+    assert {"path": "test_digit.png", "kind": "image"}.items() <= next(
+        e for e in body["bundled"] if e["kind"] == "image").items()
+    assert {"path": "MNIST", "size": None, "kind": "dataset"} in body["bundled"]
     iris = next(e for e in body["bundled"] if e["path"] == "data/samples/iris.csv")
     assert iris["kind"] == "csv" and "species" in iris["columns"] and iris["rows"] == 150
     rag = next(e for e in body["bundled"] if e["path"] == "data/samples/rag")

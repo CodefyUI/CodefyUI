@@ -680,6 +680,30 @@ def data_files(project: Path | None) -> dict[str, Any]:
     for name in bundled_sample_names():
         if not add("bundled", backend / name, name):
             break
+    # The bundled images, by the bare name an image path takes, and the
+    # bundled torchvision datasets, by the name Dataset's `name` takes
+    # (round 6 H0b): both read in place in every mode.
+    from .data_paths import bundled_image_names
+
+    for name in bundled_image_names():
+        if len(groups["bundled"]) >= DATA_FILES_LIMIT:
+            truncated["bundled"] = True
+            break
+        image = backend / "data" / "images" / name
+        groups["bundled"].append({"path": name, "size": image.stat().st_size, "kind": "image"})
+    try:
+        from ..nodes.data.dataset_node import DATASET_NAMES, DatasetNode
+        from .data_paths import bundled_dataset_names, bundled_dataset_root
+
+        root = str(bundled_dataset_root())
+        for name in DATASET_NAMES:
+            if name in bundled_dataset_names() and DatasetNode._has_files(name, "train", root):
+                if len(groups["bundled"]) >= DATA_FILES_LIMIT:
+                    truncated["bundled"] = True
+                    break
+                groups["bundled"].append({"path": name, "size": None, "kind": "dataset"})
+    except ImportError:
+        pass
     if project is not None:
         root = canonical_path(project)
         for folder in ("data", "assets/data"):

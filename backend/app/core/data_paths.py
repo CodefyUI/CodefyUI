@@ -620,3 +620,84 @@ def not_found_message(node: str, path_str: str, resolved: Path, *,
     """``<node>: <what> not found: '<path>'.`` plus :func:`missing_path_hint`."""
     return (f"{node}: {what} not found: {path_str!r}."
             + missing_path_hint(path_str, resolved))
+
+
+# ── the rest of what the install bundles (round 6, H0b) ─────────────────
+#
+# ``backend/data`` ships two more things the examples read: an image
+# (``images/test_digit.png``) and MNIST (``MNIST/raw``). The rule is H0's:
+# the project's copy wins, else the bundled one, read only, else today's
+# behaviour (an upload store miss, a download into the project).
+
+#: Every file the install bundles under ``backend/data``, one POSIX path per
+#: line relative to ``backend/`` (``data/images/test_digit.png``). Checked in,
+#: so a packaged install (no git) knows the list too; a test compares it with
+#: ``git ls-files backend/data`` wherever git is available.
+BUNDLED_MANIFEST = "bundled-files.txt"
+
+
+def bundled_data_dir() -> Path:
+    """The install's ``backend/data``."""
+    return _BACKEND_DIR / "data"
+
+
+def bundled_files() -> list[str]:
+    """The manifest's entries: ``data/...`` paths relative to ``backend/``."""
+    try:
+        text = (bundled_data_dir() / BUNDLED_MANIFEST).read_text(encoding="utf-8")
+    except OSError:
+        return []
+    return [line.strip() for line in text.splitlines()
+            if line.strip() and not line.lstrip().startswith("#")]
+
+
+def _relative_down(path_str: Any) -> PurePosixPath | None:
+    """*path_str* as a relative POSIX path that only goes downwards, else None."""
+    if not isinstance(path_str, str) or not path_str.strip():
+        return None
+    rel = PurePosixPath(path_str.strip().replace("\\", "/"))
+    if rel.is_absolute() or Path(str(rel)).is_absolute() or ".." in rel.parts:
+        return None
+    return rel
+
+
+def bundled_image(path_str: Any) -> Path | None:
+    """The bundled image a relative image path names (``test_digit.png``,
+    read from ``backend/data/images``), or None when the install has no
+    such file. Readers ask this only after their own image store missed."""
+    rel = _relative_down(path_str)
+    if rel is None:
+        return None
+    # Only what the install ships (the manifest): in flat mode this folder is
+    # also the upload store, and an upload must not turn up in a project as
+    # if it were bundled.
+    if f"data/images/{rel.as_posix()}" not in bundled_files():
+        return None
+    candidate = bundled_data_dir() / "images" / Path(*rel.parts)
+    return candidate if candidate.is_file() else None
+
+
+def bundled_image_names() -> list[str]:
+    """The bundled images, as an image path names them (``test_digit.png``)."""
+    prefix = "data/images/"
+    return [f[len(prefix):] for f in bundled_files()
+            if f.startswith(prefix) and (bundled_data_dir() / f[len("data/"):]).is_file()]
+
+
+def bundled_dataset_names() -> set[str]:
+    """The torchvision datasets the install ships (``MNIST``): the first
+    folder of every manifest entry under ``data/`` that is not one of the
+    install's own folders. A dataset downloaded into ``backend/data`` by a
+    flat-mode run is not bundled."""
+    own = {"samples", "images", "files", "graphs", "presets", "models"}
+    names = set()
+    for entry in bundled_files():
+        parts = entry.split("/")
+        if len(parts) > 2 and parts[0] == "data" and parts[1] not in own:
+            names.add(parts[1])
+    return names
+
+
+def bundled_dataset_root() -> Path:
+    """Where the bundled torchvision datasets live (``backend/data``)."""
+    return bundled_data_dir()

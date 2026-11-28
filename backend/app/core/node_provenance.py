@@ -246,8 +246,8 @@ def torchvision_dataset(params: dict[str, Any],
     record = blank_record("", "Dataset", "dataset", mode)
     name = str(params.get("name") or "MNIST")
     split = str(params.get("split") or "train")
-    root = DatasetNode._resolve_data_dir(
-        str(params.get("data_dir") or "./data"))
+    root, _bundled = DatasetNode._dataset_root(
+        str(params.get("data_dir") or "./data"), name, split)
     owned = DatasetNode._owned_paths(name, split, root) or [Path(root)]
     record["source"].update(type="torchvision", name=name)
     record["split"] = split
