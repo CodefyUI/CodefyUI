@@ -21,8 +21,12 @@
      where it used to fit four — the cards got readable and the gallery got
      shorter at the same time. 1400px puts the fourth column back and is
      still narrower than 84vw on any screen big enough to reach the cap. */
-  max-width: 1400px;
-  height: 82vh;
+  /* 1600px since round 6 (H7): at 1920x970 the 1400px cap left five
+     columns and 16 cards in view; 1600 gives the grid a sixth column, and
+     84vw keeps every window narrower than ~1900px exactly as it was. The
+     height takes 86vh of the window (was 82). */
+  max-width: 1600px;
+  height: 86vh;
   min-width: 320px;
   background: linear-gradient(180deg, var(--surface-panel) 0%, var(--surface-canvas) 100%);
   border: 1px solid var(--border-base);

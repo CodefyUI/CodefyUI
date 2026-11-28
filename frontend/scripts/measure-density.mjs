@@ -17,6 +17,8 @@
  *   cards should fit) and on All (the capacity of the blank tab);
  * - the smallest computed font size of any visible text (glyph-only text such
  *   as arrows and bullets excluded), and whether the page scrolls sideways;
+ * - the Template Gallery (Templates button): cards fully visible in its
+ *   grid on the default view (round 6);
  * - "Train CNN on MNIST": the zoom it opens at (fitted, so every node is
  *   always visible; a larger fit zoom means the same graph at a larger size)
  *   and the nodes that would be complete at 100% centred on the fit.
@@ -181,6 +183,32 @@ function measureFlow() {
   };
 }
 
+/** Runs in the page with the Template Gallery open: cards fully inside its grid. */
+function measureGallery() {
+  const dialog = document.querySelector('[role="dialog"]');
+  if (!dialog) return null;
+  const cards = [...dialog.querySelectorAll('[class]')]
+    .filter((e) => [...e.classList].some((c) => /^_?card_/.test(c)));
+  // The scroll box the cards sit in, so a card hidden under the dialog's
+  // header or footer does not count.
+  let box = cards[0]?.parentElement;
+  while (box && box !== dialog && getComputedStyle(box).overflowY !== 'auto'
+    && getComputedStyle(box).overflowY !== 'scroll') box = box.parentElement;
+  const b = (box ?? dialog).getBoundingClientRect();
+  const visible = cards.filter((e) => {
+    const r = e.getBoundingClientRect();
+    return r.height > 0 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5;
+  });
+  const d = dialog.getBoundingClientRect();
+  return {
+    dialog: { w: Math.round(d.width), h: Math.round(d.height) },
+    cardsTotal: cards.length,
+    cardsVisible: visible.length,
+    cardW: cards[0] ? Math.round(cards[0].getBoundingClientRect().width) : null,
+    cardH: cards[0] ? Math.round(cards[0].getBoundingClientRect().height) : null,
+  };
+}
+
 async function freshPage(browser, w, h, initStorage) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale });
   await ctx.addInitScript(({ entries }) => {
@@ -223,6 +251,16 @@ for (const name of sizes) {
   // Names-only palette (phase 5 toggle; ignored by a build without it).
   ({ ctx, page } = await freshPage(browser, w, h, { ...baseStorage, 'codefyui-palette-density': 'names' }));
   r.paletteRowsVisibleNamesOnly = (await page.evaluate(measurePage)).paletteRowsVisible;
+  await ctx.close();
+
+  // The Template Gallery, as the toolbar's Templates button opens it.
+  ({ ctx, page } = await freshPage(browser, w, h, baseStorage));
+  const templates = page.getByRole('button', { name: /^(Templates|範例圖庫)$/ }).first();
+  if (await templates.count()) {
+    await templates.click();
+    await page.waitForTimeout(1200);
+    r.gallery = await page.evaluate(measureGallery);
+  }
   await ctx.close();
 
   // Train CNN on MNIST, opened from its card.

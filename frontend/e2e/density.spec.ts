@@ -77,3 +77,74 @@ test.describe('blank tab at 1280x720', () => {
     }).toBe(true);
   });
 });
+
+/* ── Round 6 (H7): three phase-5 leftovers ─────────────────────────────── */
+
+/** The toolbar's rows: control centres more than 16px apart start a new one. */
+async function toolbarRows(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    let el = document.querySelector('[data-tour="run"]');
+    while (el && el.getBoundingClientRect().width < window.innerWidth - 2) el = el.parentElement;
+    if (!el) return 0;
+    const centres = [...el.querySelectorAll('button,select')]
+      .filter((e) => e.getBoundingClientRect().width > 0)
+      .map((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; })
+      .sort((a, b) => a - b);
+    let rows = centres.length ? 1 : 0;
+    for (let i = 1; i < centres.length; i++) if (centres[i] - centres[i - 1] > 16) rows++;
+    return rows;
+  });
+}
+
+test.describe('13 inch, Large text', () => {
+  test.use({ viewport: { width: 1470, height: 840 } });
+
+  test('the English toolbar stays on one row and Custom Nodes moves into File', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('codefyui-font-size', 'large'));
+    await openApp(page);
+    expect(await page.evaluate(() => document.documentElement.dataset.fontSize)).toBe('large');
+    expect(await toolbarRows(page)).toBe(1);
+    // Not in the row any more...
+    const customNodes = page.getByRole('button', { name: /^Custom Nodes$/ });
+    await expect(customNodes).toBeHidden();
+    // ...but one click away, in the File menu.
+    await page.getByRole('button', { name: /^File$/ }).click();
+    await expect(customNodes).toBeVisible();
+  });
+
+  test('the stale-window banner sits below the toolbar', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => window.dispatchEvent(
+      new CustomEvent('codefyui:project-changed', { detail: { projectId: null } })));
+    const banner = page.getByTestId('project-stale-banner');
+    await expect(banner).toBeVisible();
+    const toolbarBottom = await page.evaluate(() => {
+      let el = document.querySelector('[data-tour="run"]');
+      while (el && el.getBoundingClientRect().width < window.innerWidth - 2) el = el.parentElement;
+      return el!.getBoundingClientRect().bottom;
+    });
+    expect((await banner.boundingBox())!.y).toBeGreaterThanOrEqual(toolbarBottom);
+  });
+});
+
+test.describe('1080p', () => {
+  test.use({ viewport: { width: 1920, height: 970 } });
+
+  test('the Template Gallery shows at least 20 whole cards', async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: /^Templates$/ }).first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => dialog.evaluate((d) => {
+      const cards = [...d.querySelectorAll('[class]')]
+        .filter((e) => [...e.classList].some((c) => /^_?card_/.test(c)));
+      let box = cards[0]?.parentElement ?? null;
+      while (box && box !== d && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+      const b = (box ?? d).getBoundingClientRect();
+      return cards.filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.height > 0 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5;
+      }).length;
+    })).toBeGreaterThanOrEqual(20);
+  });
+});
