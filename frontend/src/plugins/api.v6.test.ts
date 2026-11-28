@@ -41,7 +41,7 @@ afterEach(() => {
 describe('apiVersion 6', () => {
   it('reports 6 and offers setPanelOpen / isPanelOpen', () => {
     const api = freshApi();
-    expect(api.apiVersion).toBe(6);
+    expect(api.apiVersion).toBeGreaterThanOrEqual(6);
     expect(typeof api.ui.setPanelOpen).toBe('function');
     expect(typeof api.ui.isPanelOpen).toBe('function');
   });

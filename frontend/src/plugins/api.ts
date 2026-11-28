@@ -6,9 +6,13 @@
  * changes.
  */
 import {
-  useTabStore, lastCommitOrigin, documentChanged,
+  useTabStore, lastCommitOrigin, documentChanged, tabHasUnsavedWork,
   type GraphDocument, type TabState,
 } from '../store/tabStore';
+import {
+  openWorkspaceSavedGraph, saveWorkspaceGraph,
+  type WorkspaceOpenSavedResult, type WorkspaceSaveRequest, type WorkspaceSaveResult,
+} from './workspaceGraphs';
 import { useNodeDefStore } from '../store/nodeDefStore';
 import { useToastStore } from '../store/toastStore';
 import type { ToastType } from '../store/toastStore';
@@ -103,6 +107,10 @@ export interface WorkspaceTabInfo {
   active: boolean;
   /** This tab's live block-editing context, whether or not it is active. */
   view: GraphView;
+  /** apiVersion 7: closing it would ask -- `tabHasUnsavedWork`. */
+  unsaved: boolean;
+  /** apiVersion 7: the saved graph the tab is bound to, or null. */
+  savedGraph: { name: string; file: string } | null;
 }
 
 export type WorkspaceSnapshot =
@@ -240,7 +248,7 @@ export function currentGraphView(): GraphView {
 }
 
 export interface CodefyUIPluginAPI {
-  apiVersion: 6;
+  apiVersion: 7;
   pluginId: string;
   ui: {
     addFloatingWidget(opts: { id: string }): HTMLElement;
@@ -283,6 +291,10 @@ export interface CodefyUIPluginAPI {
     snapshot(tabId?: string): WorkspaceSnapshot;
     applyOperations(request: WorkspaceApplyRequest): WorkspaceApplyResult;
     onChanged(cb: (event: WorkspaceEvent) => void): () => void;
+    /** apiVersion 7: save a tab as the toolbar's Save does, without dialogs. */
+    saveGraph(request?: WorkspaceSaveRequest): Promise<WorkspaceSaveResult>;
+    /** apiVersion 7: open a saved graph as a Graphs panel row does. */
+    openSavedGraph(name: string, options?: { activate?: boolean }): Promise<WorkspaceOpenSavedResult>;
   };
   nodes: {
     /** Register a custom renderer for a node type's card body. Returns an unregister fn. */
@@ -322,6 +334,10 @@ function tabInfoOf(tab: TabState, activeTabId: string): WorkspaceTabInfo {
     source: tab.source,
     active: tab.id === activeTabId,
     view: graphViewOf(tab),
+    unsaved: tabHasUnsavedWork(tab),
+    savedGraph: tab.currentGraphFile
+      ? { name: tab.currentGraphName || tab.currentGraphFile, file: tab.currentGraphFile }
+      : null,
   };
 }
 
@@ -825,7 +841,7 @@ export function buildPluginAPI(
     // `ui.isPanelOpen`. Additive like every bump before it: a plugin checks
     // `api.apiVersion >= 6` before asking for a side panel, and an older
     // editor simply has neither member.
-    apiVersion: 6,
+    apiVersion: 7,
     pluginId,
     ui: {
       addFloatingWidget: ({ id }) => getWidgetContainer(id),
@@ -884,6 +900,8 @@ export function buildPluginAPI(
         trackCleanup?.(unsubscribe);
         return unsubscribe;
       },
+      saveGraph: (request) => saveWorkspaceGraph(request),
+      openSavedGraph: (name, options) => openWorkspaceSavedGraph(name, options),
     },
     nodes: {
       registerRenderer: (nodeType, renderer) => {

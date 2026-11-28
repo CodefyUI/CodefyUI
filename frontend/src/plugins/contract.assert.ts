@@ -31,6 +31,11 @@ import type {
   WorkspaceTabInfo as HWorkspaceTabInfo,
 } from './api';
 import type {
+  WorkspaceOpenSavedResult as HWorkspaceOpenSavedResult,
+  WorkspaceSaveRequest as HWorkspaceSaveRequest,
+  WorkspaceSaveResult as HWorkspaceSaveResult,
+} from './workspaceGraphs';
+import type {
   NodeDefinition as HNodeDef,
   ParamDefinition as HParamDef,
   PortDefinition as HPortDef,
@@ -82,6 +87,9 @@ import type {
   WorkspaceSnapshot as CWorkspaceSnapshot,
   WorkspaceSource as CWorkspaceSource,
   WorkspaceTabInfo as CWorkspaceTabInfo,
+  WorkspaceOpenSavedResult as CWorkspaceOpenSavedResult,
+  WorkspaceSaveRequest as CWorkspaceSaveRequest,
+  WorkspaceSaveResult as CWorkspaceSaveResult,
 } from './contract';
 
 type Extends<A, B> = A extends B ? true : false;
@@ -138,6 +146,10 @@ export type _WorkspaceSource = Expect<Mutual<HWorkspaceSource, CWorkspaceSource>
 export type _WorkspaceGraphInput = Expect<Mutual<HWorkspaceGraphInput, CWorkspaceGraphInput>>;
 export type _WorkspaceOpenResult = Expect<Mutual<HWorkspaceOpenResult, CWorkspaceOpenResult>>;
 export type _WorkspaceTabInfo = Expect<Mutual<HWorkspaceTabInfo, CWorkspaceTabInfo>>;
+// apiVersion 7: workspace.saveGraph / openSavedGraph.
+export type _WorkspaceSaveRequest = Expect<Mutual<HWorkspaceSaveRequest, CWorkspaceSaveRequest>>;
+export type _WorkspaceSaveResult = Expect<Mutual<HWorkspaceSaveResult, CWorkspaceSaveResult>>;
+export type _WorkspaceOpenSavedResult = Expect<Mutual<HWorkspaceOpenSavedResult, CWorkspaceOpenSavedResult>>;
 export type _WorkspaceApplyRequest = Expect<Mutual<HWorkspaceApplyRequest, CWorkspaceApplyRequest>>;
 export type _WorkspaceApplyResult = Expect<Mutual<HWorkspaceApplyResult, CWorkspaceApplyResult>>;
 export type _WorkspaceConflict = Expect<Mutual<HWorkspaceConflict, CWorkspaceConflict>>;
