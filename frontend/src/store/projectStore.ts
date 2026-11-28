@@ -39,7 +39,18 @@ interface ProjectState {
   modsReviewOpen: boolean;
   openModsReview: () => void;
   closeModsReview: () => void;
+  /**
+   * Files an agent wrote under mods/ that no reload has checked yet
+   * (round 6, round 3): the chip's mods icon and the agent-write toast.
+   */
+  agentModsPaths: string[];
+  noteAgentModsWrite: (path: string) => void;
+  clearAgentModsWrites: () => void;
 }
+
+/** How many overview reads were started, and how many before the last agent write. */
+let overviewRequests = 0;
+let agentWriteSeenAt = 0;
 
 export const useProjectStore = create<ProjectState>((set) => ({
   projectDir: null,
@@ -50,6 +61,7 @@ export const useProjectStore = create<ProjectState>((set) => ({
   setProject: (dir) =>
     set({ projectDir: dir, projectName: dir ? baseName(dir) : null, loaded: true }),
   loadOverview: async () => {
+    const asked = ++overviewRequests;
     try {
       const overview = await getProjects();
       setProjectId(overview.project_id);
@@ -57,6 +69,10 @@ export const useProjectStore = create<ProjectState>((set) => ({
         overview,
         projectName: overview.current?.name
           ?? useProjectStore.getState().projectName,
+        // A load has looked at the tree on disk since: nothing is pending.
+        // Only an answer asked for after the last agent write counts.
+        ...(overview.mods && !overview.mods.disk_changed && asked > agentWriteSeenAt
+          ? { agentModsPaths: [] } : {}),
       });
       return overview;
     } catch {
@@ -70,6 +86,14 @@ export const useProjectStore = create<ProjectState>((set) => ({
   modsReviewOpen: false,
   openModsReview: () => set({ modsReviewOpen: true }),
   closeModsReview: () => set({ modsReviewOpen: false }),
+  agentModsPaths: [],
+  noteAgentModsWrite: (path) => set((s) => {
+    agentWriteSeenAt = overviewRequests;
+    return {
+      agentModsPaths: s.agentModsPaths.includes(path) ? s.agentModsPaths : [...s.agentModsPaths, path],
+    };
+  }),
+  clearAgentModsWrites: () => set({ agentModsPaths: [] }),
 }));
 
 /** The registry prefix of a project's own mods nodes (phase 4C). */

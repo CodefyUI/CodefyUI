@@ -9,6 +9,7 @@ import { confirmLeavingUnsavedTabs, finishSwitch } from '../../utils/projectSwit
 import { openProject } from '../../api/projects';
 import { useToastStore } from '../../store/toastStore';
 import type { ProjectDialogMode } from './ProjectDialog';
+import { reviewAndLoad } from './agentModsWrite';
 import styles from './Projects.module.css';
 
 /** Its own chunk, loaded when a dialog opens; a failed load closes it. */
@@ -30,6 +31,7 @@ export function ProjectChip() {
   const { t } = useI18n();
   const projectName = useProjectStore((s) => s.projectName);
   const overview = useProjectStore((s) => s.overview);
+  const agentModsPending = useProjectStore((s) => s.agentModsPaths.length > 0);
   const status = useGitStore((s) => s.status);
   const [dialog, setDialog] = useState<ProjectDialogMode | null>(null);
   const repoState = useGitStore((s) => s.repoState);
@@ -65,6 +67,21 @@ export function ProjectChip() {
 
   const items: ActionMenuItem[] = [];
   const restart = overview?.mods?.restart_recommended === true;
+  // mods/ changed and no reload has checked it yet (an agent's write, a
+  // pull), or a checked tree waits for consent: one icon, and the menu's
+  // first item runs the check (round 6, round 3).
+  const modsUnchecked = !!projectName && (agentModsPending || overview?.mods?.disk_changed === true);
+  const modsWaiting = !!projectName && (modsUnchecked || overview?.mods?.needs_consent === true);
+  if (modsWaiting) {
+    items.push({
+      id: 'mods-changed',
+      label: t(modsUnchecked ? 'projects.mods.reviewAndLoad' : 'projects.menu.reviewMods'),
+      onSelect: () => {
+        if (modsUnchecked) void reviewAndLoad();
+        else useProjectStore.getState().openModsReview();
+      },
+    });
+  }
   if (restart) {
     // The whole sentence here; the chip itself only carries an icon, so the
     // project's name keeps the room (phase 4C review, round 1).
@@ -104,7 +121,7 @@ export function ProjectChip() {
     });
   }
   const mods = overview?.mods;
-  if (projectName && mods && mods.state !== 'none') {
+  if (projectName && mods && mods.state !== 'none' && !modsWaiting) {
     items.push({
       id: 'review-mods',
       label: t('projects.menu.reviewMods'),
@@ -134,6 +151,16 @@ export function ProjectChip() {
             data-testid="project-chip-restart">
             <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
               <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v2.6h-2.6" fill="none"
+                stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+        )}
+        {modsWaiting && (
+          <span className={styles.chipRestart} role="img"
+            aria-label={t('projects.chip.modsChanged')} title={t('projects.chip.modsChangedTitle')}
+            data-testid="project-chip-mods">
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+              <path d="M8 1.8 14.5 13.5h-13z M8 6v3.6 M8 11.4v.1" fill="none"
                 stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </span>

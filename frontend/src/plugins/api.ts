@@ -18,6 +18,7 @@ import { useToastStore } from '../store/toastStore';
 import type { ToastType } from '../store/toastStore';
 import { useUIStore } from '../store/uiStore';
 import { apiFetch } from '../api/_auth';
+import { isAgentFileWrite, noticeAgentFileWrite } from '../components/Projects/agentModsWrite';
 import {
   getRun, getRunMetrics, listRuns,
   type RunInfo as HostRunInfo, type RunListPage as HostRunListPage,
@@ -938,7 +939,14 @@ export function buildPluginAPI(
       // A GET to this server's /api/agent/ (project files, data files) carries
       // the session token too: those reads take it at route level, and the
       // token only goes to this page's own origin (round 6 H5).
-      fetch: (url, init) => apiFetch(url, init, { authenticate: isOwnAgentRoute(url) }),
+      // A write into mods/ (`mods_consent_required: true`) is told to the
+      // editor at once: the chip's mods icon and a toast that opens the
+      // trust prompt (round 6, round 3). The plugin gets the response as is.
+      fetch: async (url, init) => {
+        const response = await apiFetch(url, init, { authenticate: isOwnAgentRoute(url) });
+        if (isAgentFileWrite(url, init)) void noticeAgentFileWrite(response.clone());
+        return response;
+      },
     },
     storage: {
       get: (key) => window.localStorage.getItem(ns(key)),
