@@ -20,6 +20,7 @@ name is listed here.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import shutil
 import socket
@@ -230,15 +231,93 @@ def test_the_bundled_mnist_is_loaded_without_download(open_project, monkeypatch)
 
 # ── Train CNN on MNIST, project mode, offline ────────────────────────────
 
+def _is_loopback(family: int, address) -> bool:
+    """AF_UNIX, or an IP literal in 127.0.0.0/8 or ::1. A host name is not
+    resolved here, so ``localhost`` counts as the network: nothing in this
+    process has a reason to dial a name."""
+    if family == getattr(socket, "AF_UNIX", object()):
+        return True
+    host = address[0] if isinstance(address, tuple) and address else address
+    try:
+        return ipaddress.ip_address(str(host).split("%")[0]).is_loopback
+    except ValueError:
+        return False
+
+
+def _block_network(monkeypatch) -> None:
+    """Refuse every connection that leaves this machine.
+
+    Loopback is let through: on Windows asyncio's ProactorEventLoop makes its
+    self-pipe from a socket pair connected over 127.0.0.1, and CI's Windows
+    job failed on exactly that, with no download in sight.
+    """
+    def refused(where):
+        raise AssertionError(f"network access attempted: {where}")
+
+    real_connect, real_connect_ex = socket.socket.connect, socket.socket.connect_ex
+    real_create = socket.create_connection
+
+    def connect(self, address):
+        if not _is_loopback(self.family, address):
+            refused(address)
+        return real_connect(self, address)
+
+    def connect_ex(self, address):
+        if not _is_loopback(self.family, address):
+            refused(address)
+        return real_connect_ex(self, address)
+
+    def create_connection(address, *args, **kwargs):
+        if not _is_loopback(socket.AF_INET, address):
+            refused(address)
+        return real_create(address, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+    monkeypatch.setattr(socket, "create_connection", create_connection)
+    import torchvision.datasets.utils as tv_utils
+    monkeypatch.setattr(tv_utils, "download_url", lambda *a, **k: refused(("download_url", *a[:1])))
+
+
+def test_the_network_block_lets_loopback_through_and_nothing_else(monkeypatch):
+    _block_network(monkeypatch)
+    # Loopback: a real socket pair over 127.0.0.1, as asyncio makes on Windows.
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.bind(("127.0.0.1", 0))
+    server.listen(1)
+    client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        client.connect(server.getsockname())
+    finally:
+        client.close()
+        server.close()
+    for loopback in (("127.0.0.1", 1), ("127.8.9.10", 1), ("::1", 1, 0, 0)):
+        assert _is_loopback(socket.AF_INET, loopback)
+    if hasattr(socket, "AF_UNIX"):
+        assert _is_loopback(socket.AF_UNIX, "/tmp/x.sock")
+    # Everything else is refused before a packet goes out.
+    for address in (("93.184.216.34", 443), ("10.0.0.1", 80), ("localhost", 80),
+                    ("2001:db8::1", 443, 0, 0)):
+        family = socket.AF_INET6 if ":" in address[0] else socket.AF_INET
+        sock = socket.socket(family, socket.SOCK_STREAM)
+        try:
+            with pytest.raises(AssertionError, match="network access attempted"):
+                sock.connect(address)
+            with pytest.raises(AssertionError, match="network access attempted"):
+                sock.connect_ex(address)
+        finally:
+            sock.close()
+    with pytest.raises(AssertionError, match="network access attempted"):
+        socket.create_connection(("example.com", 443))
+    import torchvision.datasets.utils as tv_utils
+    with pytest.raises(AssertionError, match="download_url"):
+        tv_utils.download_url("https://example.com/x", "/tmp")
+
+
 def test_train_cnn_on_mnist_runs_offline_in_project_mode(open_project, monkeypatch):
     from app.core.execution_context import ExecutionContext
 
-    def no_network(*args, **kwargs):
-        raise AssertionError(f"network access attempted: {args[:2]}")
-    monkeypatch.setattr(socket.socket, "connect", no_network)
-    monkeypatch.setattr(socket, "create_connection", no_network)
-    import torchvision.datasets.utils as tv_utils
-    monkeypatch.setattr(tv_utils, "download_url", no_network)
+    _block_network(monkeypatch)
 
     graph = json.loads((_REPO / "examples" / "Usage_Example" / "CNN-MNIST" / "TrainCNN-MNIST"
                         / "graph.json").read_text(encoding="utf-8"))

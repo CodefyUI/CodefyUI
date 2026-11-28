@@ -6,7 +6,7 @@
  * prompt, and the editor showed no icon and no toast.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { _setSessionTokenForTesting } from '../../api/_auth';
 import { useProjectStore } from '../../store/projectStore';
 import { useNodeDefStore } from '../../store/nodeDefStore';
@@ -92,14 +92,22 @@ describe('a write the server says needs consent', () => {
     serve([{ path: 'mods/nodes/wine.py', sha256: 'a'.repeat(64), created: true,
       mods_consent_required: true }]);
     getProjects.mockResolvedValue(overview({ disk_changed: true }));
-    render(<ProjectChip />);
+    // The chip reads the git status on mount; let that land inside act().
+    await act(async () => {
+      render(<ProjectChip />);
+      await settle();
+    });
     expect(screen.queryByTestId('project-chip-mods')).toBeNull();
 
     const api = buildPluginAPI('agent', () => document.createElement('div'));
-    const response = await api.http.fetch('/api/agent/files', WRITE);
+    let response: Response | undefined;
+    // The write's answer refreshes the store the chip renders from.
+    await act(async () => {
+      response = await api.http.fetch('/api/agent/files', WRITE);
+      await settle();
+    });
     // The plugin still reads the whole answer itself.
-    expect((await response.json()).mods_consent_required).toBe(true);
-    await settle();
+    expect((await response!.json()).mods_consent_required).toBe(true);
 
     expect(getProjects).toHaveBeenCalledTimes(1);
     expect(await screen.findByTestId('project-chip-mods')).toBeTruthy();
@@ -143,10 +151,15 @@ describe('a write the server says needs consent', () => {
   it('the disk-changed banner does not repeat the toast', async () => {
     serve([{ path: 'mods/nodes/a.py', mods_consent_required: true }]);
     getProjects.mockResolvedValue(overview({ disk_changed: true }));
-    render(<ProjectNotices />);
-    await buildPluginAPI('agent', () => document.createElement('div'))
-      .http.fetch('/api/agent/files', WRITE);
-    await settle();
+    await act(async () => {
+      render(<ProjectNotices />);
+      await settle();
+    });
+    await act(async () => {
+      await buildPluginAPI('agent', () => document.createElement('div'))
+        .http.fetch('/api/agent/files', WRITE);
+      await settle();
+    });
     expect(useProjectStore.getState().overview?.mods?.disk_changed).toBe(true);
     expect(screen.queryByTestId('mods-disk-changed')).toBeNull();
   });
