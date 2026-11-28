@@ -48,7 +48,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .data_paths import UnstorableName, check_file_name
+from .data_paths import UnstorableName, bundled_data_dir, bundled_files, check_file_name
 from .fs_paths import canonical_path, is_within
 from .git.paths import is_env_secret_path
 
@@ -595,19 +595,110 @@ def write_file(project: Path, raw_path: Any, content: Any, expected_sha256: Any)
 
 
 def read_path(project: Path, raw_path: Any) -> dict[str, Any]:
-    """The GET answer for *raw_path*: a listing or a file."""
+    """The GET answer for *raw_path*: a listing or a file.
+
+    Under ``data/samples/`` the install's bundled samples stand in for what
+    the project does not have (round 6, round 3), the rule the reader nodes
+    use: the project's own file wins, else the bundled one, read-only and
+    marked ``bundled: true``. A listing on the way there (the root, ``data``,
+    ``data/samples/...``) shows the bundled entries the project lacks.
+    """
     parts = parse_path("" if raw_path is None else raw_path, allow_root=True)
     located = locate(project, parts, refuse_code="path_not_readable")
     refusal = read_refusal(located.parts)
     if refusal:
         raise AgentFileError(403, "path_not_readable", refusal)
     if located.parts and located.info is None:
+        bundled = _bundled_answer(located.parts)
+        if bundled is not None:
+            return bundled
         raise AgentFileError(404, "path_not_found", f"Nothing at '{located.rel}'.")
     if not located.parts or stat.S_ISDIR(located.info.st_mode):
-        return list_directory(located)
+        return _with_bundled_entries(list_directory(located), located.parts)
     if not stat.S_ISREG(located.info.st_mode):
         raise AgentFileError(403, "path_not_readable", "Not a regular file or folder.")
     return read_file(located)
+
+
+# ── bundled samples under data/samples/ ──────────────────────────────────
+
+_SAMPLES = ("data", "samples")
+
+
+def _bundled_samples() -> dict[tuple[str, ...], str]:
+    """The manifest's ``data/samples/...`` files, folded parts -> spelling."""
+    out: dict[tuple[str, ...], str] = {}
+    for entry in bundled_files():
+        entry_parts = entry.split("/")
+        if len(entry_parts) > 2 and tuple(_fold(p) for p in entry_parts[:2]) == _SAMPLES:
+            out[tuple(_fold(p) for p in entry_parts)] = entry
+    return out
+
+
+def _bundled_children(parts: list[str]) -> dict[str, tuple[str, str, str]]:
+    """Folded name -> (spelling, kind, manifest entry) of the bundled entries
+    directly in the folder *parts*: the folders on the way to
+    ``data/samples/`` and everything below it."""
+    folded = tuple(_fold(p) for p in parts)
+    depth = len(folded)
+    children: dict[str, tuple[str, str, str]] = {}
+    for key, entry in _bundled_samples().items():
+        if key[:depth] != folded or len(key) <= depth:
+            continue
+        spelled = entry.split("/")[depth]
+        kind = "file" if len(key) == depth + 1 else "dir"
+        children.setdefault(key[depth], (spelled, kind, entry))
+    return children
+
+
+def _bundled_answer(parts: list[str]) -> dict[str, Any] | None:
+    """The bundled sample or folder at *parts*, which the project lacks."""
+    folded = tuple(_fold(p) for p in parts)
+    if folded[:2] != _SAMPLES[: len(folded[:2])]:
+        return None
+    entry = _bundled_samples().get(folded)
+    if entry is not None:
+        install = bundled_data_dir().parent
+        found = locate(install, entry.split("/"), refuse_code="path_not_readable")
+        if found.info is None or not stat.S_ISREG(found.info.st_mode):
+            return None
+        answer = read_file(found)
+        answer.update(path=entry, bundled=True, read_only=True)
+        return answer
+    children = _bundled_children(parts)
+    if not children:
+        return None
+    # The folder as the manifest spells it, whatever spelling was asked for.
+    spelled = "/".join(next(iter(children.values()))[2].split("/")[: len(parts)])
+    listing = {"path": spelled, "entries": [], "truncated": False, "omitted": 0}
+    return _with_bundled_entries(listing, parts)
+
+
+def _with_bundled_entries(listing: dict[str, Any], parts: list[str]) -> dict[str, Any]:
+    """*listing* plus the bundled entries in that folder the project lacks."""
+    children = _bundled_children(parts)
+    if not children:
+        return listing
+    have = {_fold(e["path"].rsplit("/", 1)[-1]) for e in listing["entries"]}
+    prefix = listing["path"] + "/" if listing["path"] else ""
+    install = bundled_data_dir().parent
+    entries = list(listing["entries"])
+    for name in sorted(children):
+        if name in have:
+            continue
+        spelled, kind, entry = children[name]
+        if len(entries) >= LIST_LIMIT:
+            listing["truncated"] = True
+            break
+        size = None
+        if kind == "file":
+            try:
+                size = os.lstat(install / entry).st_size
+            except OSError:
+                continue
+        entries.append({"path": prefix + spelled, "kind": kind, "size": size, "bundled": True})
+    listing["entries"] = sorted(entries, key=lambda e: e["path"])
+    return listing
 
 
 # ── data files (GET /api/agent/data-files) ───────────────────────────────

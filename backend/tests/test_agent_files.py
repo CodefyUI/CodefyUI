@@ -560,3 +560,89 @@ async def test_the_context_reports_git_format_and_mods(client, project):
     assert body["git"] is False
     assert body["graph_format"] == "file"
     assert body["mods"] == {"state": "none", "nodes": []}
+
+
+# ── bundled samples under data/samples/ (round 6, round 3) ───────────────
+#
+# Measured with a real model: GET ?path=data/samples/iris.csv answered 404 in
+# a fresh project, although CSVReader reads that very path. The bundled copy
+# now stands in, read-only, for what the project does not have.
+
+from app.core.data_paths import bundled_data_dir, bundled_files  # noqa: E402
+
+BUNDLED_SAMPLES = [e for e in bundled_files() if e.startswith("data/samples/")]
+
+
+def test_there_are_bundled_samples_to_read():
+    assert BUNDLED_SAMPLES
+
+
+@pytest.mark.parametrize("entry", BUNDLED_SAMPLES)
+async def test_every_bundled_sample_reads_in_a_project_without_it(client, project, entry):
+    resp = await client.get("/api/agent/files", params={"path": entry})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    data = (bundled_data_dir().parent / entry).read_bytes()
+    assert body["path"] == entry
+    assert body["bundled"] is True and body["read_only"] is True
+    assert body["sha256"] == sha(data) and body["size"] == len(data)
+    if not body["binary"] and not body["truncated"]:
+        assert body["content"] == data.decode("utf-8")
+
+
+async def test_the_projects_own_sample_wins(client, project):
+    entry = BUNDLED_SAMPLES[0]
+    own = project.joinpath(*entry.split("/"))
+    own.parent.mkdir(parents=True)
+    own.write_bytes(b"mine\n")
+    body = (await client.get("/api/agent/files", params={"path": entry})).json()
+    assert body["content"] == "mine\n" and "bundled" not in body
+
+
+async def test_listings_on_the_way_show_the_bundled_samples(client, project):
+    root = (await client.get("/api/agent/files", params={"path": ""})).json()
+    assert {"path": "data", "kind": "dir", "size": None, "bundled": True} in root["entries"]
+    data = (await client.get("/api/agent/files", params={"path": "data"})).json()
+    assert [e["path"] for e in data["entries"]] == ["data/samples"]
+    samples = (await client.get("/api/agent/files", params={"path": "data/samples"})).json()
+    expected = {"/".join(e.split("/")[:3]) for e in BUNDLED_SAMPLES}
+    assert {e["path"] for e in samples["entries"]} == expected
+    assert all(e["bundled"] for e in samples["entries"])
+
+
+async def test_a_listing_merges_the_projects_files_with_the_bundled_ones(client, project):
+    entry = BUNDLED_SAMPLES[0]
+    (project / "data" / "samples").mkdir(parents=True)
+    (project / "data" / "samples" / "mine.csv").write_bytes(b"a\n1\n")
+    project.joinpath(*entry.split("/")).parent.mkdir(parents=True, exist_ok=True)
+    project.joinpath(*entry.split("/")).write_bytes(b"x\n")
+    folder = "/".join(entry.split("/")[:-1])
+    listing = (await client.get("/api/agent/files", params={"path": folder})).json()
+    by_path = {e["path"]: e for e in listing["entries"]}
+    assert "bundled" not in by_path[entry]  # the project's own copy
+    if folder == "data/samples":
+        assert "bundled" not in by_path["data/samples/mine.csv"]
+    assert len(by_path) == len(listing["entries"])  # no name twice
+
+
+async def test_a_sample_the_install_lacks_is_still_404(client):
+    resp = await client.get("/api/agent/files", params={"path": "data/samples/no-such-sample.csv"})
+    assert resp.status_code == 404
+    resp = await client.get("/api/agent/files", params={"path": "data/other.csv"})
+    assert resp.status_code == 404
+
+
+async def test_a_bundled_sample_stays_read_only(client, project):
+    resp = await put(client, BUNDLED_SAMPLES[0], "a,b\n")
+    assert resp.status_code == 403 and code(resp) == "path_not_writable"
+    assert not (project / "data").exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+async def test_a_linked_samples_folder_in_the_project_is_refused_not_bypassed(client, project, tmp_path):
+    (project / "data").mkdir()
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    os.symlink(elsewhere, project / "data" / "samples")
+    resp = await client.get("/api/agent/files", params={"path": BUNDLED_SAMPLES[0]})
+    assert resp.status_code == 403 and code(resp) == "path_not_readable"
