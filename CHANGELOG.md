@@ -22,6 +22,8 @@ received — each links to the release it was published as.
 
 ## [Unreleased]
 
+## [3.5.0] — 2026-11-28
+
 ### Added
 
 - **A built-in `author-project-node` skill, and better build and training skills.** The new skill teaches an agent to write a node into the project's `mods/nodes/` (a minimal `BaseNode`, `project:<NODE_NAME>`, and that the node appears only after the user trusts the mods and reloads nodes); its example is loaded by a test. `build-graph` now says to start from the nearest example and copy its data paths, to load data with catalog nodes rather than a `PythonScript`, which modules a script may import, how dynamic ports work, and to lay out only when nodes or wires changed. `train-and-evaluate` says what to do when a run fails: read the error, fix the graph, then ask to run again.
@@ -6376,7 +6378,8 @@ Release candidates before 1.0.0 are on the
 [#610]: https://github.com/CodefyUI/CodefyUI/issues/610
 [#562]: https://github.com/CodefyUI/CodefyUI/issues/562
 [#657]: https://github.com/CodefyUI/CodefyUI/issues/657
-[Unreleased]: https://github.com/CodefyUI/CodefyUI/compare/3.4.0...main
+[Unreleased]: https://github.com/CodefyUI/CodefyUI/compare/3.5.0...main
+[3.5.0]: https://github.com/CodefyUI/CodefyUI/compare/3.4.0...3.5.0
 [3.4.0]: https://github.com/CodefyUI/CodefyUI/compare/3.3.0...3.4.0
 [3.3.0]: https://github.com/CodefyUI/CodefyUI/compare/3.2.0...3.3.0
 [3.2.0]: https://github.com/CodefyUI/CodefyUI/compare/3.1.1...3.2.0
