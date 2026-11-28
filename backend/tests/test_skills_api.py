@@ -87,7 +87,7 @@ def _by_id(listing: list[dict]) -> dict[str, dict]:
 
 # ── the built-in skills ────────────────────────────────────────────────────
 
-async def test_the_three_builtin_skills_are_listed_valid_with_no_issues(client, monkeypatch, tmp_path):
+async def test_the_builtin_skills_are_listed_valid_with_no_issues(client, monkeypatch, tmp_path):
     monkeypatch.setattr(registry, "_user_data_root", lambda: tmp_path)
     monkeypatch.setattr(settings, "SKILLS_BUILTIN_DIR", REPO_SKILLS)
     monkeypatch.setattr(settings, "PROJECT_DIR", None)
@@ -95,7 +95,8 @@ async def test_the_three_builtin_skills_are_listed_valid_with_no_issues(client, 
     resp = await client.get("/api/skills")
     assert resp.status_code == 200
     builtin = {s["name"]: s for s in resp.json() if s["source"] == "builtin"}
-    assert set(builtin) == {"build-graph", "train-and-evaluate", "run-experiments"}
+    assert set(builtin) == {"build-graph", "train-and-evaluate", "run-experiments",
+                            "author-project-node"}
     for skill in builtin.values():
         assert skill["valid"] is True, skill
         assert skill["issues"] == [], skill
@@ -382,7 +383,11 @@ _BARE = __import__("re").compile(r"`([A-Z][A-Za-z0-9]+)`")
 #: Backticked capitalised words in the skills that are not node types.
 _NOT_NODES = {"ANY", "TENSOR", "MODEL", "DATASET", "DATALOADER", "OPTIMIZER", "LOSS_FN",
               "SCALAR", "STRING", "IMAGE", "LIST", "TRANSFORM", "TRIGGER", "Shift",
-              "CrossEntropyLoss", "NLLLoss", "AdamW", "Compose"}
+              "CrossEntropyLoss", "NLLLoss", "AdamW", "Compose",
+              # author-project-node: the Python API a node file uses, and the
+              # example node it writes (project:ClipNorm, not a built-in).
+              "BaseNode", "ParamType", "INT", "FLOAT", "BOOL", "SELECT", "CODE",
+              "SECRET", "ClipNorm"}
 
 
 def _skill_texts():

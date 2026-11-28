@@ -50,9 +50,10 @@ To let CodefyUI's agent use the skills you keep for other agents, list their fol
 
 | Skill | Use |
 | --- | --- |
-| `build-graph` | Building or editing a graph: node and port types, the `Start` trigger, validation errors and their fixes, auto layout |
-| `train-and-evaluate` | Training and measuring a model: the standard `TrainingLoop` graph, seeds, reading the Training tab, checkpoints, language models and PushWorld VLA |
+| `build-graph` | Building or editing a graph: start from the nearest example, load data with catalog nodes and the exact sample paths, `PythonScript`'s import list and dynamic ports, the `Start` trigger, validation errors and their fixes, when to lay out |
+| `train-and-evaluate` | Training and measuring a model: the standard `TrainingLoop` graph, seeds, reading the Training tab, checkpoints, language models and PushWorld VLA, and what to do when a run fails (read the error, fix the graph, then ask to run again) |
 | `run-experiments` | Parameter searches, ablations and multi-seed comparisons: design, repetitions, reading intervals, and what the evidence does not support |
+| `author-project-node` | Writing a node into the open project's `mods/nodes/`: a minimal `BaseNode`, ports and params, the `project:<NODE_NAME>` name, and why it is not available until the user trusts the project's mods and reloads nodes |
 
 ## Installing a skill
 
