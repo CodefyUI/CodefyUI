@@ -71,16 +71,16 @@ const zhTW: ExampleTranslations = {
 
   // ── Diffusion ──
   'Diffusion/Forward-Process': {
-    description: '加一步噪聲；那個 7 還看得出來',
+    description: '加一步雜訊；那個 7 還看得出來',
   },
   'Diffusion/Mini-UNet-Compact': {
-    description: '跑一步去噪，輸出形狀與輸入相同',
+    description: '跑一步去雜訊，輸出形狀與輸入相同',
   },
   'Diffusion/Toy-Sampling': {
-    description: '20 步；沒訓練過，輸出仍是噪聲',
+    description: '20 步；沒訓練過，輸出仍是雜訊',
   },
   'Diffusion/Train-DDPM-Blobs': {
-    description: '先學會去噪，再取樣出新影像',
+    description: '先學會去雜訊，再取樣出新影像',
   },
 
   // ── Transformer ──
@@ -184,7 +184,7 @@ const zhTW: ExampleTranslations = {
     description: '四張堆疊畫面換四個 Q 值',
   },
   'Model_Architecture/DiT-Diffusion-Transformer': {
-    description: '帶噪 patch 進去，預測的噪聲出來',
+    description: '帶雜訊的 patch 進去，預測的雜訊出來',
   },
   'Model_Architecture/EfficientNet-CNN': {
     description: '先擴張，再 squeeze-excite，最後投影',
@@ -266,10 +266,10 @@ const zhTW: ExampleTranslations = {
     description: '16 縮到 4 再放大回來，跳接 48 通道',
   },
   'plugin:deep/C3-3/Diffusion-Denoise-Loop': {
-    description: '20 步；U-Net 沒訓練過，輸出仍是噪聲',
+    description: '20 步；U-Net 沒訓練過，輸出仍是雜訊',
   },
   'plugin:deep/C4-1/LSTM-Sequence-Forward': {
-    description: '10 個 hidden state，最後一個另外印出',
+    description: '10 個隱藏狀態，最後一個另外印出',
   },
   'plugin:deep/C4-2/Co-Reference-Attention': {
     description: '14 個字、25 個 token、25x25 的圖',
@@ -278,7 +278,7 @@ const zhTW: ExampleTranslations = {
     description: '六顆節點，(1, 5, 8) 進、(1, 5, 8) 出',
   },
   'plugin:deep/C4-4/LLM-Inference-Pipeline': {
-    description: '一層：提示詞進，hidden state 出',
+    description: '一層：提示詞進，隱藏狀態出',
   },
   'plugin:deep/C6-1/World-Model-Next-State': {
     description: '輸入狀態與動作，輸出預測',
@@ -388,7 +388,7 @@ const zhTW: ExampleTranslations = {
     description: '切出三份，再檢查有無外洩',
   },
   'Training/Early-Stopping-Best-Checkpoint': {
-    description: '驗證 loss 不再進步就停，存最佳權重',
+    description: '驗證損失不再進步就停，存最佳權重',
   },
   'Training/Transfer-Frozen-Backbone': {
     description: '沿用數字骨幹，只用 20 張學新標籤',
@@ -397,7 +397,7 @@ const zhTW: ExampleTranslations = {
     description: '同一做法跑五次，報平均與標準差',
   },
   'Evaluation/Checkpoint-Confusion-Matrix': {
-    description: '混淆矩陣與各數字的正確率',
+    description: '混淆矩陣與各數字的準確率',
   },
   'Evaluation/Compare-Two-Checkpoints': {
     description: '第 1 與第 15 個 epoch 同場比較',

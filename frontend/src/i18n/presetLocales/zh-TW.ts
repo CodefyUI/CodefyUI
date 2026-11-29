@@ -9,7 +9,7 @@
  */
 const zhTW: Record<string, { description?: string }> = {
   'LSTM Sequence': {
-    description: 'LSTM 層後接一個激活函數。適合文字分類、時間序列等序列建模任務。',
+    description: 'LSTM 層後接活化函數。適合文字分類、時間序列等序列建模任務。',
   },
   'Simple CNN Classifier': {
     description:
