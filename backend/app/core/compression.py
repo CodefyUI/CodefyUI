@@ -18,9 +18,20 @@ is deliberately narrower:
   and the rest follows as it comes;
 - only an allow-listed media type, matched exactly (JSON, HTML, CSS,
   JavaScript, SVG, plain text; ``application/json-seq`` is not JSON);
-- never a file: a response that advertises ``Accept-Ranges`` (every
-  ``FileResponse`` and static file does) passes untouched, so its ``GET``,
-  ``HEAD`` and ranged answers describe the same bytes;
+- a file (a response that advertises ``Accept-Ranges``: every
+  ``FileResponse``, the SPA's JavaScript and CSS bundles included) only
+  for a plain ``GET``: no ``Range``, no ``If-Range``, and a server without
+  the ``pathsend`` extension (a pathsend body cannot be compressed, so the
+  file would be sent as it is). A compressed file always goes out gzip
+  (even in the rare case gzip does not shrink it, so ``HEAD`` can say so
+  in advance), loses ``Accept-Ranges`` (the gzip bytes are not
+  range-addressable here) and gets a weak ``ETag``, so a cache never
+  mixes the two representations. A ranged request, a ``206`` and a
+  ``304`` pass untouched;
+- ``HEAD`` of such a file gets the headers the ``GET`` would get, except
+  ``Content-Length``, which it omits: RFC 9110 section 8.6 lets a server
+  omit ``Content-Length`` on ``HEAD`` and forbids one other than the
+  length the ``GET`` would send, which is not known without compressing;
 - never when the response already carries ``Content-Encoding`` or
   ``Cache-Control: no-transform``;
 - only when the request accepts ``gzip`` (``Accept-Encoding`` parsed with
@@ -100,6 +111,17 @@ def accepts_gzip(header: str) -> bool:
     return star_q is not None and star_q > 0
 
 
+def _as_gzip(headers: MutableHeaders) -> None:
+    """Headers of the gzip representation of an identity response."""
+    headers["Content-Encoding"] = "gzip"
+    if "accept-ranges" in headers:
+        # The compressed bytes are not range-addressable here.
+        del headers["accept-ranges"]
+    if "etag" in headers and not headers["etag"].startswith("W/"):
+        # The bytes differ from the identity representation.
+        headers["ETag"] = "W/" + headers["etag"]
+
+
 class JsonGZipMiddleware:
     def __init__(self, app: ASGIApp, minimum_size: int = 1024,
                  compresslevel: int = 1, skip_loopback: bool = True,
@@ -110,12 +132,16 @@ class JsonGZipMiddleware:
         self.compresslevel = compresslevel
         self.skip_loopback = skip_loopback
 
-    def _eligible(self, message: Message) -> int | None:
-        """The declared length of a response this may compress, else None."""
+    def _eligible(self, message: Message, file_ok: bool) -> int | None:
+        """The declared length of a response this may compress, else None.
+        A file (``Accept-Ranges``) only when *file_ok*: a plain GET or
+        HEAD, nothing ranged."""
         if message.get("status", 200) != 200:
             return None
         headers = Headers(raw=message.get("headers", []))
-        if "content-encoding" in headers or "accept-ranges" in headers:
+        if "content-encoding" in headers:
+            return None
+        if "accept-ranges" in headers and not file_ok:
             return None
         if "no-transform" in headers.get("cache-control", "").lower():
             return None
@@ -135,7 +161,13 @@ class JsonGZipMiddleware:
         if scope["type"] != "http" or (self.skip_loopback and _is_loopback(scope)):
             await self.app(scope, receive, send)
             return
-        gzip_ok = accepts_gzip(Headers(scope=scope).get("accept-encoding", ""))
+        request = Headers(scope=scope)
+        gzip_ok = accepts_gzip(request.get("accept-encoding", ""))
+        method = scope.get("method", "GET").upper()
+        file_ok = (method in ("GET", "HEAD") and "range" not in request
+                   and "if-range" not in request
+                   and "http.response.pathsend" not in scope.get("extensions", {}))
+        is_file = False
 
         start: Message | None = None
         declared = 0
@@ -154,10 +186,10 @@ class JsonGZipMiddleware:
                 chunks.clear()
 
         async def wrapped(message: Message) -> None:
-            nonlocal start, declared, held, passthrough
+            nonlocal start, declared, held, passthrough, is_file
             kind = message["type"]
             if kind == "http.response.start":
-                length = self._eligible(message)
+                length = self._eligible(message, file_ok)
                 if length is None:
                     passthrough = True
                     await send(message)
@@ -168,6 +200,17 @@ class JsonGZipMiddleware:
                 headers.add_vary_header("Accept-Encoding")
                 message = {**message, "headers": headers.raw}
                 if not gzip_ok:
+                    passthrough = True
+                    await send(message)
+                    return
+                is_file = "accept-ranges" in headers
+                if method == "HEAD":
+                    if is_file:
+                        # What the GET would send, minus the length it
+                        # cannot know without compressing (RFC 9110 8.6).
+                        _as_gzip(headers)
+                        del headers["content-length"]
+                        message = {**message, "headers": headers.raw}
                     passthrough = True
                     await send(message)
                     return
@@ -196,12 +239,10 @@ class JsonGZipMiddleware:
             first, start = start, None
             headers = MutableHeaders(raw=first["headers"])
             packed = gzip.compress(body, compresslevel=self.compresslevel)
-            if len(packed) < len(body):
-                headers["Content-Encoding"] = "gzip"
+            # A file always goes out gzip: its HEAD already said so.
+            if is_file or len(packed) < len(body):
+                _as_gzip(headers)
                 headers["Content-Length"] = str(len(packed))
-                if "etag" in headers and not headers["etag"].startswith("W/"):
-                    # The bytes differ from the identity representation.
-                    headers["ETag"] = "W/" + headers["etag"]
                 body = packed
             await send(first)
             await send({"type": "http.response.body", "body": body, "more_body": False})
