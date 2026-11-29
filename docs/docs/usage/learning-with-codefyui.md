@@ -121,9 +121,20 @@ Three questions to ask of any error:
    difference is your clue.
 3. **What is the smallest change** that would make them agree?
 
-{/* LEAD: complete from reports/edu-errors.md when the plain-language error hints land. */}
-**Plain-language error hints** *(to be completed: one sentence on the error hints that
-edu-errors adds, where they appear and what they say).*
+**Plain-language hints.** For the common beginner errors, the **Execution Log** adds
+two short paragraphs under the raw error, **What this means** and **What to try**, with
+the real numbers filled in; the node card's error tooltip shows the same text. For the
+Reshape error above, the log reads:
+
+> **What this means:** The tensor holds 16 numbers in total, and the shape [-1, 784]
+> needs a different total, so the numbers cannot be rearranged into it.
+>
+> **What to try:** Pick a shape whose sizes multiply to 16. Writing -1 for one size lets
+> PyTorch work it out, for example (batch, -1).
+
+The raw error stays above the hint, so you can still search for it. An error CodefyUI
+does not recognise gets no hint rather than a guess; then the three questions are all
+you need.
 
 ### 5. Ask the Copilot to teach, not do {/* #ask-the-copilot-to-teach-not-do */}
 
@@ -164,9 +175,25 @@ difference to the Copilot in your own words.
 
 ## Learning paths
 
-{/* LEAD: complete from reports/edu-paths.md when the Learning Paths feature lands. */}
-*(To be completed: one sentence on the Learning Paths in the Template Gallery, a curated
-lesson order from `examples/learning_paths.json`, and where to find them.)*
+A **learning path** is a short course built on the examples: lessons in teaching order,
+each with what you will learn, experiments to try and questions to check yourself.
+CodefyUI ships four, from **First steps** (tensors, one backward pass, a KNN, the MNIST
+CNN) to **How models are trained and evaluated**.
+
+1. Open them with **Learn step by step**, on the welcome screen or on an empty canvas,
+   or with the **Learn** toggle at the top of the **Template Gallery**.
+2. Pick a path on the left and a lesson in the middle. The preview shows **What you will
+   learn**, **Try this** (boxes you tick as you go) and **Check yourself** (questions with
+   **Show answer**).
+3. Press **Open lesson in new tab**. The lesson's example opens in a new tab, and the
+   lesson card stays at the top of the sidebar's **Templates** tab, beside the canvas,
+   with **Mark as done** and **Next lesson**.
+
+For example, the first lesson, *Tensors are shaped numbers*, opens **Tensor ops tour** and
+asks you to change the first Reshape to `6,4` and work out which later nodes still run.
+Each path shows your progress, such as "2 of 5", and opens on the first lesson you have
+not done. Progress is kept in this browser only: another browser or computer starts
+again from the beginning.
 
 ## Which examples to open next
 

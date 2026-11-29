@@ -81,10 +81,84 @@ The nodes of a built-in pack are named after the pack in the palette, such as
 `edu:FilterRows` or `foundations:Edu-KNN`, so students can search the palette for the
 pack id. The packs' examples appear in the Template Gallery under **Courses**.
 
-{/* LEAD: complete from reports/edu-paths.md when the Learning Paths feature lands. */}
-*(To be completed: one sentence on Learning Paths, the curated lesson order in the
-Template Gallery from `examples/learning_paths.json`, and how a teacher would use or
-extend it.)*
+## Learning paths
+
+### Use the built-in paths in a class
+
+The Template Gallery's **Learn** view (also **Learn step by step** on the welcome screen
+and the empty canvas) holds four paths with 20 lessons over the built-in examples:
+**First steps**, **Neural networks from the ground up**, **Sequences and attention** and
+**How models are trained and evaluated**. Every lesson runs offline on a CPU with the
+bundled data. A lesson shows **What you will learn**, **Try this** and **Check yourself**;
+**Open lesson in new tab** opens its example with the lesson card at the top of the
+sidebar's **Templates** tab.
+
+- Use a path as homework between labs: "finish lessons 1 to 3 of **First steps**".
+- Use one lesson as the first ten minutes of a lab: everyone opens it, does **Try this**
+  and you discuss **Check yourself** together.
+- Progress ("2 of 5", **Done**) is kept in each student's browser only. It is not sent to
+  you or the server, so it is not a record of who did what; ask for a hand-in instead.
+
+### Write your own path
+
+The paths live in one file in the CodefyUI install, `examples/learning_paths.json`. To
+add your own, add a path to its `paths` list. A minimal path with one lesson:
+
+```json
+{
+  "version": 1,
+  "paths": [
+    {
+      "id": "week-1",
+      "level": "beginner",
+      "title":   {"en": "Week 1: tensors", "zh-TW": "第一週：張量"},
+      "summary": {"en": "Shapes before models.", "zh-TW": "先懂形狀，再談模型。"},
+      "lessons": [
+        {
+          "id": "week-1-reshape",
+          "example": "Others/Tensor-Ops-Tour",
+          "title": {"en": "Reshape keeps the numbers", "zh-TW": "Reshape 不改變數字"},
+          "objectives": [
+            {"en": "Reshape 24 numbers into a 4 x 6 grid.", "zh-TW": "把 24 個數字重塑成 4 x 6 的方格。"},
+            {"en": "Read each result's shape in the log.", "zh-TW": "在紀錄中讀出每個結果的形狀。"}
+          ],
+          "try": [
+            {"en": "Change the first Reshape to 6,4 and run again.", "zh-TW": "把第一個 Reshape 改成 6,4 再執行一次。"},
+            {"en": "Set Split chunks to 4. How many rows per piece?", "zh-TW": "把 Split 的 chunks 設成 4。每一塊有幾列？"}
+          ],
+          "check": [
+            {"q": {"en": "Does reshaping 4 x 6 to 1 x 1 x 4 x 6 change any value?", "zh-TW": "把 4 x 6 重塑成 1 x 1 x 4 x 6 會改變任何數值嗎？"},
+             "a": {"en": "No; only how the same 24 numbers are indexed.", "zh-TW": "不會；只改變同樣 24 個數字的索引方式。"}}
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+The rules:
+
+- **Every lesson points at an existing built-in example.** `example` is the example's
+  folder under `examples/` (the one holding `graph.json`), relative, with no `..`, no
+  leading slash and no backslash. A lesson whose example does not exist is dropped, and a
+  path left with no lessons is dropped too. Plugin examples cannot be used yet.
+- `id`s use lower-case letters, digits and hyphens. A lesson `id` must be unique across
+  all paths, because progress is stored under it.
+- `level` is `beginner`, `intermediate` or `advanced`. A path has 1 to 12 lessons; a
+  lesson has 2 or 3 `objectives`, 2 or 3 `try` items and 1 or 2 `check` questions.
+- Every text has both `en` and `zh-TW`, non-blank, at most 600 characters. Unknown keys
+  are refused.
+- The optional `requires` list (`"download"`, `"gpu"`, `"plugin:<id>"`) shows a chip on
+  the lesson, such as "Downloads data on first run".
+- **The file is validated every time the Learn view loads it.** A file that breaks any
+  rule gives an **empty list** ("No learning paths are available.") and a warning in the
+  server log, `learning paths file failed validation (...)`, naming the problem. Check the
+  Learn view after every edit; a developer checkout can also run
+  `backend/tests/test_learning_paths.py`.
+
+The file is part of the install, so `cdui update` can replace it. Keep your copy in the
+course repository and copy it back after an update.
 
 ## Hand out a graph or a project through git
 
