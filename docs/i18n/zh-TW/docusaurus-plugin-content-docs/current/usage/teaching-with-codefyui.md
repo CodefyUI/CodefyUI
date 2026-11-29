@@ -61,8 +61,63 @@ cdui start --host 0.0.0.0 --port 8000
 
 內建套件的節點在節點面板中會冠上套件名稱，例如 `edu:FilterRows` 或 `foundations:Edu-KNN`，所以學生可以用套件 id 搜尋。套件的範例會出現在範例圖庫的**課程**底下。
 
-{/* LEAD: complete from reports/edu-paths.md when the Learning Paths feature lands. */}
-*（待補：用一句話說明學習路徑，也就是範例圖庫中來自 `examples/learning_paths.json` 的課程順序，以及老師可以怎麼使用或擴充它。）*
+## 學習路徑 {/* #learning-paths */}
+
+### 在課堂上使用內建路徑 {/* #use-the-built-in-paths-in-a-class */}
+
+範例圖庫的**學習**檢視（也可以從歡迎畫面與空白畫布上的**一步一步學**進入）有四條路徑、共 20 課，全部建立在內建範例上：**第一步**、**從零開始認識神經網路**、**序列與注意力**與**模型如何訓練與評估**。每一課都能用隨附的資料在 CPU 上離線執行。每一課會顯示**你會學到**、**動手試試**與**自我檢查**；按**在新分頁開啟課程**會打開它的範例，課程卡片則留在側欄**範例**分頁的最上方。
+
+- 把一條路徑當成兩堂實驗課之間的作業：「完成**第一步**的第 1 到 3 課」。
+- 用一課當作實驗課的前十分鐘：大家一起打開它、做**動手試試**，再一起討論**自我檢查**。
+- 進度（「2 / 5」、**已完成**）只存在每位學生自己的瀏覽器裡，不會送到你或伺服器那裡，所以它不是誰做了什麼的紀錄；需要的話請學生另外繳交。
+
+### 撰寫你自己的路徑 {/* #write-your-own-path */}
+
+路徑存在 CodefyUI 安裝目錄裡的一個檔案：`examples/learning_paths.json`。要加入你自己的路徑，就在它的 `paths` 清單裡加一條。一條只有一課的最小路徑：
+
+```json
+{
+  "version": 1,
+  "paths": [
+    {
+      "id": "week-1",
+      "level": "beginner",
+      "title":   {"en": "Week 1: tensors", "zh-TW": "第一週：張量"},
+      "summary": {"en": "Shapes before models.", "zh-TW": "先懂形狀，再談模型。"},
+      "lessons": [
+        {
+          "id": "week-1-reshape",
+          "example": "Others/Tensor-Ops-Tour",
+          "title": {"en": "Reshape keeps the numbers", "zh-TW": "Reshape 不改變數字"},
+          "objectives": [
+            {"en": "Reshape 24 numbers into a 4 x 6 grid.", "zh-TW": "把 24 個數字重塑成 4 x 6 的方格。"},
+            {"en": "Read each result's shape in the log.", "zh-TW": "在紀錄中讀出每個結果的形狀。"}
+          ],
+          "try": [
+            {"en": "Change the first Reshape to 6,4 and run again.", "zh-TW": "把第一個 Reshape 改成 6,4 再執行一次。"},
+            {"en": "Set Split chunks to 4. How many rows per piece?", "zh-TW": "把 Split 的 chunks 設成 4。每一塊有幾列？"}
+          ],
+          "check": [
+            {"q": {"en": "Does reshaping 4 x 6 to 1 x 1 x 4 x 6 change any value?", "zh-TW": "把 4 x 6 重塑成 1 x 1 x 4 x 6 會改變任何數值嗎？"},
+             "a": {"en": "No; only how the same 24 numbers are indexed.", "zh-TW": "不會；只改變同樣 24 個數字的索引方式。"}}
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+規則：
+
+- **每一課都必須指向一個存在的內建範例。** `example` 是 `examples/` 底下該範例的資料夾（放 `graph.json` 的那一個），必須是相對路徑，不能有 `..`、開頭的斜線或反斜線。範例不存在的課會被拿掉，拿掉之後沒有任何課的路徑也會被拿掉。目前還不能使用外掛的範例。
+- `id` 只能用小寫英文字母、數字與連字號。課的 `id` 在所有路徑之間都必須唯一，因為進度是用它來記錄的。
+- `level` 是 `beginner`、`intermediate` 或 `advanced`。一條路徑有 1 到 12 課；每一課有 2 或 3 個 `objectives`、2 或 3 個 `try`，以及 1 或 2 個 `check` 問題。
+- 每一段文字都要同時有 `en` 與 `zh-TW`，不能是空白，最多 600 個字元。不認得的鍵會被拒絕。
+- 選用的 `requires` 清單（`"download"`、`"gpu"`、`"plugin:<id>"`）會在課上顯示一個標籤，例如「第一次執行時會下載資料」。
+- **每次學習檢視載入這個檔案時都會驗證它。** 違反任何一條規則的檔案會得到**空的清單**（「目前沒有可用的學習路徑。」），並在伺服器紀錄中留下一則指出問題的警告：`learning paths file failed validation (...)`。每次修改後都打開學習檢視確認；開發用的 checkout 也可以執行 `backend/tests/test_learning_paths.py`。
+
+這個檔案屬於安裝的一部分，`cdui update` 可能會覆蓋它。請把你的版本放在課程的儲存庫裡，更新後再複製回去。
 
 ## 透過 git 發放圖或專案 {/* #hand-out-a-graph-or-a-project-through-git */}
 
