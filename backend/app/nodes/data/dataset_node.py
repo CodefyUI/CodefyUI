@@ -44,6 +44,11 @@ class DatasetNode(BaseNode):
     # `_owned_paths` for what that covers and why.
     cacheable = True
 
+    # Stuck in one blocking download/prepare call while offline, which
+    # never reads should_stop(); Stop abandons the call instead of
+    # waiting for it (graph_engine._await_node_call).
+    ABANDON_ON_CANCEL = True
+
     @staticmethod
     def _resolve_data_dir(data_dir: str) -> str:
         from pathlib import Path
