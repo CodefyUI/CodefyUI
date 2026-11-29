@@ -181,3 +181,54 @@ describe('MathText component', () => {
     expect(fallback?.textContent).toContain('\\frac{');
   });
 });
+
+// Formulas come from untrusted text: node and step descriptions a plugin, a
+// project's mods or a run's step trace wrote. Every case renders the hostile
+// value and reads back what landed in the DOM.
+describe('MathText with hostile LaTeX', () => {
+  async function typeset(text: string) {
+    const view = render(<MathText text={text} />);
+    await waitFor(() => expect(view.container.textContent).not.toBe(text));
+    return view.container;
+  }
+
+  it.each([
+    ['\\href', '$\\href{javascript:alert(1)}{click}$'],
+    ['\\url', '$\\url{javascript:alert(1)}$'],
+    ['\\includegraphics', '$\\includegraphics{https://tracker.example/p.png}$'],
+    ['\\htmlData', '$\\htmlData{x=1}{y}$'],
+    ['\\htmlId', '$\\htmlId{root}{y}$'],
+    ['\\htmlClass', '$\\htmlClass{app}{y}$'],
+    ['\\htmlStyle', '$\\htmlStyle{position:fixed;inset:0}{y}$'],
+  ])('%s makes no link, image, id, data attribute or style override', async (_name, text) => {
+    const container = await typeset(text);
+    // With trust off KaTeX prints the command as error text; the text may
+    // name the URL, but nothing in the DOM may act on it.
+    expect(container.querySelector('a, img, [href], [src], [id], [data-x]')).toBeNull();
+    for (const el of Array.from(container.querySelectorAll<HTMLElement>('[style]'))) {
+      expect(el.getAttribute('style')).not.toMatch(/position|inset/);
+    }
+  });
+
+  it('caps the size of a rule so a description cannot paint over the editor', async () => {
+    const container = await typeset('$\\rule{100000em}{100000em}$');
+    const sizes = Array.from(container.querySelectorAll<HTMLElement>('[style]'))
+      .flatMap((el) => [el.style.borderRightWidth, el.style.borderTopWidth, el.style.height])
+      .map((v) => parseFloat(v))
+      .filter((v) => Number.isFinite(v));
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(50);
+  });
+
+  it('stops a macro expansion bomb without hanging', async () => {
+    const bomb = '$' + '\\def\\a{xxxxxxxxxx}' +
+      Array.from({ length: 8 }, (_, i) => {
+        const n = String.fromCharCode(98 + i);
+        const p = String.fromCharCode(97 + i);
+        return `\\def\\${n}{\\${p}\\${p}\\${p}\\${p}\\${p}\\${p}\\${p}\\${p}\\${p}\\${p}}`;
+      }).join('') + '\\i$';
+    const container = await typeset(bomb);
+    // The expansion limit turns it into the error fallback, not 10^9 glyphs.
+    expect(container.textContent!.length).toBeLessThan(bomb.length + 200);
+  });
+});

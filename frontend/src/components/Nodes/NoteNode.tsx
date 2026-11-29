@@ -4,6 +4,7 @@ import type { NodeData } from '../../types';
 import { useTabStore } from '../../store/tabStore';
 import { useI18n } from '../../i18n';
 import { isSaveChord } from '../../hooks/useKeyboardShortcuts';
+import { inlineImageSrc } from '../../utils/safeImageSrc';
 import styles from './NoteNode.module.css';
 
 const MAX_IMAGE_DIM = 800;
@@ -74,6 +75,8 @@ function NoteNodeInner({ id, data, selected }: NodeProps & { data: NodeData }) {
 
   const noteColor = data.noteColor ?? '#3d3d1a';
   const noteKind = data.noteKind ?? 'text';
+  // A graph file can name any URL here; only inline image data is drawn.
+  const imageSrc = noteKind === 'image' ? inlineImageSrc(data.noteContent) : null;
   const isBound = !!data.boundToNodeId;
   const noteWidth = data.noteWidth ?? 200;
 
@@ -174,9 +177,9 @@ function NoteNodeInner({ id, data, selected }: NodeProps & { data: NodeData }) {
       {/* Image note */}
       {noteKind === 'image' && (
         <div className={styles.imageContent}>
-          {data.noteContent ? (
+          {imageSrc !== null ? (
             <img
-              src={data.noteContent}
+              src={imageSrc}
               alt="Note"
               style={{
                 maxHeight: data.noteHeight ?? 200,
