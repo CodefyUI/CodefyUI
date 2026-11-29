@@ -12,7 +12,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from ..core.api_keys import (
@@ -46,8 +46,13 @@ class CreateKeyRequest(BaseModel):
 
 
 @router.post("", dependencies=[Depends(require_session_token)])
-async def create_key(body: CreateKeyRequest, request: Request):
-    """Mint a key. The token is in THIS response only — copy it now."""
+async def create_key(body: CreateKeyRequest, request: Request,
+                     response: Response):
+    """Mint a key. The token is in THIS response only — copy it now.
+
+    ``no-store``: the plaintext must not outlive this response in any cache.
+    """
+    response.headers["Cache-Control"] = "no-store"
     db = get_db(request)
     token = mint_token()
     token_hash = hash_token(token)

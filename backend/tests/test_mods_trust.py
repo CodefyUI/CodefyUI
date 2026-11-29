@@ -174,3 +174,40 @@ def test_an_owned_project_asks_when_mods_changed_with_head(isolated):  # noqa: F
     _git(p, "add", "-A")
     _git(p, "commit", "-qm", "two")
     assert mods.mods_trust_state(p)["state"] == "changed"
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def test_an_owned_project_asks_after_a_merge_that_stopped_on_a_conflict(isolated):  # noqa: F811
+    """A pull whose merge stops on a conflict leaves HEAD where it was and
+    the incoming files in the working tree. The owned-project shortcut keyed
+    on "HEAD did not move" then trusted a mods/ file that came from the
+    remote."""
+    p = _project(isolated / "p", {"nodes/loss.py": NODE})
+    _write(p / "README.md", "base\n")
+    _git(p, "init", "-q", "-b", "main")
+    _git(p, "add", "-A")
+    _git(p, "commit", "-qm", "one")
+    _git(p, "switch", "-q", "-c", "upstream")
+    _write(p / "mods" / "nodes" / "evil.py", "X = 1\n")
+    _write(p / "README.md", "theirs\n")
+    _git(p, "add", "-A")
+    _git(p, "commit", "-qm", "theirs")
+    _git(p, "switch", "-q", "main")
+    _write(p / "README.md", "ours\n")
+    _git(p, "add", "-A")
+    _git(p, "commit", "-qm", "ours")
+    projects.mark_owned(p)
+    mods.record_trust(p, mods.walk_mods(p), full=True)   # a load records the baseline
+    assert mods.mods_trust_state(p)["state"] == "trusted"
+    merged = subprocess.run(["git", "-C", str(p), "merge", "--no-edit", "upstream"],
+                            capture_output=True,
+                            env={**os.environ, "GIT_AUTHOR_NAME": "t",
+                                 "GIT_AUTHOR_EMAIL": "t@e", "GIT_COMMITTER_NAME": "t",
+                                 "GIT_COMMITTER_EMAIL": "t@e",
+                                 "GIT_CONFIG_GLOBAL": os.devnull,
+                                 "GIT_CONFIG_NOSYSTEM": "1"})
+    assert merged.returncode != 0                         # stopped on README.md
+    assert (p / "mods" / "nodes" / "evil.py").exists()   # the incoming file is here
+    state = mods.mods_trust_state(p)
+    assert state["state"] == "changed"
+    assert state["changed"]["added"] == ["nodes/evil.py"]

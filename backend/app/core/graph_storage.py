@@ -225,7 +225,8 @@ class GraphStore:
     def _folder_if_any(self, stem: str, display_name: str | None = None) -> Path | None:
         """The folder of *stem* when it is stored as one, else None. Raises
         FolderAmbiguityError when a single-file form of it exists as well."""
-        if not self.project:
+        if not self.project or not stem:
+            # ``folder("")`` is the graphs folder itself, never a graph.
             return None
         folder = self.folder(stem)
         if not folder.is_dir():
@@ -288,6 +289,8 @@ class GraphStore:
         """The graph already occupying *stem*, or None. Never raises: when
         both project forms exist the answer is still "yes" (the canonical one),
         which is all the save guard asks."""
+        if not stem:
+            return None  # the graphs folder itself, never a graph
         if self.project and self.folder(stem).is_dir():
             return self.folder(stem)
         canonical = self.logic_path(stem)

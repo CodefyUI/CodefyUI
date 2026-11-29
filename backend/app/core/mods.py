@@ -371,6 +371,28 @@ def _git_head(project: Path) -> str | None:
     return head if proc.returncode == 0 and head else None
 
 
+#: Refs git writes while an operation that brings in someone else's files
+#: is stopped half-way. HEAD has not moved yet, but the working tree already
+#: holds the incoming files.
+_IN_PROGRESS_REFS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD")
+
+
+def _operation_in_progress(project: Path) -> bool:
+    """True while a merge, cherry-pick, revert or rebase is stopped in
+    *project*, or when that cannot be told (fails closed)."""
+    for ref in _IN_PROGRESS_REFS:
+        try:
+            proc = subprocess.run(
+                ["git", "-C", str(project), "rev-parse", "--verify", "-q", ref],
+                capture_output=True, text=True, timeout=10,
+                stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError):
+            return True
+        if proc.returncode == 0:
+            return True
+    return False
+
+
 def _git_repo(project: Path) -> bool:
     try:
         proc = subprocess.run(["git", "-C", str(project), "rev-parse", "--is-inside-work-tree"],
@@ -473,8 +495,11 @@ def mods_trust_state(project: Path, tree: ModsTree | None = None) -> dict[str, A
         # load, mods or not) whose HEAD has not moved -- or outside git. No
         # baseline (a project owned before 4C) asks: code that arrived with
         # a pull must never run on the strength of "no record yet".
+        # A merge stopped on a conflict is the exception to "HEAD did not
+        # move": the pulled files are already in the tree (round 7).
         if not _git_repo(project) or (
-                "mods_head" in entry and entry.get("mods_head") == _git_head(project)):
+                "mods_head" in entry and entry.get("mods_head") == _git_head(project)
+                and not _operation_in_progress(project)):
             return {**answer, "state": "trusted", "owned": True,
                     "full": bool(entry.get("mods_full", True))}
     old = entry.get("mods_files") if isinstance(entry.get("mods_files"), dict) else None

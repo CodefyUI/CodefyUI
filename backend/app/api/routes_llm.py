@@ -8,6 +8,7 @@ provider; only "custom" honors a user-supplied base URL.
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import AsyncIterator
 
@@ -17,6 +18,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from ..core.llm_proxy import anthropic, codex, codex_auth, codex_models, openai_like
+from ..core.llm_proxy._common import MAX_MODELS_BODY_BYTES, read_capped
 from ..core.llm_proxy.events import error_event, sse_format
 from ..core.llm_proxy.schema import ChatRequest, Provider
 
@@ -135,10 +137,25 @@ async def list_models(req: ModelsRequest) -> dict:
 
     client = _client_factory()
     try:
-        resp = await client.get(url, headers=headers, timeout=20.0)
-        if resp.status_code != 200:
-            raise HTTPException(502, f"upstream {resp.status_code} from {req.provider}")
-        data = resp.json().get("data", [])
+        # Streamed and capped: a custom endpoint is whatever the user pointed
+        # at, and its answer must not be read whole into memory. Redirects
+        # are not followed (httpx's default), so the key goes to *url* only.
+        async with client.stream("GET", url, headers=headers, timeout=20.0,
+                                 follow_redirects=False) as resp:
+            if resp.status_code != 200:
+                raise HTTPException(502, f"upstream {resp.status_code} from {req.provider}")
+            raw, more = await read_capped(resp, MAX_MODELS_BODY_BYTES)
+        if more:
+            raise HTTPException(
+                502, f"the model list from {req.provider} is too large "
+                     f"(over {MAX_MODELS_BODY_BYTES // (1024 * 1024)} MB)")
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            raise HTTPException(502, f"the model list from {req.provider} is not JSON") from None
+        data = parsed.get("data", []) if isinstance(parsed, dict) else []
+        if not isinstance(data, list):
+            data = []
         models = sorted({m.get("id", "") for m in data if isinstance(m, dict)} - {""})
         return {
             "models": [{"id": m} for m in models],

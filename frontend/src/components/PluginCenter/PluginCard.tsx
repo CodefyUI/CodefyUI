@@ -135,16 +135,19 @@ export function PluginCard({
       ),
     });
   }
+  // The same rule as the git URL above: a `javascript:` or `data:` URL in a
+  // lockfile or catalog row is never made into a link.
+  const repoUrl = httpUrl(entry.url ?? '');
   if (repo !== '') {
     provenance.push({
       key: 'repo',
       node:
-        entry.url === null || entry.url === '' ? (
+        repoUrl === null ? (
           <span>{repo}</span>
         ) : (
           <a
             className={styles.linkBtn}
-            href={entry.url}
+            href={repoUrl}
             target="_blank"
             rel="noreferrer"
           >

@@ -72,3 +72,83 @@ async def test_list_walks_subfolders_with_posix_names(test_client, media_dir):
     assert resp.status_code == 200
     names = {item["filename"] for item in resp.json()}
     assert names == {"a.gif", "deep/b.mp4"}
+
+
+# ── round 7 hardening (sec-files) ───────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_name_too_long_for_the_volume_is_404_not_500(test_client,
+                                                           media_dir):
+    # One component past what the volume stores: Path.exists() raises
+    # ENAMETOOLONG on Python 3.10-3.12 instead of answering False, and this
+    # open GET answered 500 with a traceback in the log.
+    resp = await test_client.get("/api/media/" + "a" * 300 + ".mp4")
+    assert resp.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_served_media_is_not_sniffed(test_client, media_dir):
+    # Inline on purpose, so the declared type must be the one the browser
+    # uses: a node can write anything under a .png name.
+    (media_dir / "x.png").write_bytes(b"<html><script>alert(1)</script>")
+    resp = await test_client.get("/api/media/x.png")
+    assert resp.status_code == 200
+    assert resp.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.asyncio
+async def test_a_file_still_arriving_is_not_served(test_client, media_dir):
+    # The listing hides a transfer's temporary file (core.transfer); the
+    # serve route used to hand it out by name, half written.
+    from app.core.transfer import INCOMING_PREFIX
+
+    # Named .mp4 on purpose: the suffix check alone would let it through.
+    arriving = media_dir / f"{INCOMING_PREFIX}abc123.mp4"
+    arriving.write_bytes(b"partial")
+    name = arriving.relative_to(media_dir).as_posix()
+    resp = await test_client.get(f"/api/media/{name}")
+    assert resp.status_code == 404
+
+
+def _symlink_or_skip(link, target, *, directory=False):
+    try:
+        link.symlink_to(target, target_is_directory=directory)
+    except (OSError, NotImplementedError):
+        pytest.skip("this platform cannot create symlinks here")
+
+
+@pytest.mark.asyncio
+async def test_symlink_out_of_the_media_folder_is_refused(test_client,
+                                                          media_dir,
+                                                          tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.mp4").write_bytes(b"secret")
+    _symlink_or_skip(media_dir / "leak.mp4", outside / "secret.mp4")
+    _symlink_or_skip(media_dir / "dir", outside, directory=True)
+
+    assert (await test_client.get("/api/media/leak.mp4")).status_code == 400
+    assert (await test_client.get("/api/media/dir/secret.mp4")).status_code \
+        == 400
+    listed = {f["filename"] for f in
+              (await test_client.get("/api/media")).json()}
+    assert "leak.mp4" not in listed
+    assert "dir/secret.mp4" not in listed
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", [
+    "..%5Csecret.mp4",          # a Windows separator
+    "C:%5Cwindows%5Cx.mp4",     # a drive
+    "clip.mp4%3A%24DATA",       # an NTFS alternate data stream
+    "%2e%2e%2fsecret.mp4",      # encoded dots and slash
+    "%252e%252e%252fsecret.mp4",  # double-encoded
+])
+async def test_windows_shaped_and_encoded_names_never_escape(test_client,
+                                                             media_dir,
+                                                             tmp_path, name):
+    (tmp_path / "secret.mp4").write_bytes(b"secret")
+    resp = await test_client.get(f"/api/media/{name}")
+    assert resp.status_code in (400, 404)
+    assert resp.content != b"secret"

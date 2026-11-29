@@ -492,6 +492,24 @@ describe('PluginCenterModal — what a row offers', () => {
     expect(within(cardFor('bare')).queryByRole('link')).toBeNull();
   });
 
+  it('never links a repository name to a URL that is not a web address', () => {
+    // The lockfile is a file on disk and a catalog row is remote data: the
+    // `owner/repo` line used to hand `url` to href unchecked.
+    seed({
+      plugins: ['javascript:alert(document.domain)', 'data:text/html,<script>1</script>',
+        'vbscript:msgbox(1)', ' JaVaScRiPt:alert(1)'].map((url, i) =>
+        entry({ ...demo, id: `evil${i}`, name: `Evil ${i}`, repo: `owner/evil${i}`, url })),
+    });
+    open();
+    render(<PluginCenterModal />);
+
+    for (let i = 0; i < 4; i++) {
+      const card = within(cardFor(`evil${i}`));
+      expect(card.getByText(`owner/evil${i}`)).toBeInTheDocument();
+      expect(card.queryByRole('link', { name: `owner/evil${i}` })).toBeNull();
+    }
+  });
+
   it('offers to put a removed plugin back', () => {
     seed({ plugins: [entry({ id: 'stats', status: 'removed' })] });
     open();

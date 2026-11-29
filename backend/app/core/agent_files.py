@@ -202,6 +202,15 @@ def locate(project: Path, parts: list[str], *, refuse_code: str) -> Located:
             if len(matches) == 1:
                 part = matches[0]
                 candidate = current / part
+            else:
+                # It is there, and its folder does not list it: an alias,
+                # such as a Windows 8.3 short name (``GIT~1`` for ``.git``,
+                # ``CREDEN~1.JSO`` for ``credentials.json``). Every rule
+                # here reads the spelling, so an alias would slip past them.
+                raise AgentFileError(403, refuse_code,
+                                     f"'{'/'.join([*spelled, part])}' is another name for "
+                                     "an entry its folder lists differently; use the "
+                                     "name the folder lists.")
         info = os.lstat(candidate)
         if _is_link(info):
             raise AgentFileError(403, refuse_code,

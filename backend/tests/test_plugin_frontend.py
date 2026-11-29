@@ -231,6 +231,32 @@ def test_assets_are_revalidated_like_bundles(fe_client):
     assert "no-cache" in r.headers.get("cache-control", "")
 
 
+@pytest.mark.parametrize("name, body", [
+    ("page.html", b"<script>fetch('/api/auth/bootstrap')</script>"),
+    ("pic.svg", b'<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'),
+])
+def test_an_html_or_svg_asset_cannot_run_script_at_the_editor_origin(
+    fe_client, frontend_plugin_env, name, body,
+):
+    """`no-fe` declares no browser code, so the review card shows no browser
+    code warning for it; an HTML or SVG file in its assets/ must not become
+    a page that runs at this origin (where it could read the session token)."""
+    (frontend_plugin_env / "no-fe" / "assets" / name).write_bytes(body)
+    r = fe_client.get(f"/plugins/no-fe/assets/{name}")
+    assert r.status_code == 200
+    csp = r.headers.get("content-security-policy", "")
+    assert "sandbox" in csp
+    assert "allow-scripts" not in csp
+    assert r.headers.get("x-content-type-options") == "nosniff"
+
+
+def test_a_data_asset_still_reads_as_itself(fe_client):
+    r = fe_client.get("/plugins/fe-pack/assets/data.csv")
+    assert r.status_code == 200
+    assert r.content == ASSET_CSV
+    assert "sandbox" in r.headers.get("content-security-policy", "")
+
+
 def test_assets_need_no_manifest_declaration(fe_client):
     """Unlike the bundle: a pack either has an assets/ directory or has not,
     and a node reading its own CSV declares nothing to do it."""
