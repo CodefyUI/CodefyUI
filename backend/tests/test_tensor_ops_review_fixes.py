@@ -427,3 +427,24 @@ def test_slice_trailing_comma_is_python_indexing():
     assert node.execute({"tensor": x}, {"slices": "-2:2"})["tensor"].tolist() == x[-2:2].tolist() == [2.0]
     with pytest.raises(ValueError, match="trailing comma"):
         node.execute({"tensor": x}, {"slices": "0,,"})
+
+
+# ── parse_int_list: malformed sequences are refused ──────────────────
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("1, 2", [1, 2]), ("1,0", [1, 0]), ("(1, 0)", [1, 0]), ("[1,0]", [1, 0]),
+    ("1 0", [1, 0]), ("(1,)", [1]), ("-1", [-1]), (" [ 2 , 3 ] ", [2, 3]),
+])
+def test_parse_int_list_accepts_the_documented_spellings(text, expected):
+    from app.nodes.tensor_ops._shape_args import parse_int_list
+
+    assert parse_int_list(text, node="X", param="p") == expected
+
+
+@pytest.mark.parametrize("text", ["1,,2", "[1,2)", "[[1,2]]", "(1,2", "1,2]", "1.5", ",1", "1 2,3"])
+def test_parse_int_list_refuses_malformed_sequences(text):
+    from app.nodes.tensor_ops._shape_args import parse_int_list
+
+    with pytest.raises(ValueError, match="p"):
+        parse_int_list(text, node="X", param="p")

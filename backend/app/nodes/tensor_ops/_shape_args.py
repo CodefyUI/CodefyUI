@@ -15,7 +15,7 @@ def parse_int_list(raw: Any, *, node: str, param: str, allow_empty: bool = False
     if isinstance(raw, (list, tuple)):
         parts = [str(p) for p in raw]
     else:
-        parts = str(raw if raw is not None else "").strip().strip("()[]").replace(",", " ").split()
+        parts = _split_int_text(str(raw if raw is not None else ""), raw=raw, node=node, param=param)
     try:
         values = [int(p) for p in parts]
     except ValueError:
@@ -43,6 +43,39 @@ def check_new_size(numel: int, element_size: int, *, node: str, what: str) -> No
             f"one node may create at most {MAX_NEW_BYTES // 1024**3} GB. Check the numbers "
             f"for a typo, or make the tensor smaller."
         )
+
+
+_PAIRS = {"(": ")", "[": "]"}
+
+
+def _split_int_text(text: str, *, raw: Any, node: str, param: str) -> list[str]:
+    """The integer tokens of *text*, refusing malformed bracket or comma use.
+
+    One pair of matching outer brackets is allowed, as is one trailing comma
+    (``"(1,)"``); ``"[1,2)"``, ``"[[1,2]]"`` and ``"1,,2"`` are refused rather
+    than read as ``[1, 2]``.
+    """
+    def bad(why: str) -> ValueError:
+        return ValueError(f"{node}: {param} {raw!r} {why}; write integers separated by commas, like '1,0'.")
+
+    text = text.strip()
+    if text[:1] in _PAIRS:
+        if text[-1:] != _PAIRS[text[0]]:
+            raise bad("has an opening bracket without its matching closing one")
+        text = text[1:-1].strip()
+    if any(c in text for c in "()[]"):
+        raise bad("has brackets inside")
+    if "," not in text:
+        return text.split()
+    pieces = [piece.strip() for piece in text.split(",")]
+    if pieces and pieces[-1] == "" and len(pieces) > 1:
+        pieces.pop()  # one trailing comma, as in "(1,)"
+    if any(piece == "" for piece in pieces):
+        raise bad("has an empty entry between commas")
+    tokens = [token for piece in pieces for token in piece.split()]
+    if len(tokens) != len(pieces):
+        raise bad("mixes spaces and commas between numbers")
+    return tokens
 
 
 def check_dim(tensor: Any, dim: int, *, node: str, param: str = "dim") -> int:
