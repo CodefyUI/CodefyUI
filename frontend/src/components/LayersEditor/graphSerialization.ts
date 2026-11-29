@@ -66,14 +66,14 @@ const ORDERED_MERGE_TYPES = new Set(['Subtract', 'Concat', 'Stack']);
  */
 const KNOWN_LAYER_TYPES = new Set([
   'Conv2d', 'Conv1d', 'Conv3d', 'ConvTranspose2d', 'ConvTranspose1d',
-  'BatchNorm2d', 'BatchNorm1d', 'LayerNorm', 'GroupNorm', 'InstanceNorm2d',
+  'BatchNorm2d', 'BatchNorm1d', 'LayerNorm', 'RMSNorm', 'GroupNorm', 'InstanceNorm2d',
   'MaxPool2d', 'AvgPool2d', 'AdaptiveAvgPool2d', 'AdaptiveMaxPool2d',
   'MaxPool1d', 'AvgPool1d', 'AdaptiveAvgPool1d', 'MaxPool3d',
   'Dropout', 'Dropout2d',
   'Linear', 'Embedding',
   'LSTM', 'GRU', 'RNN',
   'MultiHeadAttention', 'TransformerEncoder', 'TransformerDecoder',
-  'Flatten', 'Reshape', 'SelectIndex',
+  'Flatten', 'Reshape', 'SelectIndex', 'Identity', 'PixelShuffle',
   'ReLU', 'LeakyReLU', 'GELU', 'SiLU', 'Mish', 'ELU', 'SELU', 'PReLU',
   'Sigmoid', 'Tanh', 'Hardswish', 'Softmax',
   'Add', 'Concat', 'Multiply', 'Subtract', 'Stack',
@@ -163,7 +163,7 @@ const LAYER_CATEGORIES: Record<string, LayerCategory> = {
   Conv2d: 'Convolution', Conv1d: 'Convolution', ConvTranspose2d: 'Convolution',
   Conv3d: 'Convolution', ConvTranspose1d: 'Convolution',
   BatchNorm2d: 'Normalization', BatchNorm1d: 'Normalization',
-  LayerNorm: 'Normalization', GroupNorm: 'Normalization',
+  LayerNorm: 'Normalization', RMSNorm: 'Normalization', GroupNorm: 'Normalization',
   InstanceNorm2d: 'Normalization',
   MaxPool2d: 'Pooling', AvgPool2d: 'Pooling', AdaptiveAvgPool2d: 'Pooling',
   AdaptiveMaxPool2d: 'Pooling', MaxPool1d: 'Pooling', AvgPool1d: 'Pooling',
@@ -175,6 +175,7 @@ const LAYER_CATEGORIES: Record<string, LayerCategory> = {
   TransformerEncoder: 'Attention', TransformerDecoder: 'Attention',
   PositionalEncoding: 'Attention',
   Flatten: 'Utility', Reshape: 'Utility', SelectIndex: 'Utility',
+  Identity: 'Utility', PixelShuffle: 'Utility',
   ReLU: 'Activation', LeakyReLU: 'Activation', GELU: 'Activation',
   SiLU: 'Activation', Mish: 'Activation', ELU: 'Activation',
   SELU: 'Activation', PReLU: 'Activation', Sigmoid: 'Activation',
@@ -353,7 +354,8 @@ function translateCanvasParams(
       delete out.alpha;
       return out;
     }
-    case 'LayerNorm': {
+    case 'LayerNorm':
+    case 'RMSNorm': {
       // The canvas stores "512" or "4,8"; nn.LayerNorm wants an int or a list.
       const dims = parseIntList(out.normalized_shape);
       if (!dims) {

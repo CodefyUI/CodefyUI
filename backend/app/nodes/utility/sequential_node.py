@@ -52,6 +52,7 @@ def _build_layer(cfg: dict) -> "torch.nn.Module":
         MultiHeadAttentionBlock,
         PositionalEncodingBlock,
         Reshape,
+        make_rms_norm,
         SelectIndex,
         RNNBlock,
         TransformerDecoderBlock,
@@ -70,6 +71,7 @@ def _build_layer(cfg: dict) -> "torch.nn.Module":
         "BatchNorm2d": nn.BatchNorm2d,
         "BatchNorm1d": nn.BatchNorm1d,
         "LayerNorm": nn.LayerNorm,
+        "RMSNorm": make_rms_norm,
         "GroupNorm": nn.GroupNorm,
         "InstanceNorm2d": nn.InstanceNorm2d,
         "MaxPool2d": nn.MaxPool2d,
@@ -84,6 +86,8 @@ def _build_layer(cfg: dict) -> "torch.nn.Module":
         "Dropout2d": nn.Dropout2d,
         "Linear": nn.Linear,
         "Flatten": nn.Flatten,
+        "Identity": nn.Identity,
+        "PixelShuffle": nn.PixelShuffle,
         "Embedding": nn.Embedding,
     }
 

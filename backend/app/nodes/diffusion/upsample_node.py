@@ -48,6 +48,10 @@ class UpsampleNode(BaseNode):
         "channels are read as the batch. ConvTranspose2d is the counterpart "
         "that learns its upsampling kernel."
     )
+    KEYWORDS: tuple[str, ...] = (
+        "nn.Upsample", "F.interpolate", "interpolate", "upsample", "upsampling",
+        "resize", "nearest", "bilinear", "trilinear", "上採樣", "放大", "插值",
+    )
 
     @classmethod
     def define_inputs(cls) -> list[PortDefinition]:

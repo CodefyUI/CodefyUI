@@ -194,6 +194,24 @@ const zhTW: NodeTranslations = {
       p: '元素被歸零的機率',
     },
   },
+  Dropout2d: {
+    description: '隨機把整個通道歸零，其餘按比例放大',
+    details:
+      '底層是 nn.Dropout2d（空間 Dropout）：(N, C, H, W) 或 (C, H, W) 輸入的每個通道以機率 p 整個歸零，' +
+      '留下的通道乘上 $1/(1-p)$。單獨當節點用時每次都以訓練模式重建；放進 SequentialModel 則跟隨模型的訓練／評估狀態。',
+    params: {
+      p: '通道被歸零的機率',
+    },
+  },
+  PixelShuffle: {
+    description: '把通道轉成像素，放大 r 倍',
+    details:
+      '底層是 nn.PixelShuffle（子像素卷積上採樣）：(*, C*r*r, H, W) 變成 (*, C, H*r, W*r)，r 是 upscale_factor。' +
+      '通道數必須能被 r*r 整除。這一步不學參數，前面通常接一個輸出 C*r*r 通道的 Conv2d。',
+    params: {
+      upscale_factor: '高與寬放大的倍數 r',
+    },
+  },
   Activation: {
     description: '套用選定的非線性函數，形狀不變',
     details:
@@ -346,6 +364,17 @@ const zhTW: NodeTranslations = {
       eps: '數值穩定性的 Epsilon',
     },
   },
+  RMSNorm: {
+    description: '用每個樣本的均方根縮放它',
+    details:
+      '底層是 nn.RMSNorm（torch 沒有時改用等價的模組）：在最後 normalized_shape 個維度上計算 ' +
+      '$y = \\frac{x}{\\sqrt{\\mathrm{mean}(x^2) + \\epsilon}} \\gamma$。和 LayerNorm 不同，它不減平均也不加偏差，' +
+      'LLaMA 類的 Transformer 使用它。normalized_shape 以逗號分隔整數，例如 512 或 64,32。',
+    params: {
+      normalized_shape: '要正規化的維度形狀（逗號分隔整數）',
+      eps: '數值穩定性的 Epsilon',
+    },
+  },
   GroupNorm: {
     description: '把通道分成幾組，在每一組之內做正規化',
     details:
@@ -416,6 +445,21 @@ const zhTW: NodeTranslations = {
       num_layers: '遞迴層數量',
       batch_first: '若為 True，輸入/輸出形狀為 (batch, seq, feature)',
       bidirectional: '若為 True，則為雙向 GRU',
+    },
+  },
+  RNN: {
+    description: '不用閘掃過序列，輸出每步狀態與最後狀態',
+    details:
+      '底層是 nn.RNN，即最基本的 Elman 遞迴層 $h_t=\\tanh(W x_t + U h_{t-1} + b)$（或 relu）。output 埠是每個時間步的' +
+      '隱藏狀態，hidden 埠是最後一步，形狀為 (num_layers × 方向數, batch, hidden_size)。batch_first 開啟時，' +
+      '輸入為 (batch, seq_len, input_size)。',
+    params: {
+      input_size: '輸入的預期特徵數',
+      hidden_size: '隱藏狀態的特徵數',
+      num_layers: '遞迴層數量',
+      nonlinearity: '每個新隱藏狀態套用的激活函數',
+      batch_first: '若為 True，輸入/輸出形狀為 (batch, seq, feature)',
+      bidirectional: '若為 True，則為雙向 RNN',
     },
   },
 
@@ -2311,6 +2355,12 @@ const zhTW: NodeTranslations = {
     },
   },
 
+  Identity: {
+    description: '原封不動地輸出輸入',
+    details:
+      '底層是 nn.Identity：輸出就是輸入，形狀與數值都不變。可當作佔位層，例如在 SequentialModel 中不改接線就關掉一個區塊。',
+    params: {},
+  },
   Flatten: {
     description: '從 start_dim 起把張量的維度展平',
     details: '底層是 nn.Flatten，從 start_dim 到最後一維全部合併成一維。',
