@@ -78,6 +78,7 @@ import {
 } from './rest';
 import { _setSessionTokenForTesting } from './_auth';
 import { cachedAppVersion } from '../utils/appVersion';
+import { useI18n } from '../i18n';
 
 const g = globalThis as unknown as { fetch: typeof fetch };
 let originalFetch: typeof fetch;
@@ -681,6 +682,38 @@ describe('renameGraph', () => {
   it('falls back to the status text when the error body is not JSON', async () => {
     mockFetchJsonThrows(500);
     await expect(renameGraph('alpha', 'beta')).rejects.toThrow(/Rename failed/);
+  });
+
+  it('says a coded refusal in the active language (round 7)', async () => {
+    useI18n.setState({ locale: 'zh-TW' });
+    mockFetch(409, { detail: 'Graph exists', code: 'graph_name_taken', params: { name: 'beta' } });
+    await expect(renameGraph('alpha', 'beta'))
+      .rejects.toThrow(useI18n.getState().t('serverMessage.graphNameTaken', { name: 'beta' }));
+    useI18n.setState({ locale: 'en' });
+  });
+
+  it('shows the server sentence for a code this build does not know', async () => {
+    mockFetch(409, { detail: 'Graph exists, said newly', code: 'from_a_newer_server', params: {} });
+    await expect(renameGraph('alpha', 'beta')).rejects.toThrow('Graph exists, said newly');
+  });
+});
+
+describe('coded refusals on save and submit (round 7)', () => {
+  it('words an empty name on save', async () => {
+    mockFetch(400, { detail: 'A graph name cannot be empty', code: 'graph_name_empty', params: {} });
+    await expect(saveGraph({ name: '', nodes: [], edges: [] } as never))
+      .rejects.toThrow(useI18n.getState().t('serverMessage.graphNameEmpty'));
+  });
+
+  it('keeps the old save failure text without a code', async () => {
+    mockFetch(400, { detail: 'something' });
+    await expect(saveGraph({ name: 'x', nodes: [], edges: [] } as never)).rejects.toThrow('Save failed: mock');
+  });
+
+  it('words the cap refusal of a REST submit', async () => {
+    mockFetch(503, { detail: 'cap', code: 'run_limit_reached', params: { running: 2, limit: 2 } });
+    await expect(submitRun({ graph: { nodes: [], edges: [] } } as never))
+      .rejects.toThrow(useI18n.getState().t('execution.refusal.runLimitReached', { running: 2, limit: 2 }));
   });
 });
 

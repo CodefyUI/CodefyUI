@@ -997,6 +997,15 @@ const en = {
   'execution.refusal.projectSwitching': 'This run was not started. CodefyUI is switching to another project. Run again in a moment.',
   'execution.refusal.serverShuttingDown': 'This run was not started. The server is shutting down. Start the server again, then run.',
   'execution.refusal.graphEmpty': 'The canvas has no nodes, so there is nothing to run. Add a node, or open an example.',
+  'serverMessage.graphNotFound': 'There is no saved graph called \'{name}\'. Another tab may have deleted or renamed it.',
+  'serverMessage.graphNameEmpty': 'Give the graph a name, then save it.',
+  'serverMessage.graphNameTooLong': 'A graph name can be at most {limit} characters. This one has {length}.',
+  'serverMessage.graphNameReserved': 'A graph name cannot end in .graph or .layout, because the project uses those endings for its own files. Choose a name other than \'{name}\'.',
+  'serverMessage.graphNameTaken': 'A graph called \'{name}\' already exists. Choose another name.',
+  'serverMessage.graphNewerVersion': 'A newer version of CodefyUI saved \'{name}\', and this version cannot open or save it. Update CodefyUI to open it.',
+  'serverMessage.exampleNotFound': 'There is no example at {path}.',
+  'serverMessage.exampleUnreadable': 'The example at {path} cannot be read as a graph.',
+  'serverMessage.examplePluginMissing': 'This example comes from the plugin {plugin}, which is not installed.',
 
   // Run log status lines (UI-generated). What a node prints is not here: it
   // is the graph's own output, the text the exported script prints too.

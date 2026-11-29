@@ -893,6 +893,15 @@ const zhTW: Record<TranslationKey, string> = {
   'execution.refusal.projectSwitching': '這次執行沒有啟動。CodefyUI 正在切換專案，請稍候再執行。',
   'execution.refusal.serverShuttingDown': '這次執行沒有啟動。伺服器正在關閉，請重新啟動伺服器後再執行。',
   'execution.refusal.graphEmpty': '畫布上沒有節點，沒有可執行的內容。請先加入節點，或開啟範例。',
+  'serverMessage.graphNotFound': '找不到名為「{name}」的已儲存圖，可能已在其他分頁刪除或重新命名。',
+  'serverMessage.graphNameEmpty': '請先為圖命名，再儲存。',
+  'serverMessage.graphNameTooLong': '圖的名稱最多 {limit} 個字元，這個名稱有 {length} 個。',
+  'serverMessage.graphNameReserved': '圖的名稱不能以 .graph 或 .layout 結尾，專案自己的檔案會用到這兩個結尾。請把「{name}」換成別的名稱。',
+  'serverMessage.graphNameTaken': '已有名為「{name}」的圖，請換一個名稱。',
+  'serverMessage.graphNewerVersion': '「{name}」是較新版的 CodefyUI 儲存的，這個版本無法開啟或儲存它。請更新 CodefyUI 後再開啟。',
+  'serverMessage.exampleNotFound': '找不到範例 {path}。',
+  'serverMessage.exampleUnreadable': '範例 {path} 無法讀取成圖。',
+  'serverMessage.examplePluginMissing': '這個範例來自外掛 {plugin}，但這個外掛尚未安裝。',
 
   // Run log status lines (UI-generated). What a node prints is not here: it
   // is the graph's own output, the text the exported script prints too.

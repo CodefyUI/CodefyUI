@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..config import settings
+from ..core.coded_http import CodedHTTPException
 from ..core.graph_engine import (
     SUBGRAPH_SEPARATOR,
     GraphValidationError,
@@ -61,11 +62,13 @@ def _check_new_stem(stem: str) -> None:
     itself, and a save wrote a graph's folder form into ``graphs/`` (project
     mode) or a hidden ``graphs/.json`` (flat mode)."""
     if not stem:
-        raise HTTPException(status_code=400, detail="A graph name cannot be empty")
+        raise CodedHTTPException(400, "A graph name cannot be empty",
+                                 code="graph_name_empty")
     if len(stem) > NAME_LIMIT:
-        raise HTTPException(status_code=400, detail=(
+        raise CodedHTTPException(400, (
             f"A graph name can be at most {NAME_LIMIT} characters; "
-            f"this one is {len(stem)}"))
+            f"this one is {len(stem)}"), code="graph_name_too_long",
+            limit=NAME_LIMIT, length=len(stem))
 
 
 def _project_mode() -> bool:
@@ -160,12 +163,11 @@ async def save_graph(graph: GraphSaveRequest):
     target = graph.file if graph.file else graph.name
     # Pre-sanitize, deliberately -- see `_reserved_graph_name`'s docstring.
     if _project_mode() and _reserved_graph_name(target):
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"Graph file name '{target}' is reserved: names ending in "
-                "'.graph' or '.layout' collide with the project file split."
-            ),
+        raise CodedHTTPException(
+            400,
+            f"Graph file name '{target}' is reserved: names ending in "
+            "'.graph' or '.layout' collide with the project file split.",
+            code="graph_name_reserved", name=target,
         )
     # The stem every path below is built from, and the address the client
     # has to use from here on (/load/{name}, /rename, DELETE). The server is
@@ -273,7 +275,8 @@ async def save_graph(graph: GraphSaveRequest):
     except FolderAmbiguityError as e:
         raise HTTPException(status_code=409, detail=str(e))
     except NewerStorageVersion as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        raise CodedHTTPException(409, str(e), code="graph_newer_version",
+                                 name=e.stem, version=str(e.version))
     except StorageCheckFailed as e:
         # The folder would not have read back as the graph being saved:
         # refused before a single file was written.
@@ -297,9 +300,11 @@ async def load_graph(name: str):
     except GraphAmbiguityError as e:
         raise HTTPException(status_code=409, detail=str(e))
     except GraphNotFound:
-        raise HTTPException(status_code=404, detail=f"Graph '{name}' not found")
+        raise CodedHTTPException(404, f"Graph '{name}' not found",
+                                 code="graph_not_found", name=name)
     except NewerStorageVersion as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        raise CodedHTTPException(409, str(e), code="graph_newer_version",
+                                 name=e.stem, version=str(e.version))
     except GraphUnreadable as e:
         # The request is fine; the graph on disk is not (bad JSON, a
         # symbolic link out of the project, a file over the size cap).
@@ -358,12 +363,11 @@ async def rename_graph(req: RenameGraphRequest):
     # graph named `x.graph` would write `x.graph.graph.json` and read back as
     # a graph called `x` with a stray suffix.
     if _project_mode() and _reserved_graph_name(req.to):
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"Graph name '{req.to}' is reserved: names ending in "
-                "'.graph' or '.layout' collide with the project file split."
-            ),
+        raise CodedHTTPException(
+            400,
+            f"Graph name '{req.to}' is reserved: names ending in "
+            "'.graph' or '.layout' collide with the project file split.",
+            code="graph_name_reserved", name=req.to,
         )
     safe_to = _sanitize_name(req.to)
     _check_new_stem(safe_to)
@@ -373,12 +377,15 @@ async def rename_graph(req: RenameGraphRequest):
     except GraphAmbiguityError as e:
         raise HTTPException(status_code=409, detail=str(e))
     except GraphNotFound:
-        raise HTTPException(
-            status_code=404, detail=f"Graph '{req.from_name}' not found")
+        raise CodedHTTPException(
+            404, f"Graph '{req.from_name}' not found",
+            code="graph_not_found", name=req.from_name)
     except (GraphExists, LayoutOrphanExists) as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        raise CodedHTTPException(409, str(e), code="graph_name_taken",
+                                 name=req.to)
     except NewerStorageVersion as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        raise CodedHTTPException(409, str(e), code="graph_newer_version",
+                                 name=e.stem, version=str(e.version))
     except GraphUnreadable as e:
         # /list silently skips a file it cannot parse, so the panel never
         # offers to rename one. Getting here means a hand-edited file.
@@ -408,7 +415,8 @@ async def delete_graph(name: str):
     except GraphAmbiguityError as e:
         raise HTTPException(status_code=409, detail=str(e))
     except GraphNotFound:
-        raise HTTPException(status_code=404, detail=f"Graph '{name}' not found")
+        raise CodedHTTPException(404, f"Graph '{name}' not found",
+                                 code="graph_not_found", name=name)
     return {"message": "Graph deleted", "removed": [str(p) for p in removed]}
 
 

@@ -1,6 +1,7 @@
 import type { NodeDefinition, GraphSaveData, GraphSettings, PresetDefinition } from '../types';
 import { rememberAppVersion } from '../utils/appVersion';
 import { apiFetch } from './_auth';
+import { serverMessageText } from '../utils/serverMessages';
 
 const BASE_URL = '/api';
 
@@ -710,7 +711,10 @@ async function detailError(res: Response, fallback: string): Promise<never> {
   const body = raw !== null && typeof raw === 'object' ? raw as Record<string, unknown> : null;
   const detail = body?.detail;
   let message = `${fallback}: ${res.statusText}`;
-  if (typeof detail === 'string') {
+  const worded = serverMessageText(body);
+  if (worded) {
+    message = worded;
+  } else if (typeof detail === 'string') {
     message = detail;
   } else if (Array.isArray(detail)) {
     const lines = detail.map((entry: { loc?: unknown; msg?: unknown }) => {
@@ -1135,8 +1139,8 @@ export async function saveGraph(
     // the stack carries a plain-string `detail`, and a proxy or a dead server
     // answers with no JSON at all. Neither may surface as a SyntaxError
     // thrown over the top of the real failure.
+    const body: unknown = await res.json().catch(() => null);
     if (res.status === 409) {
-      const body = await res.json().catch(() => null);
       const detail = (body as { detail?: unknown } | null)?.detail;
       // Another window switched the server to a different project: this
       // window's save would land in it, and was refused.
@@ -1168,7 +1172,9 @@ export async function saveGraph(
         }
       }
     }
-    throw new Error(`Save failed: ${res.statusText}`);
+    // A coded refusal (an empty, too long or reserved name; a graph a newer
+    // CodefyUI saved) says why; every other failure reads as it did.
+    throw new Error(serverMessageText(body) ?? `Save failed: ${res.statusText}`);
   }
   return res.json();
 }
@@ -1238,7 +1244,7 @@ export async function deleteGraph(name: string) {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail ?? `Delete failed: ${res.statusText}`);
+    throw new Error(serverMessageText(body) ?? body.detail ?? `Delete failed: ${res.statusText}`);
   }
   return res.json();
 }
@@ -1261,7 +1267,7 @@ export async function renameGraph(from: string, to: string) {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail ?? `Rename failed: ${res.statusText}`);
+    throw new Error(serverMessageText(body) ?? body.detail ?? `Rename failed: ${res.statusText}`);
   }
   return res.json();
 }
