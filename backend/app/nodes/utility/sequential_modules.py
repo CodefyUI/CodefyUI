@@ -163,15 +163,10 @@ class TransformerDecoderBlock(nn.Module):
 class RMSNormFallback(nn.Module):
     """``nn.RMSNorm`` for a torch that lacks it (it arrived in 2.4).
 
-    Written to give the same numbers as ``nn.RMSNorm`` in torch 2.11 and
-    2.14 (the tests compare them bit for bit): ``x / sqrt(mean(x^2) + eps)``
-    over the trailing ``normalized_shape`` dims, computed in float32 for
-    float16 and bfloat16 input (squaring 300 in float16 overflows) and cast
-    back before ``* weight``; ``eps=None`` means the machine epsilon of that
-    computation dtype; an input whose trailing dims differ from
-    ``normalized_shape`` is refused with torch's message. The parameter is
-    named ``weight`` as in ``nn.RMSNorm``, so a state dict moves between
-    the two unchanged.
+    Same math (``x / sqrt(mean(x^2) + eps) * weight`` over the trailing
+    ``normalized_shape`` dims), the same ``weight`` parameter name and the
+    same ``eps=None`` rule (the dtype's machine epsilon), so a state dict
+    moves between the two unchanged.
     """
 
     def __init__(self, normalized_shape, eps: float | None = None,
@@ -187,19 +182,10 @@ class RMSNormFallback(nn.Module):
             self.register_parameter("weight", None)
 
     def forward(self, x):
-        shape = self.normalized_shape
-        if x.dim() < len(shape) or tuple(x.shape[x.dim() - len(shape):]) != shape:
-            raise RuntimeError(
-                f"Given normalized_shape={list(shape)}, expected input with shape "
-                f"[*{', '.join(str(d) for d in shape)}], but got input of size{list(x.shape)}")
-        dims = tuple(range(-len(shape), 0))
-        compute = torch.float32 if x.dtype in (torch.float16, torch.bfloat16) else x.dtype
-        xc = x.to(compute)
-        eps = self.eps if self.eps is not None else torch.finfo(compute).eps
-        y = xc * torch.rsqrt(xc.pow(2).mean(dim=dims, keepdim=True) + eps)
-        if self.weight is not None:
-            y = y * self.weight
-        return y.to(x.dtype)
+        dims = tuple(range(-len(self.normalized_shape), 0))
+        eps = self.eps if self.eps is not None else torch.finfo(x.dtype).eps
+        y = x * torch.rsqrt(x.pow(2).mean(dim=dims, keepdim=True) + eps)
+        return y * self.weight if self.weight is not None else y
 
 
 def make_rms_norm(normalized_shape, eps: float | None = None,
