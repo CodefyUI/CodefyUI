@@ -1548,6 +1548,29 @@ const zhTW: NodeTranslations = {
       device: '目標裝置（auto：本次執行的裝置）',
     },
   },
+  Unique: {
+    description: '張量中不重複的值（已排序）與各自的次數',
+    details:
+      '包裝 `torch.unique(tensor, sorted=True, return_inverse=True, return_counts=True)`，作用在攤平後的張量上。' +
+      '`values` 是排序好的一維張量；`counts[i]` 是 `values[i]` 出現的次數；`inverse` 與輸入同形狀，' +
+      '記錄每個元素在 `values` 中的位置，所以 `values[inverse]` 可以還原輸入。不可微分。',
+  },
+  NonZero: {
+    description: '非零（或為 True）元素的位置',
+    details:
+      '包裝 `torch.nonzero(tensor)`。形狀規則：輸出是形狀為 (count, ndim) 的 int64 張量，每個非零元素一列座標，' +
+      '依列優先順序排列；沒有非零元素時是 (0, ndim)。把 Compare 的結果接進來，就能找出條件成立的位置。不可微分。',
+  },
+  Bincount: {
+    description: '計算每個整數 0、1、2…出現的次數',
+    details:
+      '包裝 `torch.bincount(tensor, minlength=minlength)`。輸入是非負整數的一維張量；輸出是一維張量，' +
+      '長度為 `max(max(input) + 1, minlength)`，第 i 項是值 i 出現的次數。把 `minlength` 設成類別數，' +
+      '從未出現的類別也會得到 0。常見用法：統計標籤張量中各類別的數量。',
+    params: {
+      minlength: '輸出的最短長度（例如類別數）',
+    },
+  },
   Add: {
     description: '兩個張量逐元素相加，支援廣播',
     params: {
