@@ -129,7 +129,7 @@ cdui start --host 0.0.0.0 --port 8000
 2. 把起始的圖放進 `graphs/`，小型資料檔放進 `assets/data/`，實驗課用的節點放進 `mods/nodes/`（見下文），再加上一份 `AGENTS.md`（見[為你的班級調整 Copilot](#steer-the-copilot-for-your-class)）。
 3. 如果實驗課需要外掛，用 `cdui project freeze my-lab` 記下它們的確切版本。
 4. 提交並推送到課程使用的 git 主機。
-5. 學生打開專案晶片的選單，選**從 git URL clone…**（僅限 https），貼上網址。專案會帶著它的圖打開。需要固定版本外掛的學生執行 `cdui project restore <資料夾>`。
+5. 學生打開專案晶片的選單，選**從 git URL 複製…**（僅限 https），貼上網址。專案會帶著它的圖打開。需要固定版本外掛的學生執行 `cdui project restore <資料夾>`。
 6. 學生在**版本控制**裡提交自己的成果，推送到自己的 fork 或分支，這也是繳交作業的方式。
 
 `cdui project validate <資料夾>` 會檢查專案裡的每一個圖，適合放在評分腳本或繳交儲存庫的 CI 裡。
@@ -146,7 +146,7 @@ cdui start --host 0.0.0.0 --port 8000
 
 ## 讓 Copilot 使用本機模型 {/* #the-copilot-with-a-local-model */}
 
-使用本機模型時，學生的文字、圖與結果都不會離開教室：Copilot 的請求從瀏覽器送到 CodefyUI 伺服器，再只從那裡送到你設定的端點。
+Copilot 的請求從瀏覽器送到 CodefyUI 伺服器，再從那裡送到你設定的端點。端點放在教室裡的電腦上時，Copilot 不會把學生的文字、圖或結果送出教室。
 
 1. 安裝 [Ollama](https://ollama.com)（或 LM Studio、vLLM），下載一個支援工具呼叫的模型，例如 `ollama pull qwen3`。Copilot 靠呼叫工具運作；不支援工具呼叫的模型無法讀取或編輯圖。
 2. 安裝 Copilot：`cdui plugin install graph-copilot`。
@@ -166,7 +166,7 @@ base URL 是**從 CodefyUI 伺服器**連過去的，不是從學生的瀏覽器
   ```
 
 - 放在專案 `skills/<name>/SKILL.md` 的自訂技能（評分標準、這堂課的用語）也會提供給 Copilot，而且優先於同名的內建技能；見 [Agent Skills](/advanced/skills)。
-- Copilot 面板裡的 **Ask** 模式會拿掉所有會編輯、儲存或執行的工具。考試形式的練習，可以請學生留在 **Ask** 模式。
+- Copilot 面板裡的 **Ask** 模式會拿掉所有會編輯、儲存或執行的工具。考試形式的練習，可以請學生留在 **Ask** 模式。學生自己就能切換模式，所以這是約定，不是鎖。
 
 ## 一份 90 分鐘的實驗課教案 {/* #an-example-90-minute-lab */}
 
