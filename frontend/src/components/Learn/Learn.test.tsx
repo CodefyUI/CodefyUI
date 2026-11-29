@@ -283,4 +283,16 @@ describe('entries', () => {
     expect(useLearnStore.getState().galleryView).toBe('examples');
     await act(async () => {});
   });
+
+  it('the gallery goes back to the examples view when it closes', () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    );
+    seed({ galleryView: 'learn' });
+    useUIStore.setState({ templateGalleryOpen: true });
+    const { unmount } = render(<TemplateGalleryModal />);
+    expect(screen.getByRole('button', { name: 'Learn' })).toHaveAttribute('aria-pressed', 'true');
+    unmount();
+    expect(useLearnStore.getState().galleryView).toBe('examples');
+  });
 });

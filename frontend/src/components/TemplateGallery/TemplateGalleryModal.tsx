@@ -83,6 +83,9 @@ function TemplateGalleryBody() {
   const view = useLearnStore((s) => s.galleryView);
   const setView = useLearnStore((s) => s.setGalleryView);
   const learning = view === 'learn';
+  // Every other way in (toolbar, sidebar, empty canvas) opens on the
+  // examples, so the view resets when the gallery closes.
+  useEffect(() => () => useLearnStore.getState().setGalleryView('examples'), []);
 
   const catalog = useExampleCatalog();
   const { examples, loading, error, reload: load } = catalog;
