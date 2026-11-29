@@ -121,3 +121,27 @@ async def test_seeded_run_identical_before_and_after(monkeypatch):
     # The second run of each pair is served from the cache, the same way.
     assert after[0][1] != after[1][1]
     assert any(status == "cached" for _, status, _ in after[1][1])
+
+
+def test_fast_seeding_falls_back_when_torch_moves_a_private_name(monkeypatch):
+    """A torch release without ``mps._is_in_bad_fork`` still seeds every
+    generator: the fast path hands over to ``seed_rngs``."""
+    import random
+
+    import torch
+
+    from app.core import graph_engine
+    from app.core.seeding import seed_rngs
+
+    seed_rngs(1234)
+    expected = (random.getstate(), torch.default_generator.get_state())
+
+    def gone():
+        raise AttributeError("module 'torch.mps' has no attribute '_is_in_bad_fork'")
+
+    monkeypatch.setattr(graph_engine, "_lazy_seed_backends_absent", lambda _t: True)
+    monkeypatch.setattr(torch.mps, "_is_in_bad_fork", gone)
+    seed_rngs(99)  # move every generator away first
+    graph_engine._seed_node_rngs(1234)
+    assert random.getstate() == expected[0]
+    assert torch.equal(torch.default_generator.get_state(), expected[1])

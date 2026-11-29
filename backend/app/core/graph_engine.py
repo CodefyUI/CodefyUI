@@ -2392,9 +2392,17 @@ def _seed_node_rngs(seed: int) -> None:
         np.random.seed(value)
     except Exception:  # pragma: no cover - numpy always present in practice
         logger.debug("numpy seeding skipped", exc_info=True)
-    if not torch.mps._is_in_bad_fork():
-        torch.mps.manual_seed(value)
-    torch.default_generator.manual_seed(value)
+    try:
+        if not torch.mps._is_in_bad_fork():
+            torch.mps.manual_seed(value)
+        torch.default_generator.manual_seed(value)
+    except Exception:
+        # These mirror torch.manual_seed through names torch does not
+        # promise to keep. If a torch release moves one, seed the supported
+        # way: it sets every generator again, so a half-done fast path
+        # leaves nothing behind.
+        logger.debug("fast per-node seeding unavailable", exc_info=True)
+        seed_rngs(seed)
 
 
 def invoke_node(
