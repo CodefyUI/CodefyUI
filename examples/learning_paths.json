@@ -21,7 +21,7 @@
           ],
           "try": [
             {"en": "Change the first Reshape to 6,4 and run again. Which shapes in the Log change, which rows does RowSelector print now, and why does the pooled result stay the same?", "zh-TW": "把第一個 Reshape 改成 6,4 再執行一次。Log 裡哪些形狀變了？RowSelector 現在印出哪幾列？為什麼池化的結果沒有變？"},
-            {"en": "Set Split chunks to 4. How many rows does each piece have now?", "zh-TW": "把 Split 的 chunks 設成 4。現在每一塊有幾列？"},
+            {"en": "Set Split chunks to 4. How many rows does each piece have now, and why does the stacked result hold only 12 of the 24 numbers?", "zh-TW": "把 Split 的 chunks 設成 4。現在每一塊有幾列？為什麼堆疊後的結果只剩 24 個數字中的 12 個？"},
             {"en": "Change the RowSelector indices to 1,1,2 and compare the printed rows with the grid.", "zh-TW": "把 RowSelector 的 indices 改成 1,1,2，並把印出的列與方格對照。"}
           ],
           "check": [
@@ -261,7 +261,7 @@
           ],
           "try": [
             {"en": "Raise seq_len to 30 on both generators and rerun. Is it harder to remember?", "zh-TW": "把兩個產生器的 seq_len 都提高到 30 再執行。變得更難記住了嗎？"},
-            {"en": "Set kind to recall_last on both generators. Why does the task become trivial?", "zh-TW": "把兩個產生器的 kind 都設成 recall_last。為什麼任務變得很簡單？"}
+            {"en": "Set kind to recall_last on both generators. Both versions reach full test accuracy here, so compare the loss curves: how much sooner does recall_last get there, and why is it the easier task?", "zh-TW": "把兩個產生器的 kind 都設成 recall_last。兩種版本在這裡的測試準確率都能達到滿分，所以請比較損失曲線：recall_last 早多少到達？為什麼它是比較簡單的任務？"}
           ],
           "check": [
             {
