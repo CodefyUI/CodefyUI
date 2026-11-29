@@ -1,0 +1,1861 @@
+[
+ {
+  "node_name": "Accuracy",
+  "category": "Classical",
+  "description": "Predictions vs true labels: accuracy, correct, total",
+  "keywords": [
+   "accuracy_score",
+   "acc",
+   "metric",
+   "準確率"
+  ]
+ },
+ {
+  "node_name": "Activation",
+  "category": "CNN",
+  "description": "Applies the selected nonlinearity; shape unchanged",
+  "keywords": [
+   "relu",
+   "F.relu",
+   "nn.ReLU",
+   "gelu",
+   "sigmoid",
+   "tanh",
+   "leaky relu",
+   "silu",
+   "swish",
+   "elu",
+   "nonlinearity",
+   "激活函數",
+   "啟動函數"
+  ]
+ },
+ {
+  "node_name": "AdaptiveAvgPool2d",
+  "category": "CNN",
+  "description": "Averages each channel to a fixed height and width",
+  "keywords": [
+   "nn.AdaptiveAvgPool2d",
+   "global average pooling",
+   "gap",
+   "自適應平均池化"
+  ]
+ },
+ {
+  "node_name": "Add",
+  "category": "Tensor Operations",
+  "description": "Element-wise sum of two tensors, with broadcasting",
+  "keywords": [
+   "torch.add",
+   "add",
+   "plus",
+   "sum",
+   "+",
+   "加法"
+  ]
+ },
+ {
+  "node_name": "Argmax",
+  "category": "Tensor Operations",
+  "description": "Index of the largest value along a dimension",
+  "keywords": [
+   "torch.argmax",
+   "argmax",
+   "max index",
+   "最大值索引"
+  ]
+ },
+ {
+  "node_name": "AttentionHeatmap",
+  "category": "LLM",
+  "description": "Passes attention weights through, or slices one head",
+  "keywords": [
+   "attention map",
+   "attention weights",
+   "注意力熱圖"
+  ]
+ },
+ {
+  "node_name": "AttentionMask",
+  "category": "LLM",
+  "description": "Boolean [seq, seq] mask where True means blocked",
+  "keywords": [
+   "causal mask",
+   "triu",
+   "look-ahead mask",
+   "注意力遮罩"
+  ]
+ },
+ {
+  "node_name": "AvgPool2d",
+  "category": "CNN",
+  "description": "Average of each window; height and width shrink",
+  "keywords": [
+   "nn.AvgPool2d",
+   "F.avg_pool2d",
+   "average pooling",
+   "avgpool",
+   "平均池化"
+  ]
+ },
+ {
+  "node_name": "BackwardOnce",
+  "category": "Training",
+  "description": "Pass-through marking where the backward pass starts",
+  "keywords": [
+   "loss.backward",
+   "backward",
+   "backprop",
+   "autograd",
+   "反向傳播"
+  ]
+ },
+ {
+  "node_name": "BatchNorm1d",
+  "category": "Normalization",
+  "description": "Normalises each feature over the batch",
+  "keywords": [
+   "nn.BatchNorm1d",
+   "bn",
+   "batchnorm",
+   "batch normalization",
+   "norm layer",
+   "批次正規化"
+  ]
+ },
+ {
+  "node_name": "BatchNorm2d",
+  "category": "CNN",
+  "description": "Normalises each channel over batch, height and width",
+  "keywords": [
+   "nn.BatchNorm2d",
+   "bn",
+   "batchnorm",
+   "batch normalization",
+   "norm layer",
+   "批次正規化"
+  ]
+ },
+ {
+  "node_name": "BradleyTerryLoss",
+  "category": "RL",
+  "description": "Preference loss, P(w>l) and accuracy from two rewards",
+  "keywords": [
+   "preference loss",
+   "reward modeling",
+   "rlhf",
+   "偏好損失"
+  ]
+ },
+ {
+  "node_name": "BradleyTerryTrain",
+  "category": "RL",
+  "description": "Fit a reward model on preference pairs",
+  "keywords": [
+   "reward model training",
+   "rlhf",
+   "preference",
+   "獎勵模型訓練"
+  ]
+ },
+ {
+  "node_name": "CSVReader",
+  "category": "Data",
+  "description": "Load a CSV into features, labels and column names",
+  "keywords": [
+   "csv",
+   "pandas.read_csv",
+   "read_csv",
+   "table",
+   "讀取 CSV"
+  ]
+ },
+ {
+  "node_name": "CausalLMModel",
+  "category": "LLM",
+  "description": "GPT-style decoder-only transformer: next-token logits",
+  "keywords": [
+   "gpt",
+   "decoder-only",
+   "language model",
+   "lm",
+   "語言模型"
+  ]
+ },
+ {
+  "node_name": "CheckpointLoader",
+  "category": "IO",
+  "description": "Restore model and optimizer, output the saved epoch",
+  "keywords": [
+   "torch.load",
+   "load checkpoint",
+   "resume",
+   "載入檢查點"
+  ]
+ },
+ {
+  "node_name": "CheckpointSaver",
+  "category": "IO",
+  "description": "Save model, optimizer, epoch and loss history",
+  "keywords": [
+   "torch.save",
+   "save checkpoint",
+   "儲存檢查點"
+  ]
+ },
+ {
+  "node_name": "ColorJitter",
+  "category": "Data",
+  "description": "Randomly shift brightness, contrast, saturation, hue",
+  "keywords": [
+   "transforms.ColorJitter",
+   "brightness",
+   "contrast",
+   "augmentation",
+   "色彩抖動"
+  ]
+ },
+ {
+  "node_name": "ColumnSelector",
+  "category": "Data",
+  "description": "Pick columns from a 2D tensor, by index or name",
+  "keywords": [
+   "columns",
+   "select columns",
+   "feature selection",
+   "選擇欄位"
+  ]
+ },
+ {
+  "node_name": "ComposeTransform",
+  "category": "Data",
+  "description": "Join transform chains into one, in port order",
+  "keywords": [
+   "transforms.Compose",
+   "compose",
+   "pipeline",
+   "組合轉換"
+  ]
+ },
+ {
+  "node_name": "Concat",
+  "category": "Utility",
+  "description": "Concatenate two tensors along a dimension",
+  "keywords": [
+   "torch.cat",
+   "cat",
+   "torch.concat",
+   "concatenate",
+   "np.concatenate",
+   "join",
+   "串接"
+  ]
+ },
+ {
+  "node_name": "Conv1d",
+  "category": "CNN",
+  "description": "Slides learnable kernels along the length axis",
+  "keywords": [
+   "nn.Conv1d",
+   "F.conv1d",
+   "conv",
+   "convolution",
+   "temporal convolution",
+   "一維卷積",
+   "卷積"
+  ]
+ },
+ {
+  "node_name": "Conv2d",
+  "category": "CNN",
+  "description": "Slides learnable kernels over an image, one map each",
+  "keywords": [
+   "nn.Conv2d",
+   "F.conv2d",
+   "conv",
+   "convolution",
+   "cnn",
+   "卷積",
+   "卷積層"
+  ]
+ },
+ {
+  "node_name": "Conv2dExplicit",
+  "category": "CNN",
+  "description": "Convolves with a kernel you pick, not one it learns",
+  "keywords": [
+   "F.conv2d",
+   "kernel",
+   "filter",
+   "sobel",
+   "edge detection",
+   "卷積核"
+  ]
+ },
+ {
+  "node_name": "ConvTranspose2d",
+  "category": "CNN",
+  "description": "Upsamples a feature map, enlarging height and width",
+  "keywords": [
+   "nn.ConvTranspose2d",
+   "deconv",
+   "deconvolution",
+   "transposed convolution",
+   "upconv",
+   "轉置卷積",
+   "反卷積"
+  ]
+ },
+ {
+  "node_name": "CosineSimilarity",
+  "category": "LLM",
+  "description": "Similarity of each query to every key, plus top-k",
+  "keywords": [
+   "F.cosine_similarity",
+   "cosine",
+   "similarity",
+   "餘弦相似度"
+  ]
+ },
+ {
+  "node_name": "DDPMSampler",
+  "category": "Diffusion",
+  "description": "Run the reverse DDPM loop: noise tensor to image",
+  "keywords": [
+   "ddpm",
+   "reverse diffusion",
+   "sampling",
+   "擴散採樣"
+  ]
+ },
+ {
+  "node_name": "DQN",
+  "category": "RL",
+  "description": "MLP that turns a state into one Q-value per action",
+  "keywords": [
+   "deep q network",
+   "q-learning",
+   "q network",
+   "深度 Q 網路"
+  ]
+ },
+ {
+  "node_name": "DataLoader",
+  "category": "Data",
+  "description": "Split a dataset into batches for training",
+  "keywords": [
+   "torch.utils.data.DataLoader",
+   "batch",
+   "batches",
+   "loader",
+   "資料載入器"
+  ]
+ },
+ {
+  "node_name": "DataMixDataset",
+  "category": "LLM",
+  "description": "Mix 2-6 text corpora: by ratio, weighted order or concat",
+  "keywords": [
+   "data mix",
+   "mixture",
+   "corpus mix",
+   "資料混合"
+  ]
+ },
+ {
+  "node_name": "Dataset",
+  "category": "Data",
+  "description": "Load a vision dataset such as MNIST or CIFAR10",
+  "keywords": [
+   "torchvision.datasets",
+   "mnist",
+   "cifar10",
+   "fashion mnist",
+   "資料集"
+  ]
+ },
+ {
+  "node_name": "DatasetBatch",
+  "category": "Data",
+  "description": "Take one batch from a dataset: images and their labels",
+  "keywords": [
+   "batch",
+   "next(iter(loader))",
+   "sample batch",
+   "批次"
+  ]
+ },
+ {
+  "node_name": "DatasetSplit",
+  "category": "Data",
+  "description": "Split a dataset into seeded train and validation parts",
+  "keywords": [
+   "random_split",
+   "train val split",
+   "validation split",
+   "資料分割"
+  ]
+ },
+ {
+  "node_name": "DecisionBoundary",
+  "category": "Utility",
+  "description": "Classifier's 2D decision regions plus training points",
+  "keywords": [
+   "decision regions",
+   "classifier plot",
+   "決策邊界"
+  ]
+ },
+ {
+  "node_name": "DecisionTreeClassifier",
+  "category": "Classical",
+  "description": "Recursive feature splits; outputs the learned rules",
+  "keywords": [
+   "decision tree",
+   "cart",
+   "sklearn.tree",
+   "決策樹"
+  ]
+ },
+ {
+  "node_name": "DiffusionTrainingLoop",
+  "category": "Diffusion",
+  "description": "Train a U-Net to predict the added noise (DDPM)",
+  "keywords": [
+   "ddpm",
+   "noise prediction",
+   "train diffusion",
+   "擴散訓練"
+  ]
+ },
+ {
+  "node_name": "DiffusionUNet",
+  "category": "Diffusion",
+  "description": "Toy U-Net: maps (x, t) to noise shaped like x",
+  "keywords": [
+   "unet",
+   "u-net",
+   "denoiser",
+   "擴散模型"
+  ]
+ },
+ {
+  "node_name": "Discount",
+  "category": "RL",
+  "description": "Discounted returns G_t = r_t + gamma * G_{t+1}",
+  "keywords": [
+   "discounted return",
+   "gamma",
+   "returns",
+   "折扣回報"
+  ]
+ },
+ {
+  "node_name": "DocumentLoader",
+  "category": "LLM",
+  "description": "Read .txt and .md from a folder or upload, with source",
+  "keywords": [
+   "load documents",
+   "rag",
+   "txt",
+   "markdown",
+   "文件載入"
+  ]
+ },
+ {
+  "node_name": "Dropout",
+  "category": "CNN",
+  "description": "Zeros each element at random, scaling the rest up",
+  "keywords": [
+   "nn.Dropout",
+   "F.dropout",
+   "regularization",
+   "丟棄層"
+  ]
+ },
+ {
+  "node_name": "Embedding",
+  "category": "Utility",
+  "description": "Map indices to rows of a trainable weight matrix $W$",
+  "keywords": [
+   "nn.Embedding",
+   "lookup table",
+   "embed",
+   "嵌入"
+  ]
+ },
+ {
+  "node_name": "EmbeddingScatter",
+  "category": "LLM",
+  "description": "Project an [N, D] embedding to [N, 2] coordinates",
+  "keywords": [
+   "pca",
+   "t-sne",
+   "tsne",
+   "umap",
+   "embedding plot",
+   "降維"
+  ]
+ },
+ {
+  "node_name": "EnvWrapper",
+  "category": "RL",
+  "description": "Create an environment by ID and reset it",
+  "keywords": [
+   "gym",
+   "gymnasium",
+   "environment",
+   "env",
+   "環境"
+  ]
+ },
+ {
+  "node_name": "EvaluateModel",
+  "category": "Training",
+  "description": "Classifier accuracy on a dataset, with correct/total",
+  "keywords": [
+   "evaluate",
+   "test accuracy",
+   "validation",
+   "評估模型"
+  ]
+ },
+ {
+  "node_name": "FileReader",
+  "category": "IO",
+  "description": "Text or CSV file to a string, numeric CSV to a tensor",
+  "keywords": [
+   "open",
+   "read file",
+   "讀取檔案"
+  ]
+ },
+ {
+  "node_name": "Flatten",
+  "category": "Utility",
+  "description": "Flatten a tensor's dimensions from start_dim onward",
+  "keywords": [
+   "torch.flatten",
+   "nn.Flatten",
+   "flatten",
+   "ravel",
+   "展平"
+  ]
+ },
+ {
+  "node_name": "FreezeParameters",
+  "category": "Training",
+  "description": "Freeze or unfreeze parameters by name prefix",
+  "keywords": [
+   "requires_grad",
+   "freeze",
+   "fine-tune",
+   "凍結參數"
+  ]
+ },
+ {
+  "node_name": "GRU",
+  "category": "RNN",
+  "description": "Two-gate scan of a sequence: all states and the last",
+  "keywords": [
+   "nn.GRU",
+   "gated recurrent unit",
+   "rnn",
+   "recurrent",
+   "門控循環單元"
+  ]
+ },
+ {
+  "node_name": "GaussianNoise",
+  "category": "Diffusion",
+  "description": "Sample i.i.d. Gaussian noise of a given shape",
+  "keywords": [
+   "torch.randn",
+   "randn",
+   "normal noise",
+   "高斯雜訊"
+  ]
+ },
+ {
+  "node_name": "GraphInput",
+  "category": "IO",
+  "description": "Declare a named graph input and output its value",
+  "keywords": [
+   "input",
+   "parameter",
+   "argument",
+   "圖輸入"
+  ]
+ },
+ {
+  "node_name": "GraphOutput",
+  "category": "IO",
+  "description": "Declare a named graph output from the value wired in",
+  "keywords": [
+   "output",
+   "return",
+   "result",
+   "圖輸出"
+  ]
+ },
+ {
+  "node_name": "GridWorldEnv",
+  "category": "RL",
+  "description": "Square grid with a goal corner and traps",
+  "keywords": [
+   "grid world",
+   "gridworld",
+   "environment",
+   "網格世界"
+  ]
+ },
+ {
+  "node_name": "GroupNorm",
+  "category": "Normalization",
+  "description": "Splits channels into groups, normalises each group",
+  "keywords": [
+   "nn.GroupNorm",
+   "gn",
+   "group normalization",
+   "norm layer",
+   "群組正規化"
+  ]
+ },
+ {
+  "node_name": "GroupRelativeAdvantage",
+  "category": "RL",
+  "description": "Group mean as baseline: A_i = r_i - mean(r)",
+  "keywords": [
+   "grpo",
+   "advantage",
+   "baseline",
+   "優勢函數"
+  ]
+ },
+ {
+  "node_name": "HFTextGenerate",
+  "category": "LLM",
+  "description": "Answer a prompt with a local instruction-tuned model",
+  "keywords": [
+   "hugging face",
+   "generate",
+   "transformers",
+   "llm",
+   "文字生成"
+  ]
+ },
+ {
+  "node_name": "HuggingFaceDataset",
+  "category": "Data",
+  "description": "Load an image-classification dataset from HuggingFace",
+  "keywords": [
+   "hf",
+   "datasets",
+   "load_dataset",
+   "hugging face",
+   "資料集"
+  ]
+ },
+ {
+  "node_name": "ImageBatchReader",
+  "category": "IO",
+  "description": "Stack every image in a directory into (N, C, H, W)",
+  "keywords": [
+   "images",
+   "read directory",
+   "load images",
+   "讀取影像"
+  ]
+ },
+ {
+  "node_name": "ImageFolderDataset",
+  "category": "Data",
+  "description": "Load your own images from one folder per class",
+  "keywords": [
+   "ImageFolder",
+   "torchvision.datasets.ImageFolder",
+   "custom images",
+   "影像資料夾"
+  ]
+ },
+ {
+  "node_name": "ImageReader",
+  "category": "IO",
+  "description": "Read an image into a (C, H, W) tensor in [0, 1]",
+  "keywords": [
+   "PIL.Image.open",
+   "load image",
+   "read image",
+   "讀取影像"
+  ]
+ },
+ {
+  "node_name": "ImageWriter",
+  "category": "IO",
+  "description": "Save an image tensor to a PNG, JPEG, BMP or TIFF file",
+  "keywords": [
+   "save image",
+   "torchvision.utils.save_image",
+   "png",
+   "儲存影像"
+  ]
+ },
+ {
+  "node_name": "Inference",
+  "category": "IO",
+  "description": "Forward pass on a model in eval mode, gradients off",
+  "keywords": [
+   "predict",
+   "model.eval",
+   "torch.no_grad",
+   "forward",
+   "推論"
+  ]
+ },
+ {
+  "node_name": "InstanceNorm2d",
+  "category": "Normalization",
+  "description": "Normalises each sample's channel over height and width",
+  "keywords": [
+   "nn.InstanceNorm2d",
+   "instance normalization",
+   "norm layer",
+   "實例正規化"
+  ]
+ },
+ {
+  "node_name": "KFoldSplit",
+  "category": "Data",
+  "description": "Hold out one fold of a k-fold split for validation",
+  "keywords": [
+   "kfold",
+   "cross validation",
+   "cv",
+   "交叉驗證"
+  ]
+ },
+ {
+  "node_name": "KLDivergence",
+  "category": "RL",
+  "description": "KL(p || q) from probabilities or logits",
+  "keywords": [
+   "F.kl_div",
+   "kl",
+   "kl div",
+   "relative entropy",
+   "KL 散度"
+  ]
+ },
+ {
+  "node_name": "KNN",
+  "category": "Classical",
+  "description": "Labels each query by a vote of its k nearest points",
+  "keywords": [
+   "k nearest neighbors",
+   "KNeighborsClassifier",
+   "nearest neighbour",
+   "最近鄰"
+  ]
+ },
+ {
+  "node_name": "KaggleDataset",
+  "category": "Data",
+  "description": "Download a Kaggle dataset as an ImageFolder",
+  "keywords": [
+   "kaggle",
+   "download dataset",
+   "資料集"
+  ]
+ },
+ {
+  "node_name": "LLMChat",
+  "category": "LLM",
+  "description": "Send text, an image or array to a chat LLM for a reply",
+  "keywords": [
+   "chat",
+   "gpt",
+   "openai",
+   "claude",
+   "llm",
+   "聊天"
+  ]
+ },
+ {
+  "node_name": "LMCrossEntropyLoss",
+  "category": "LLM",
+  "description": "Mean cross-entropy over every token position",
+  "keywords": [
+   "cross entropy",
+   "ce",
+   "xent",
+   "next token loss",
+   "語言模型損失"
+  ]
+ },
+ {
+  "node_name": "LMTokenizedDataset",
+  "category": "LLM",
+  "description": "Tokenize text rows into fixed-length training blocks",
+  "keywords": [
+   "tokenized dataset",
+   "blocks",
+   "lm dataset",
+   "分詞資料集"
+  ]
+ },
+ {
+  "node_name": "LMTokenizer",
+  "category": "LLM",
+  "description": "A reusable tokenizer: text to tokens and back",
+  "keywords": [
+   "bpe",
+   "tokenizer",
+   "encode decode",
+   "分詞器"
+  ]
+ },
+ {
+  "node_name": "LRScheduler",
+  "category": "Training",
+  "description": "Change the learning rate during a run: 10 schedules",
+  "keywords": [
+   "lr",
+   "learning rate",
+   "scheduler",
+   "torch.optim.lr_scheduler",
+   "StepLR",
+   "CosineAnnealingLR",
+   "warmup",
+   "學習率排程"
+  ]
+ },
+ {
+  "node_name": "LSTM",
+  "category": "RNN",
+  "description": "Four-gate scan of a sequence: all states and the last",
+  "keywords": [
+   "nn.LSTM",
+   "long short-term memory",
+   "rnn",
+   "recurrent",
+   "長短期記憶"
+  ]
+ },
+ {
+  "node_name": "LayerNorm",
+  "category": "Normalization",
+  "description": "Normalises each sample over its last dimensions",
+  "keywords": [
+   "nn.LayerNorm",
+   "F.layer_norm",
+   "ln",
+   "layer normalization",
+   "norm layer",
+   "層正規化"
+  ]
+ },
+ {
+  "node_name": "Lerp",
+  "category": "Diffusion",
+  "description": "Blend two tensors: $\\alpha a + (1-\\alpha) b$",
+  "keywords": [
+   "torch.lerp",
+   "interpolate",
+   "blend",
+   "mix",
+   "線性插值"
+  ]
+ },
+ {
+  "node_name": "Linear",
+  "category": "Utility",
+  "description": "Fully-connected layer: $y = xW^T + b$",
+  "keywords": [
+   "nn.Linear",
+   "F.linear",
+   "fc",
+   "dense",
+   "fully connected",
+   "affine",
+   "mlp",
+   "全連接層",
+   "線性層"
+  ]
+ },
+ {
+  "node_name": "LinearRegression",
+  "category": "Classical",
+  "description": "Least squares: predictions, coefficients, intercept",
+  "keywords": [
+   "least squares",
+   "ols",
+   "sklearn.linear_model",
+   "線性迴歸"
+  ]
+ },
+ {
+  "node_name": "LogisticRegression",
+  "category": "Classical",
+  "description": "Softmax classifier: a label and class probabilities",
+  "keywords": [
+   "logit",
+   "softmax regression",
+   "sklearn.linear_model",
+   "邏輯迴歸"
+  ]
+ },
+ {
+  "node_name": "Loss",
+  "category": "Training",
+  "description": "Cross-entropy, MSE, BCE and eight more losses",
+  "keywords": [
+   "loss function",
+   "criterion",
+   "cross entropy",
+   "CrossEntropyLoss",
+   "nn.CrossEntropyLoss",
+   "F.cross_entropy",
+   "ce",
+   "xent",
+   "mse",
+   "MSELoss",
+   "bce",
+   "nll",
+   "損失函數"
+  ]
+ },
+ {
+  "node_name": "MLPClassifier",
+  "category": "Classical",
+  "description": "Trains a feed-forward network to label each query",
+  "keywords": [
+   "mlp",
+   "neural network classifier",
+   "sklearn.neural_network",
+   "多層感知器"
+  ]
+ },
+ {
+  "node_name": "Map",
+  "category": "Data Flow",
+  "description": "Runs a subgraph per list item; collects the results",
+  "keywords": [
+   "for each",
+   "loop",
+   "foreach",
+   "迭代"
+  ]
+ },
+ {
+  "node_name": "MaskedFill",
+  "category": "Tensor Operations",
+  "description": "Set masked positions to a constant, default $-\\infty$",
+  "keywords": [
+   "torch.masked_fill",
+   "masked_fill",
+   "where",
+   "遮罩填充"
+  ]
+ },
+ {
+  "node_name": "MatMul",
+  "category": "Tensor Operations",
+  "description": "Batched matrix product of two tensors",
+  "keywords": [
+   "torch.matmul",
+   "matmul",
+   "@",
+   "mm",
+   "bmm",
+   "dot",
+   "matrix multiply",
+   "矩陣乘法"
+  ]
+ },
+ {
+  "node_name": "MaxPool2d",
+  "category": "CNN",
+  "description": "Largest value in each window; height and width shrink",
+  "keywords": [
+   "nn.MaxPool2d",
+   "F.max_pool2d",
+   "max pooling",
+   "maxpool",
+   "pool",
+   "最大池化",
+   "池化"
+  ]
+ },
+ {
+  "node_name": "Mean",
+  "category": "Tensor Operations",
+  "description": "Average a tensor over one or more dimensions",
+  "keywords": [
+   "torch.mean",
+   "mean",
+   "average",
+   "avg",
+   "平均"
+  ]
+ },
+ {
+  "node_name": "MoELayer",
+  "category": "Transformer",
+  "description": "Per-token top-k expert routing, then a weighted sum",
+  "keywords": [
+   "mixture of experts",
+   "moe",
+   "experts",
+   "router",
+   "混合專家"
+  ]
+ },
+ {
+  "node_name": "ModelLoader",
+  "category": "IO",
+  "description": "Load weights into a model, or a whole saved model",
+  "keywords": [
+   "torch.load",
+   "load_state_dict",
+   "load weights",
+   "載入模型"
+  ]
+ },
+ {
+  "node_name": "ModelSaver",
+  "category": "IO",
+  "description": "Save model weights, or the whole module, to a file",
+  "keywords": [
+   "torch.save",
+   "state_dict",
+   "save weights",
+   "儲存模型"
+  ]
+ },
+ {
+  "node_name": "MultiHeadAttention",
+  "category": "Transformer",
+  "description": "Attention over query, key and value, plus its weights",
+  "keywords": [
+   "nn.MultiheadAttention",
+   "mha",
+   "attention",
+   "self attention",
+   "F.scaled_dot_product_attention",
+   "注意力",
+   "多頭注意力"
+  ]
+ },
+ {
+  "node_name": "Multiply",
+  "category": "Tensor Operations",
+  "description": "Element-wise product of two tensors, with broadcasting",
+  "keywords": [
+   "torch.mul",
+   "mul",
+   "times",
+   "hadamard",
+   "elementwise product",
+   "*",
+   "乘法"
+  ]
+ },
+ {
+  "node_name": "Normalize",
+  "category": "Data",
+  "description": "Normalise a tensor along one axis; outputs the stats",
+  "keywords": [
+   "standardize",
+   "z-score",
+   "F.normalize",
+   "正規化"
+  ]
+ },
+ {
+  "node_name": "NormalizeTransform",
+  "category": "Data",
+  "description": "Standardise each channel to (x - mean) / std",
+  "keywords": [
+   "transforms.Normalize",
+   "mean std",
+   "standardize",
+   "標準化"
+  ]
+ },
+ {
+  "node_name": "Optimizer",
+  "category": "Training",
+  "description": "Turn gradients into weight updates: 9 algorithms",
+  "keywords": [
+   "torch.optim",
+   "adam",
+   "adamw",
+   "sgd",
+   "rmsprop",
+   "optim",
+   "最佳化器",
+   "優化器"
+  ]
+ },
+ {
+  "node_name": "PPO",
+  "category": "RL",
+  "description": "Actor-critic: shared trunk, action and value heads",
+  "keywords": [
+   "actor critic",
+   "proximal policy optimization",
+   "policy",
+   "近端策略優化"
+  ]
+ },
+ {
+  "node_name": "PPOClipObjective",
+  "category": "RL",
+  "description": "min(rA, clip(r, 1-eps, 1+eps)A) per sample",
+  "keywords": [
+   "ppo clip",
+   "clipped surrogate",
+   "ratio",
+   "裁剪目標"
+  ]
+ },
+ {
+  "node_name": "Permute",
+  "category": "Tensor Operations",
+  "description": "Reorder a tensor's dimensions",
+  "keywords": [
+   "torch.permute",
+   "permute",
+   "transpose",
+   "swap dims",
+   "np.transpose",
+   "轉置"
+  ]
+ },
+ {
+  "node_name": "PerplexityEvaluate",
+  "category": "LLM",
+  "description": "Score a model on held-out text: loss and perplexity",
+  "keywords": [
+   "perplexity",
+   "ppl",
+   "eval lm",
+   "困惑度"
+  ]
+ },
+ {
+  "node_name": "PolicyRollout",
+  "category": "RL",
+  "description": "Run a policy for N episodes: states, actions, rewards",
+  "keywords": [
+   "rollout",
+   "episodes",
+   "trajectory",
+   "策略執行"
+  ]
+ },
+ {
+  "node_name": "PositionalEncoding",
+  "category": "LLM",
+  "description": "Add position info to embeddings; also outputs it",
+  "keywords": [
+   "sinusoidal",
+   "position embedding",
+   "pos enc",
+   "位置編碼"
+  ]
+ },
+ {
+  "node_name": "PreferenceDataset",
+  "category": "RL",
+  "description": "Synthetic preference pairs, train and holdout splits",
+  "keywords": [
+   "preference pairs",
+   "rlhf",
+   "chosen rejected",
+   "偏好資料集"
+  ]
+ },
+ {
+  "node_name": "Print",
+  "category": "Utility",
+  "description": "Print a value to the console and pass it through",
+  "keywords": [
+   "print",
+   "log",
+   "debug",
+   "console",
+   "印出"
+  ]
+ },
+ {
+  "node_name": "PromptBuilder",
+  "category": "LLM",
+  "description": "Paste retrieved chunks and question into a template",
+  "keywords": [
+   "prompt template",
+   "rag",
+   "template",
+   "提示詞"
+  ]
+ },
+ {
+  "node_name": "PushWorldDemos",
+  "category": "VLA",
+  "description": "Run the scripted expert for behavior-cloning samples",
+  "keywords": [
+   "behavior cloning",
+   "expert demos",
+   "demonstrations",
+   "示範資料"
+  ]
+ },
+ {
+  "node_name": "PushWorldEnv",
+  "category": "VLA",
+  "description": "2D push world: the instruction names puck and target",
+  "keywords": [
+   "push world",
+   "environment",
+   "robot",
+   "推動環境"
+  ]
+ },
+ {
+  "node_name": "PythonScript",
+  "category": "Utility",
+  "description": "Run Python on the canvas; return a dict keyed by port",
+  "keywords": [
+   "python",
+   "code",
+   "script",
+   "custom",
+   "lambda",
+   "程式碼"
+  ]
+ },
+ {
+  "node_name": "RLTrainingLoop",
+  "category": "RL",
+  "description": "Train an agent in an env: REINFORCE, DQN or PPO",
+  "keywords": [
+   "reinforce",
+   "policy gradient",
+   "rl train",
+   "強化學習訓練"
+  ]
+ },
+ {
+  "node_name": "RNNCell",
+  "category": "RNN",
+  "description": "Combines this input with the previous hidden state",
+  "keywords": [
+   "nn.RNNCell",
+   "rnn",
+   "recurrent",
+   "elman",
+   "循環神經網路"
+  ]
+ },
+ {
+  "node_name": "RandAugment",
+  "category": "Data",
+  "description": "Apply num_ops random ops at the same magnitude",
+  "keywords": [
+   "transforms.RandAugment",
+   "augmentation",
+   "autoaugment",
+   "資料增強"
+  ]
+ },
+ {
+  "node_name": "RandomCrop",
+  "category": "Data",
+  "description": "Pad, then take a random size x size window",
+  "keywords": [
+   "transforms.RandomCrop",
+   "crop",
+   "augmentation",
+   "隨機裁切"
+  ]
+ },
+ {
+  "node_name": "RandomForestClassifier",
+  "category": "Classical",
+  "description": "Labels each query by a vote of many decision trees",
+  "keywords": [
+   "random forest",
+   "ensemble",
+   "bagging",
+   "隨機森林"
+  ]
+ },
+ {
+  "node_name": "RandomHorizontalFlip",
+  "category": "Data",
+  "description": "Mirror the image left-to-right with probability p",
+  "keywords": [
+   "transforms.RandomHorizontalFlip",
+   "flip",
+   "mirror",
+   "augmentation",
+   "水平翻轉"
+  ]
+ },
+ {
+  "node_name": "RandomRotation",
+  "category": "Data",
+  "description": "Rotate by a random angle within ±degrees",
+  "keywords": [
+   "transforms.RandomRotation",
+   "rotate",
+   "augmentation",
+   "隨機旋轉"
+  ]
+ },
+ {
+  "node_name": "Reduce",
+  "category": "Data Flow",
+  "description": "Aggregate a list to one value: sum, mean, min, max",
+  "keywords": [
+   "aggregate",
+   "fold",
+   "sum",
+   "彙總"
+  ]
+ },
+ {
+  "node_name": "RegressionMetrics",
+  "category": "Classical",
+  "description": "Predictions vs true values: MSE, MAE and R²",
+  "keywords": [
+   "mse",
+   "mae",
+   "r2",
+   "r squared",
+   "迴歸指標"
+  ]
+ },
+ {
+  "node_name": "Reshape",
+  "category": "Utility",
+  "description": "Reshape a tensor to a given shape",
+  "keywords": [
+   "torch.reshape",
+   "view",
+   "Tensor.view",
+   "reshape",
+   "np.reshape",
+   "重塑"
+  ]
+ },
+ {
+  "node_name": "ResizeTransform",
+  "category": "Data",
+  "description": "Resize every sample to a square of the given size",
+  "keywords": [
+   "transforms.Resize",
+   "resize",
+   "scale image",
+   "調整大小"
+  ]
+ },
+ {
+  "node_name": "Retriever",
+  "category": "LLM",
+  "description": "The top_k chunks closest to the query embedding",
+  "keywords": [
+   "rag",
+   "top-k",
+   "search",
+   "vector search",
+   "檢索"
+  ]
+ },
+ {
+  "node_name": "RewardModel",
+  "category": "RL",
+  "description": "MLP head scoring a hidden state, one scalar per item",
+  "keywords": [
+   "reward head",
+   "rlhf",
+   "獎勵模型"
+  ]
+ },
+ {
+  "node_name": "RowSelector",
+  "category": "Data",
+  "description": "Pick rows from a 2D tensor, by index or name",
+  "keywords": [
+   "rows",
+   "select rows",
+   "index",
+   "選擇列"
+  ]
+ },
+ {
+  "node_name": "SVMClassifier",
+  "category": "Classical",
+  "description": "Labels queries by a maximum-margin class boundary",
+  "keywords": [
+   "svm",
+   "svc",
+   "support vector machine",
+   "支持向量機"
+  ]
+ },
+ {
+  "node_name": "ScalarMultiply",
+  "category": "Tensor Operations",
+  "description": "Multiply every element of a tensor by a constant",
+  "keywords": [
+   "torch.mul",
+   "scale",
+   "times constant",
+   "純量乘法"
+  ]
+ },
+ {
+  "node_name": "ScatterPlot2D",
+  "category": "Utility",
+  "description": "Plot (N, 2) points, coloured by label",
+  "keywords": [
+   "scatter",
+   "plot",
+   "plt.scatter",
+   "散佈圖"
+  ]
+ },
+ {
+  "node_name": "SequentialModel",
+  "category": "Training",
+  "description": "Build a network in the architecture editor",
+  "keywords": [
+   "nn.Sequential",
+   "sequential",
+   "model",
+   "network",
+   "architecture",
+   "模型"
+  ]
+ },
+ {
+  "node_name": "Softmax",
+  "category": "Tensor Operations",
+  "description": "Scores to probabilities that sum to 1 over a dimension",
+  "keywords": [
+   "torch.softmax",
+   "F.softmax",
+   "nn.Softmax",
+   "probabilities",
+   "歸一化指數"
+  ]
+ },
+ {
+  "node_name": "Split",
+  "category": "Tensor Operations",
+  "description": "Cut a tensor into chunks along a dimension",
+  "keywords": [
+   "torch.split",
+   "torch.chunk",
+   "chunk",
+   "np.split",
+   "分割"
+  ]
+ },
+ {
+  "node_name": "Squeeze",
+  "category": "Tensor Operations",
+  "description": "Remove size-1 dimensions from a tensor",
+  "keywords": [
+   "torch.squeeze",
+   "squeeze",
+   "remove dim",
+   "壓縮維度"
+  ]
+ },
+ {
+  "node_name": "Stack",
+  "category": "Tensor Operations",
+  "description": "Join two tensors along a new dimension",
+  "keywords": [
+   "torch.stack",
+   "stack",
+   "np.stack",
+   "堆疊"
+  ]
+ },
+ {
+  "node_name": "Start",
+  "category": "Control",
+  "description": "Entry point; the node its trigger reaches runs first",
+  "keywords": [
+   "entry",
+   "trigger",
+   "begin",
+   "開始"
+  ]
+ },
+ {
+  "node_name": "Switch",
+  "category": "Data Flow",
+  "description": "Forwards one of its inputs, picked by a 0-based index",
+  "keywords": [
+   "select",
+   "multiplexer",
+   "mux",
+   "if",
+   "切換"
+  ]
+ },
+ {
+  "node_name": "SyntheticDataset",
+  "category": "Data",
+  "description": "Generate a 2D toy dataset such as circles or moons",
+  "keywords": [
+   "make_moons",
+   "make_circles",
+   "toy dataset",
+   "blobs",
+   "合成資料"
+  ]
+ },
+ {
+  "node_name": "SyntheticSegmentation",
+  "category": "Data",
+  "description": "Generate a dataset of images with per-pixel masks",
+  "keywords": [
+   "segmentation",
+   "masks",
+   "toy dataset",
+   "影像分割"
+  ]
+ },
+ {
+  "node_name": "SyntheticSequence",
+  "category": "Data",
+  "description": "Generate integer sequences with the label at one end",
+  "keywords": [
+   "sequence",
+   "toy dataset",
+   "序列資料"
+  ]
+ },
+ {
+  "node_name": "SyntheticShapes",
+  "category": "Data",
+  "description": "Generate a dataset of small images with a soft blob",
+  "keywords": [
+   "shapes",
+   "toy images",
+   "toy dataset",
+   "合成影像"
+  ]
+ },
+ {
+  "node_name": "TensorCreate",
+  "category": "Tensor Operations",
+  "description": "Tensor of a given shape: zeros, ones, random, constant",
+  "keywords": [
+   "torch.zeros",
+   "torch.ones",
+   "torch.rand",
+   "torch.full",
+   "zeros",
+   "ones",
+   "建立張量"
+  ]
+ },
+ {
+  "node_name": "TensorDataset",
+  "category": "Data",
+  "description": "Pair a feature tensor with its targets as a dataset",
+  "keywords": [
+   "torch.utils.data.TensorDataset",
+   "dataset from tensors",
+   "資料集"
+  ]
+ },
+ {
+  "node_name": "TensorInput",
+  "category": "Data",
+  "description": "Type a tensor, or fill it: random, zeros, ones, arange",
+  "keywords": [
+   "torch.tensor",
+   "tensor literal",
+   "arange",
+   "張量輸入"
+  ]
+ },
+ {
+  "node_name": "TensorStats",
+  "category": "Tensor Operations",
+  "description": "Shape, min, max, mean, sum and std of a tensor",
+  "keywords": [
+   "min",
+   "max",
+   "std",
+   "shape",
+   "summary",
+   "統計"
+  ]
+ },
+ {
+  "node_name": "TextChunker",
+  "category": "LLM",
+  "description": "Cut documents into overlapping chunks",
+  "keywords": [
+   "chunk",
+   "split text",
+   "rag",
+   "文字切塊"
+  ]
+ },
+ {
+  "node_name": "TextCorpusDataset",
+  "category": "LLM",
+  "description": "Load text rows from HuggingFace or a .txt file",
+  "keywords": [
+   "corpus",
+   "text dataset",
+   "語料庫"
+  ]
+ },
+ {
+  "node_name": "TextEmbedding",
+  "category": "LLM",
+  "description": "One dense vector per text, from a pre-trained encoder",
+  "keywords": [
+   "sentence embedding",
+   "sentence-transformers",
+   "encoder",
+   "文字嵌入"
+  ]
+ },
+ {
+  "node_name": "TextGenerate",
+  "category": "LLM",
+  "description": "Continue a prompt with a trained model, token by token",
+  "keywords": [
+   "generate",
+   "sampling",
+   "greedy",
+   "文字生成"
+  ]
+ },
+ {
+  "node_name": "TextInput",
+  "category": "Data",
+  "description": "Type a string and send it to any STRING input port",
+  "keywords": [
+   "string",
+   "text",
+   "prompt",
+   "文字輸入"
+  ]
+ },
+ {
+  "node_name": "TimestepEmbedding",
+  "category": "Diffusion",
+  "description": "Encode a timestep $t$ into a conditioning vector",
+  "keywords": [
+   "sinusoidal embedding",
+   "time embedding",
+   "時間步嵌入"
+  ]
+ },
+ {
+  "node_name": "ToTensorTransform",
+  "category": "Data",
+  "description": "PIL image to a CxHxW float tensor scaled to [0, 1]",
+  "keywords": [
+   "transforms.ToTensor",
+   "to tensor",
+   "pil to tensor",
+   "轉張量"
+  ]
+ },
+ {
+  "node_name": "Tokenizer",
+  "category": "LLM",
+  "description": "Split text into tokens, with ids and character offsets",
+  "keywords": [
+   "tokenize",
+   "tokens",
+   "分詞"
+  ]
+ },
+ {
+  "node_name": "TrainTestSplit",
+  "category": "Data",
+  "description": "Split (features, labels) into train and test sets",
+  "keywords": [
+   "train_test_split",
+   "sklearn.model_selection",
+   "holdout",
+   "訓練測試分割"
+  ]
+ },
+ {
+  "node_name": "TrainingLoop",
+  "category": "Training",
+  "description": "Train a model for n epochs; outputs model and losses",
+  "keywords": [
+   "train",
+   "fit",
+   "epochs",
+   "training",
+   "訓練迴圈"
+  ]
+ },
+ {
+  "node_name": "Transform",
+  "category": "Data",
+  "description": "Install a preprocessing pipeline on a dataset",
+  "keywords": [
+   "transforms",
+   "preprocessing",
+   "預處理"
+  ]
+ },
+ {
+  "node_name": "TransformerDecoder",
+  "category": "Transformer",
+  "description": "Decode a target sequence against the encoder's memory",
+  "keywords": [
+   "nn.TransformerDecoder",
+   "decoder",
+   "cross attention",
+   "transformer",
+   "解碼器"
+  ]
+ },
+ {
+  "node_name": "TransformerEncoder",
+  "category": "Transformer",
+  "description": "Encode a sequence through self-attention layers",
+  "keywords": [
+   "nn.TransformerEncoder",
+   "encoder",
+   "bert",
+   "transformer",
+   "編碼器"
+  ]
+ },
+ {
+  "node_name": "Unsqueeze",
+  "category": "Tensor Operations",
+  "description": "Insert a size-1 dimension at a position",
+  "keywords": [
+   "torch.unsqueeze",
+   "unsqueeze",
+   "expand_dims",
+   "np.expand_dims",
+   "add dim",
+   "增加維度"
+  ]
+ },
+ {
+  "node_name": "Upsample",
+  "category": "Diffusion",
+  "description": "Scale spatial dims by a factor, no learnable weights",
+  "keywords": [
+   "nn.Upsample",
+   "F.interpolate",
+   "interpolate",
+   "upscale",
+   "上採樣"
+  ]
+ },
+ {
+  "node_name": "VLAActionEval",
+  "category": "VLA",
+  "description": "Action-chunk MSE against the expert on held-out demos",
+  "keywords": [
+   "action eval",
+   "behavior cloning eval",
+   "動作評估"
+  ]
+ },
+ {
+  "node_name": "VLAModel",
+  "category": "VLA",
+  "description": "Mini VLA policy: image + instruction to action chunks",
+  "keywords": [
+   "vision language action",
+   "vla",
+   "policy",
+   "robot policy",
+   "視覺語言動作模型"
+  ]
+ },
+ {
+  "node_name": "VLARollout",
+  "category": "VLA",
+  "description": "Closed-loop eval: success rate, avg steps, video",
+  "keywords": [
+   "closed loop",
+   "rollout",
+   "success rate",
+   "閉環評估"
+  ]
+ },
+ {
+  "node_name": "VectorStore",
+  "category": "LLM",
+  "description": "Pack chunk embeddings and texts into a search index",
+  "keywords": [
+   "faiss",
+   "index",
+   "vector database",
+   "rag",
+   "向量資料庫"
+  ]
+ },
+ {
+  "node_name": "VideoLoad",
+  "category": "IO",
+  "description": "Decode video to frames (T,3,H,W), fps and frame count",
+  "keywords": [
+   "torchvision.io.read_video",
+   "read video",
+   "frames",
+   "讀取影片"
+  ]
+ },
+ {
+  "node_name": "VideoWrite",
+  "category": "IO",
+  "description": "Encode frames to mp4 or gif in the media directory",
+  "keywords": [
+   "write video",
+   "mp4",
+   "gif",
+   "儲存影片"
+  ]
+ },
+ {
+  "node_name": "Visualize",
+  "category": "Utility",
+  "description": "Plot data as a line, histogram, heatmap or image",
+  "keywords": [
+   "plot",
+   "matplotlib",
+   "histogram",
+   "heatmap",
+   "chart",
+   "視覺化"
+  ]
+ },
+ {
+  "node_name": "WordVector",
+  "category": "LLM",
+  "description": "Look up one vector per input word, plus those found",
+  "keywords": [
+   "word2vec",
+   "glove",
+   "word embedding",
+   "詞向量"
+  ]
+ }
+]

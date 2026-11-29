@@ -4,7 +4,7 @@ import { selectPluginsById, usePluginStore } from '../../store/pluginStore';
 import { useTabStore } from '../../store/tabStore';
 import { useI18n } from '../../i18n';
 import { CATEGORY_COLORS } from '../../styles/theme';
-import { nodeSearchTexts, presetSearchTexts, rankMatches } from '../../utils/nodeSearch';
+import { closestNames, nodeSearchTexts, presetSearchTexts, rankMatches } from '../../utils/nodeSearch';
 import { isCompletePreset } from '../../utils/presetOwnership';
 import { nodeCategoryLabel } from '../../utils/categoryLabels';
 import type { NodeDefinition, PresetDefinition } from '../../types';
@@ -18,7 +18,8 @@ interface QuickNodeSearchProps {
 }
 
 type SearchResult =
-  | { kind: 'node'; def: NodeDefinition }
+  /** `alias`: the search alias the node matched through, shown muted. */
+  | { kind: 'node'; def: NodeDefinition; alias?: string }
   | { kind: 'preset'; preset: PresetDefinition };
 
 export function QuickNodeSearch({ screenPos, flowPos, onClose }: QuickNodeSearchProps) {
@@ -58,9 +59,14 @@ export function QuickNodeSearch({ screenPos, flowPos, onClose }: QuickNodeSearch
             ? nodeSearchTexts(r.def, pluginsById, tn)
             : presetSearchTexts(r.preset),
         q,
+        (r) => (r.kind === 'node' ? r.def.keywords : undefined),
       )
         .slice(0, 20)
-        .map((match) => match.item);
+        .map((match) =>
+          match.alias && match.item.kind === 'node'
+            ? { ...match.item, alias: match.alias }
+            : match.item,
+        );
     }
 
     // Empty box: Start first, then the catalog. A query is ranked instead,
@@ -75,6 +81,12 @@ export function QuickNodeSearch({ screenPos, flowPos, onClose }: QuickNodeSearch
 
     return items.slice(0, 20);
   })();
+
+  // Nothing matched: the closest node names, to fill the query when clicked.
+  const suggestions =
+    query.trim() && results.length === 0
+      ? closestNames(definitions.map((d) => d.node_name), query)
+      : [];
 
   // Auto-focus input
   useEffect(() => {
@@ -186,7 +198,29 @@ export function QuickNodeSearch({ screenPos, flowPos, onClose }: QuickNodeSearch
       />
       <div ref={listRef} className={styles.list}>
         {results.length === 0 && (
-          <div className={styles.empty}>{t('palette.noMatch')}</div>
+          <div className={styles.empty}>
+            {t('palette.noMatch')}
+            {suggestions.length > 0 && (
+              <div className={styles.didYouMean} data-testid="quick-did-you-mean">
+                {t('palette.didYouMean')}{' '}
+                {suggestions.map((name, i) => (
+                  <span key={name}>
+                    {i > 0 && ', '}
+                    <button
+                      type="button"
+                      className={styles.didYouMeanButton}
+                      onClick={() => {
+                        setQuery(name);
+                        inputRef.current?.focus();
+                      }}
+                    >
+                      {name}
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         )}
         {results.map((r, i) => {
           const name = r.kind === 'node' ? r.def.node_name : r.preset.preset_name;
@@ -206,6 +240,9 @@ export function QuickNodeSearch({ screenPos, flowPos, onClose }: QuickNodeSearch
               <span className={styles.dot} style={{ background: color }} />
               <div className={styles.itemContent}>
                 <span className={styles.itemName}>{name}</span>
+                {r.kind === 'node' && r.alias && (
+                  <span className={styles.itemAlias} data-testid="quick-match-alias">{r.alias}</span>
+                )}
                 {r.kind === 'preset' && <span className={styles.presetBadge}>{t('preset.badge')}</span>}
                 {/* A node's description through MathText, as on the card: a few carry a
                     $...$ formula. A preset's is plain text, as on the palette's preset row. */}

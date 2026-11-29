@@ -63,6 +63,9 @@ export interface NodeDefinition {
   /** The longer documentation the palette list has no room for. Absent when
    *  the summary already says everything. */
   details?: string;
+  /** Search aliases (torch names, abbreviations, Chinese terms). Optional:
+   *  older servers and plugins send none. */
+  keywords?: string[];
   inputs: PortDefinition[];
   outputs: PortDefinition[];
   params: ParamDefinition[];

@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n';
 import type { NodeDefinition, PresetDefinition } from '../types';
+import { nodeCategoryLabel } from './categoryLabels';
 import { DIFFICULTY_LABEL_KEYS, isDifficulty } from './presetDifficulty';
 import { pluginNameOf, type PluginIndex } from './provider';
 
@@ -21,6 +22,10 @@ import { pluginNameOf, type PluginIndex } from './provider';
  *   Word       it starts at a word inside the name ("split" in TrainTestSplit)
  *   Substring  it is anywhere else in the name
  *   Text       only another text has it (description, details, plugin name)
+ * with each name tier followed by the same tier through a search alias
+ * (`keywords`: `torch.cat`, `bn`, `卷積`), a name subsequence (`bn2d`) after
+ * the substrings, and one or two typos in a whole word of the name or an
+ * alias last of all (see MatchTier),
  * then by the shorter name, then by where the entry stood, so equal matches
  * keep the order they had.
  *
@@ -28,12 +33,35 @@ import { pluginNameOf, type PluginIndex } from './provider';
  * last colon counts as a name of its own, so "filterrows" is an exact match.
  */
 
-/** `as const` rather than an enum: the frontend declares none. */
-export const MatchTier = { Exact: 0, Prefix: 1, Word: 2, Substring: 3, Text: 4 } as const;
+/**
+ * `as const` rather than an enum: the frontend declares none.
+ *
+ * Each alias tier sits just after the name tier of the same kind, so a node
+ * whose true name matches always goes first and an alias always beats a
+ * description. Subsequence (`bn2d`, `ttsplit`) reads the name only and comes
+ * after every substring; Fuzzy (one typo, two in a long query) is last, so a
+ * typo can never outrank a real match, a description one included.
+ */
+export const MatchTier = {
+  Exact: 0,
+  AliasExact: 1,
+  Prefix: 2,
+  AliasPrefix: 3,
+  Word: 4,
+  AliasWord: 5,
+  Substring: 6,
+  AliasSubstring: 7,
+  Subsequence: 8,
+  Text: 9,
+  Fuzzy: 10,
+} as const;
 export type MatchTier = (typeof MatchTier)[keyof typeof MatchTier];
 
 /** Where a name splits into words, besides its case changes and digit runs. */
 const SEPARATORS = /[:\-_\s]+/;
+
+/** What a query and a name or alias drop before they are compared. */
+const IGNORED = /[\s\-_]+/g;
 
 /**
  * One word: an acronym up to the capital that starts the next word (`LSTM` in
@@ -41,11 +69,30 @@ const SEPARATORS = /[:\-_\s]+/;
  */
 const WORD = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/g;
 
+/** The palette re-ranks on every keystroke, over the same few hundred names. */
+const wordCache = new Map<string, string[]>();
+
 function wordsOf(name: string): string[] {
-  return name
-    .split(SEPARATORS)
-    .flatMap((part) => part.match(WORD) ?? [])
-    .map((word) => word.toLowerCase());
+  let words = wordCache.get(name);
+  if (!words) {
+    words = name
+      .split(SEPARATORS)
+      .flatMap((part) => part.match(WORD) ?? [])
+      .map((word) => word.toLowerCase());
+    if (wordCache.size > 5000) wordCache.clear();
+    wordCache.set(name, words);
+  }
+  return words;
+}
+
+function compact(text: string): string {
+  return text.toLowerCase().replace(IGNORED, '');
+}
+
+/** `torch.sub` -> `sub`, `nn.Conv2d` -> `conv2d`; anything else unchanged. */
+function unqualified(text: string): string {
+  const m = /^[a-z_][\w.]*\.([a-z_]\w*)$/i.exec(text);
+  return m ? m[1] : text;
 }
 
 /**
@@ -61,28 +108,197 @@ function startsAtWord(name: string, query: string): boolean {
 }
 
 /**
+ * Whether `query` splits into pieces that each start a word of the name, in
+ * order, skipping words between them: `bn2d` is b(atch) n(orm) 2 d, `ttsplit`
+ * is t(rain) t(est) split. A plain subsequence would find "resnet" in
+ * RegressionMetrics.
+ */
+function isWordSubsequence(query: string, words: readonly string[]): boolean {
+  const from = (qi: number, wi: number): boolean => {
+    if (qi === query.length) return true;
+    for (let w = wi; w < words.length; w++) {
+      const word = words[w];
+      for (let k = Math.min(word.length, query.length - qi); k >= 1; k--) {
+        if (word.startsWith(query.slice(qi, qi + k)) && from(qi + k, w + 1)) return true;
+      }
+      if (w === wi && qi === 0) return false; // the first piece starts the name
+    }
+    return false;
+  };
+  return from(0, 0);
+}
+
+/**
+ * Optimal-string-alignment (Damerau-Levenshtein) distance of `a` and `b`, or
+ * `limit + 1` as soon as it is sure to exceed `limit`. Bounded so a search
+ * over hundreds of names stays a few thousand cell updates per name.
+ */
+export function editDistance(a: string, b: string, limit = Infinity): number {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  let prev2: number[] = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let d = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d = Math.min(d, prev2[j - 2] + 1);
+      }
+      row.push(d);
+      if (d < rowMin) rowMin = d;
+    }
+    if (rowMin > limit) return limit + 1;
+    prev2 = prev;
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/** How many typos a query of this length may carry: none under 4 characters. */
+function typoBudget(length: number): number {
+  if (length < 4) return 0;
+  return length <= 7 ? 1 : 2;
+}
+
+/** One query token against the name only: its name tier, or null. */
+function nameTier(name: string, q: string): MatchTier | null {
+  const full = name.toLowerCase();
+  const bare = full.slice(full.lastIndexOf(':') + 1);
+  const cFull = compact(full);
+  const cBare = compact(bare);
+  const cq = compact(q);
+  if (!cq) return null;
+  if (full === q || bare === q || cFull === cq || cBare === cq) return MatchTier.Exact;
+  if (full.startsWith(q) || bare.startsWith(q) || cBare.startsWith(cq)) return MatchTier.Prefix;
+  if (startsAtWord(name, cq)) return MatchTier.Word;
+  if (full.includes(q) || cFull.includes(cq)) return MatchTier.Substring;
+  return null;
+}
+
+/** One query token against one alias: the alias tier, or null. */
+function aliasTier(alias: string, q: string): MatchTier | null {
+  const a = alias.toLowerCase();
+  const forms = [compact(a), compact(unqualified(a))];
+  const cq = compact(q);
+  if (!cq) return null;
+  if (forms.includes(cq)) return MatchTier.AliasExact;
+  if (forms.some((f) => f.startsWith(cq))) return MatchTier.AliasPrefix;
+  if (startsAtWord(alias, cq)) return MatchTier.AliasWord;
+  // As typed only: the compacted alias would join its words, and "adm" would
+  // be found inside "look-ahead mask".
+  if (a.includes(q)) return MatchTier.AliasSubstring;
+  return null;
+}
+
+/** Whether `q` is one or two typos (by its length) from a word of the name or an alias. */
+function isNearMiss(name: string, aliases: readonly string[], q: string): boolean {
+  // Unqualified: "torch.sub" is not one typo-pair from "torch.mul".
+  const cq = compact(unqualified(q));
+  const limit = typoBudget(cq.length);
+  if (!limit) return false;
+  const bare = name.slice(name.lastIndexOf(':') + 1);
+  const candidates = [compact(bare), ...wordsOf(bare)];
+  for (const alias of aliases) {
+    candidates.push(compact(unqualified(alias.toLowerCase())));
+  }
+  return candidates.some(
+    (c) => c.length >= 3 && editDistance(cq, c, limit) <= limit,
+  );
+}
+
+interface TokenMatch {
+  tier: MatchTier;
+  /** The alias that matched, when the match came from one. */
+  alias?: string;
+}
+
+function tokenMatch(
+  name: string,
+  aliases: readonly string[],
+  lowerTexts: readonly string[],
+  q: string,
+): TokenMatch | null {
+  // The query as typed, then without its `torch.` / `nn.` / `F.` qualifier.
+  const forms = [q, unqualified(q)].filter((f, i, all) => f && all.indexOf(f) === i);
+  let best: TokenMatch | null = null;
+  const consider = (m: TokenMatch | null) => {
+    if (m && (!best || m.tier < best.tier)) best = m;
+  };
+  for (const f of forms) {
+    const tier = nameTier(name, f);
+    if (tier !== null) consider({ tier });
+    for (const alias of aliases) {
+      const at = aliasTier(alias, f);
+      if (at !== null) consider({ tier: at, alias });
+    }
+  }
+  if (best && (best as TokenMatch).tier <= MatchTier.AliasSubstring) return best;
+  const cq = compact(q);
+  if (cq.length >= 2 && isWordSubsequence(cq, wordsOf(name.slice(name.lastIndexOf(':') + 1)))) {
+    return { tier: MatchTier.Subsequence };
+  }
+  if (lowerTexts.some((text) => text.includes(q))) return { tier: MatchTier.Text };
+  if (isNearMiss(name, aliases, q)) return { tier: MatchTier.Fuzzy };
+  return null;
+}
+
+/** How well a query matched, and through which alias if any. */
+export interface MatchDetail {
+  tier: MatchTier;
+  alias?: string;
+}
+
+/**
+ * {@link matchTier} with the alias that produced the match, for the row's
+ * "why it matched" hint.
+ *
+ * The query is matched whole first (separators and case dropped, so
+ * `batch norm` and `Conv_2D` read as `batchnorm` and `conv2d`), then, when it
+ * has several words, word by word: every word must match somewhere and the
+ * worst one ranks the entry. The better of the two counts.
+ */
+export function matchDetail(
+  name: string,
+  texts: readonly (string | null | undefined)[],
+  query: string,
+  aliases: readonly string[] = [],
+): MatchDetail | null {
+  const q = query.trim().toLowerCase();
+  if (!q) return null;
+  const lowerTexts = texts.filter((t): t is string => !!t).map((t) => t.toLowerCase());
+  const whole = tokenMatch(name, aliases, lowerTexts, q);
+  const tokens = q.split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return whole;
+  const each = tokens.map((token) => tokenMatch(name, aliases, lowerTexts, token));
+  let worst: TokenMatch | null = null;
+  if (each.every((m) => m !== null)) {
+    const matched = each as TokenMatch[];
+    const tier = Math.max(...matched.map((m) => m.tier)) as MatchTier;
+    const alias = matched.find((m) => m.alias)?.alias;
+    worst = alias ? { tier, alias } : { tier };
+  }
+  if (whole && (!worst || whole.tier <= worst.tier)) return whole;
+  return worst;
+}
+
+/**
  * How well `query` matches an entry, or null when it does not.
  *
  * `name` is the node or preset name; `texts` are the other strings the search
- * reads (absent and empty ones are skipped). The query is trimmed and matched
- * without regard to case. An empty query is not a search: the callers list
- * everything in their own order without asking, and it gets null here.
+ * reads (absent and empty ones are skipped); `aliases` are its search
+ * keywords. The query is trimmed and matched without regard to case. An empty
+ * query is not a search: the callers list everything in their own order
+ * without asking, and it gets null here.
  */
 export function matchTier(
   name: string,
   texts: readonly (string | null | undefined)[],
   query: string,
+  aliases: readonly string[] = [],
 ): MatchTier | null {
-  const q = query.trim().toLowerCase();
-  if (!q) return null;
-  const full = name.toLowerCase();
-  const bare = full.slice(full.lastIndexOf(':') + 1);
-  if (full === q || bare === q) return MatchTier.Exact;
-  if (full.startsWith(q) || bare.startsWith(q)) return MatchTier.Prefix;
-  if (startsAtWord(name, q)) return MatchTier.Word;
-  if (full.includes(q)) return MatchTier.Substring;
-  if (texts.some((text) => !!text && text.toLowerCase().includes(q))) return MatchTier.Text;
-  return null;
+  return matchDetail(name, texts, query, aliases)?.tier ?? null;
 }
 
 /** What a match is ordered by. */
@@ -101,6 +317,8 @@ export function compareMatches(a: MatchRank, b: MatchRank): number {
 
 export interface SearchMatch<T> extends MatchRank {
   item: T;
+  /** The alias the match came through, for the row to show; absent otherwise. */
+  alias?: string;
 }
 
 /**
@@ -112,14 +330,38 @@ export function rankMatches<T>(
   nameOf: (entry: T) => string,
   textsOf: (entry: T) => readonly (string | null | undefined)[],
   query: string,
+  aliasesOf?: (entry: T) => readonly string[] | undefined,
 ): SearchMatch<T>[] {
   const matches: SearchMatch<T>[] = [];
   entries.forEach((item, index) => {
     const name = nameOf(item);
-    const tier = matchTier(name, textsOf(item), query);
-    if (tier !== null) matches.push({ item, tier, name, index });
+    const detail = matchDetail(name, textsOf(item), query, aliasesOf?.(item) ?? []);
+    if (detail === null) return;
+    const match: SearchMatch<T> = { item, tier: detail.tier, name, index };
+    if (detail.alias) match.alias = detail.alias;
+    matches.push(match);
   });
   return matches.sort(compareMatches);
+}
+
+/**
+ * When nothing matched: the `count` names closest to `query` by edit
+ * distance, closest first, for a "Did you mean" line. Names more than half
+ * the query's length away are not suggestions.
+ */
+export function closestNames(names: readonly string[], query: string, count = 3): string[] {
+  const cq = compact(unqualified(query.trim().toLowerCase()));
+  if (!cq) return [];
+  const limit = Math.max(2, Math.ceil(cq.length / 2));
+  const scored: { name: string; d: number; index: number }[] = [];
+  names.forEach((name, index) => {
+    const bare = name.slice(name.lastIndexOf(':') + 1);
+    const forms = [compact(bare), ...wordsOf(bare)];
+    const d = Math.min(...forms.map((f) => editDistance(cq, f, limit)));
+    if (d <= limit) scored.push({ name, d, index });
+  });
+  scored.sort((a, b) => a.d - b.d || a.name.length - b.name.length || a.index - b.index);
+  return scored.slice(0, count).map((s) => s.name);
 }
 
 /** `useI18n`'s `tn`, narrowed to the two fields a search reads. */
@@ -150,12 +392,19 @@ export function nodeSearchTexts(
   pluginsById: PluginIndex,
   tn: TranslateNodeField,
 ): (string | null | undefined)[] {
+  // The category as the UI names it, when that is not its English name: a
+  // Chinese query for a category word finds its nodes. Not the English name,
+  // which would make every Data node a match for "data".
+  const category = definition.category
+    ? nodeCategoryLabel(definition.category, useI18n.getState().t)
+    : '';
   return [
     definition.description,
     definition.details,
     pluginNameOf(pluginsById, definition.provider),
     tn(definition.node_name, 'description', ''),
     tn(definition.node_name, 'details', ''),
+    ...(category && category !== definition.category ? [category] : []),
   ];
 }
 

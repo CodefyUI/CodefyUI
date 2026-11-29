@@ -51,6 +51,9 @@ class NodeDefinition(BaseModel):
     # required, so a plugin or custom node written before the split still
     # validates -- it simply has nothing to add to its summary.
     details: str = ""
+    # Search aliases (BaseNode.KEYWORDS merged with node_keywords.py). Empty
+    # when there are none; additive, so older clients and plugins ignore it.
+    keywords: list[str] = []
     inputs: list[PortDefinitionSchema]
     outputs: list[PortDefinitionSchema]
     params: list[ParamDefinitionSchema]
