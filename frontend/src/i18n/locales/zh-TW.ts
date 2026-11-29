@@ -197,6 +197,7 @@ const zhTW: Record<TranslationKey, string> = {
   'palette.loadFail': '載入節點失敗：{error}',
   'palette.retry': '重試',
   'palette.noMatch': '找不到符合的節點',
+  'palette.didYouMean': '您是不是要找',
   'palette.empty': '沒有可用的節點',
   'palette.hint': '拖曳節點到畫布上',
   'palette.namesOnly': '只顯示名稱',

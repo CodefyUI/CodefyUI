@@ -239,6 +239,7 @@ const en = {
   'palette.loadFail': 'Failed to load nodes: {error}',
   'palette.retry': 'Retry',
   'palette.noMatch': 'No matching nodes',
+  'palette.didYouMean': 'Did you mean',
   'palette.empty': 'No nodes available',
   'palette.hint': 'Drag nodes onto the canvas',
   'palette.namesOnly': 'Names only',

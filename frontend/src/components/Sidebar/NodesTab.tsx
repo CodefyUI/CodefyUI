@@ -15,6 +15,7 @@ import {
   nodeSearchTexts,
   presetSearchTexts,
   rankMatches,
+  closestNames,
 } from '../../utils/nodeSearch';
 import { readablePresetNodes } from '../../utils';
 import { isCompletePreset } from '../../utils/presetOwnership';
@@ -32,9 +33,11 @@ import styles from './NodePalette.module.css';
 
 interface NodeItemProps {
   definition: NodeDefinition;
+  /** The search alias this row matched through, shown muted after the name. */
+  matchedAlias?: string;
 }
 
-export function NodeItem({ definition }: NodeItemProps) {
+export function NodeItem({ definition, matchedAlias }: NodeItemProps) {
   const [hovered, setHovered] = useState(false);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const itemRef = useRef<HTMLDivElement>(null);
@@ -110,6 +113,11 @@ export function NodeItem({ definition }: NodeItemProps) {
     >
       <div className={styles.nodeItemName}>
         {definition.node_name}
+        {matchedAlias && (
+          <span className={styles.nodeItemAlias} data-testid="node-match-alias">
+            {' '}{matchedAlias}
+          </span>
+        )}
       </div>
       {/* A sibling of the name rather than a child of it, so the name keeps
           its own ellipsis; the item's grid puts the two on one row. */}
@@ -286,9 +294,11 @@ export function NodesTab() {
   // the old language's texts.
   const { t, tn, locale } = useI18n();
 
-  const groups = useMemo<CategoryGroup<PaletteEntry>[]>(() => {
+  const { groups, aliasOf } = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const out: CategoryGroup<PaletteEntry>[] = [];
+    // The alias each node matched through, for the row's muted hint.
+    const aliasOf = new Map<string, string>();
     // orderCategories only ever returns keys it was given, so the lookups
     // below are always hits.
     const categories = orderCategories(Object.keys(categorized), beginnerMode);
@@ -308,6 +318,7 @@ export function NodesTab() {
           (n) => n.node_name,
           (n) => nodeSearchTexts(n, pluginsById, tn),
           q,
+          (n) => n.keywords,
         );
         return matches.length > 0 ? [{ category, position, matches }] : [];
       });
@@ -319,6 +330,7 @@ export function NodesTab() {
       );
       for (const { category, matches } of ranked) {
         out.push({ category, items: matches.map((m) => m.item) });
+        for (const m of matches) if (m.alias) aliasOf.set(m.item.node_name, m.alias);
       }
     }
 
@@ -343,8 +355,15 @@ export function NodesTab() {
     }
     if (presetItems.length > 0) out.push({ category: PRESET_GROUP, items: presetItems });
 
-    return out;
+    return { groups: out, aliasOf };
   }, [categorized, presets, beginnerMode, pluginsById, searchQuery, locale, tn]);
+
+  // Nothing matched: the closest node names, to fill the query when clicked.
+  const suggestions = useMemo(() => {
+    if (!searchQuery.trim() || groups.length > 0) return [];
+    const names = Object.values(categorized).flatMap((items) => items.map((n) => n.node_name));
+    return closestNames(names, searchQuery);
+  }, [searchQuery, groups, categorized]);
 
   return (
     <>
@@ -383,6 +402,23 @@ export function NodesTab() {
           groups.length === 0 ? (
             <div className={styles.stateMessageMuted}>
               {searchQuery ? t('palette.noMatch') : t('palette.empty')}
+              {suggestions.length > 0 && (
+                <div className={styles.didYouMean} data-testid="palette-did-you-mean">
+                  {t('palette.didYouMean')}{' '}
+                  {suggestions.map((name, i) => (
+                    <span key={name}>
+                      {i > 0 && ', '}
+                      <button
+                        type="button"
+                        className={styles.didYouMeanButton}
+                        onClick={() => setSearchQuery(name)}
+                      >
+                        {name}
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <CategoryList
@@ -391,7 +427,7 @@ export function NodesTab() {
               renderItem={(entry) =>
                 isPreset(entry)
                   ? <PresetItem preset={entry} />
-                  : <NodeItem definition={entry} />
+                  : <NodeItem definition={entry} matchedAlias={aliasOf.get(entry.node_name)} />
               }
               // The group keys stay the server's categories; the heading is
               // the UI language's label for one (#684).
