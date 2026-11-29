@@ -1150,7 +1150,7 @@ const zhTW: NodeTranslations = {
       max_steps: '總共跑滿這麼多次最佳化器更新後就停止，不論 epochs 設定為何。算的是最佳化器更新次數而不是批次數，所以不管 accumulate_steps 設多少意思都一樣（0 = 不限制）',
       log_interval: '開啟批次指標時，每 N 批記錄一次。長時間執行時調高可以讓圖表稀疏一點。',
       scheduler_step: '學習率排程器何時前進（#297）。epoch 是歷史行為；optimizer_step 會在每次最佳化器更新後走一步，以步數計價的排程（warmup_cosine、total_steps = max_steps 的 OneCycleLR）在步數預算的執行裡需要這個模式。ReduceLROnPlateau 由指標驅動，兩種模式下都維持每 epoch 一步。這個設定同時決定 LRScheduler 節點上每一個長度（T_max、total_steps、step_size）的單位是什麼，以及排程長度提醒是拿哪一把尺去量：epoch 模式量的是 epoch 數，optimizer_step 模式量的是這次執行的最佳化器步數預算（#308）。',
-      log_grad_norm: '每 log_interval 個最佳化器步記錄一次裁剪前的全域梯度範數（grad_norm 序列；設定 grad_clip_norm 時另記 grad_norm_clipped）— 損失突波與穩定性鑑識的原料（#298）。',
+      log_grad_norm: '每 log_interval 個最佳化器步記錄一次裁剪前的全域梯度範數（grad_norm 序列；設定 grad_clip_norm 時另記 grad_norm_clipped），可用來追查損失突波與訓練穩定性（#298）。',
       log_update_ratio: '每 log_interval 個最佳化器步記錄 ||lr×grad|| / ||weights||（全域近似）為 update_ratio 序列，學習率健康度的經典訊號，約 1e-3 是常見的健康量級（#298）。',
       val_every_steps: '每 N 個最佳化器步在接入的 val_dataloader 上做一次訓練中途驗證，記錄 val_loss_step 序列（0 = 關閉）。epochs=1 + max_steps 的跑法裡，這是取得驗證「曲線」而非單一終點的唯一方式（#298）。',
       checkpoint_every_steps: '每 N 個最佳化器步存一個週期檢查點（0 = 關閉）。步數里程碑快照是研究能力湧現的原料；單 epoch 的跑法裡每 epoch 檢查點永遠不會觸發（#298）。每個檔案存的是已完成的 epoch 數，從它續訓會重跑存檔當下那個 epoch。檔案大小警告同 checkpoint_every。',
@@ -2735,7 +2735,7 @@ const zhTW: NodeTranslations = {
       weights: '逗號分隔的權重，每個來源一個（會正規化；concat 不使用）。留空：平均權重。ratio：各來源在輸出中的占比。interleave：只影響順序；每一列都只用一次，所以輸出占比等於各語料的大小。',
       mode: 'ratio：輸出 total_rows 列，依權重分配，必要時重複或抽樣，順序由種子決定。interleave：每一列用一次，權重決定種子化順序中的分布。concat：corpus_1 全部、再 corpus_2……，適合有順序的課程。',
       total_rows: '只用於 ratio 模式：輸出的列數。0 = 各語料列數總和。',
-      seed: '混合的種子（interleave 的順序、ratio 抽哪些列與順序）— 相同種子與輸入會重現同一個混合。',
+      seed: '混合的種子（interleave 的順序、ratio 抽哪些列與順序）。相同種子與輸入會重現同一個混合。',
     },
   },
   PerplexityEvaluate: {
