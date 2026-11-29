@@ -194,12 +194,22 @@ const LOG_TRIM_SLACK = 1_000;
 
 /**
  * Append one entry, trimming the oldest lines once the log is over its cap.
- * Error lines and structured progress entries (the Training tab's series) are
- * dropped last; a marker line at the top counts what was dropped.
+ * The entry just appended is always kept. Ordinary lines go first, then
+ * structured progress entries (the Training tab's series), and error lines
+ * and lines carrying a hint last, each oldest first; a marker line at the top
+ * counts what was dropped. The cap wins over errors: a run that prints more
+ * than `LOG_RETAIN` errors keeps only the newest of them.
  */
 export function appendLog(logs: LogEntry[], entry: LogEntry): LogEntry[] {
   const next = logs.concat(entry);
   return next.length > LOG_RETAIN + LOG_TRIM_SLACK + 1 ? trimLog(next) : next;
+}
+
+/** Eviction order: 0 goes first, 2 last. */
+function evictionTier(e: LogEntry): number {
+  if (e.type === 'error' || e.hint) return 2;
+  if (e.kind === 'progress') return 1;
+  return 0;
 }
 
 function trimLog(logs: LogEntry[]): LogEntry[] {
@@ -207,22 +217,20 @@ function trimLog(logs: LogEntry[]): LogEntry[] {
   let dropped = hasMarker ? logs[0].dropped! : 0;
   const body = hasMarker ? logs.slice(1) : logs;
   let excess = body.length - LOG_RETAIN;
-  // First pass: drop the oldest ordinary lines.
-  let kept: LogEntry[] = [];
-  for (const e of body) {
-    if (excess > 0 && e.type !== 'error' && e.kind !== 'progress') {
-      excess -= 1;
-      dropped += 1;
-    } else {
-      kept.push(e);
+  // The newest entry (the one just appended) is never a candidate; LOG_RETAIN
+  // is at least 1, so the candidates always cover the excess.
+  const candidates = body.length - 1;
+  const drop = new Uint8Array(body.length);
+  for (let tier = 0; tier <= 2 && excess > 0; tier++) {
+    for (let i = 0; i < candidates && excess > 0; i++) {
+      if (!drop[i] && evictionTier(body[i]) === tier) {
+        drop[i] = 1;
+        excess -= 1;
+        dropped += 1;
+      }
     }
   }
-  // Still over (a log of almost nothing but errors or progress): the cap
-  // holds anyway, oldest first.
-  if (excess > 0) {
-    kept = kept.slice(excess);
-    dropped += excess;
-  }
+  const kept = body.filter((_, i) => !drop[i]);
   const marker: LogEntry = {
     timestamp: kept[0]?.timestamp ?? Date.now(),
     message: `${dropped} earlier log lines were dropped`,
