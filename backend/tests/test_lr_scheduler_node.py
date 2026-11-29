@@ -574,3 +574,23 @@ def test_polynomial_lr_rejects_a_zero_total_iters_by_name():
     with pytest.raises(ValueError, match="total_iters"):
         LRSchedulerNode().execute(
             {"optimizer": _opt()}, {"type": "PolynomialLR", "total_iters": 0})
+
+
+@pytest.mark.parametrize("power", [float("nan"), float("inf"), "nan"])
+def test_polynomial_lr_rejects_a_non_finite_power(power):
+    """NaN passed ``power < 0`` and turned every learning rate after the first into NaN."""
+    with pytest.raises(ValueError, match="LRScheduler power: .* finite"):
+        LRSchedulerNode().execute(
+            {"optimizer": _opt()}, {"type": "PolynomialLR", "power": power, "total_iters": 5})
+
+
+@pytest.mark.parametrize("raw", [2.9, "2.5", True])
+def test_total_iters_refuses_a_fraction_instead_of_truncating(raw):
+    with pytest.raises(ValueError, match="LRScheduler total_iters: .* not a whole number"):
+        LRSchedulerNode().execute(
+            {"optimizer": _opt()}, {"type": "PolynomialLR", "total_iters": raw})
+
+
+def test_total_iters_still_takes_a_whole_float_or_string():
+    for raw in (3, 3.0, "3"):
+        LRSchedulerNode().execute({"optimizer": _opt()}, {"type": "LinearLR", "total_iters": raw})
