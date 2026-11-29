@@ -94,12 +94,17 @@ interface I18nState {
    * -- or one a third-party plugin ships -- still reads, in English.
    */
   te: (examplePath: string, fallback: string) => string;
+  /** An example's display title in the active locale, or `undefined` when the
+   * locale is English or has none. The English name stays the handle. */
+  teTitle: (examplePath: string) => string | undefined;
   /**
    * Translate a preset's description, keyed by its `preset_name`. Falls back
    * to `fallback` (the backend's English text), so a preset a user saved or a
    * plugin ships still reads.
    */
   tp: (presetName: string, fallback: string) => string;
+  /** A preset's display name in the active locale, or `undefined`. */
+  tpName: (presetName: string) => string | undefined;
 }
 
 export const useI18n = create<I18nState>((set, get) => ({
@@ -168,6 +173,18 @@ export const useI18n = create<I18nState>((set, get) => ({
     const { locale } = get();
     if (locale === 'en') return fallback;
     return bundles[locale]?.examples?.[examplePath]?.description ?? fallback;
+  },
+
+  teTitle: (examplePath: string) => {
+    const { locale } = get();
+    if (locale === 'en') return undefined;
+    return bundles[locale]?.examples?.[examplePath]?.title || undefined;
+  },
+
+  tpName: (presetName: string) => {
+    const { locale } = get();
+    if (locale === 'en') return undefined;
+    return bundles[locale]?.presets?.[presetName]?.name || undefined;
   },
 
   tp: (presetName: string, fallback: string) => {

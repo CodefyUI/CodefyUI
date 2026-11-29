@@ -8,6 +8,7 @@ import { useToastStore } from '../../store/toastStore';
 import { useI18n } from '../../i18n';
 import * as rest from '../../api/rest';
 import type { ExampleSummary } from '../../api/rest';
+import zhTWExamples from '../../i18n/exampleLocales/zh-TW';
 
 // Only the two network calls are stubbed; `insertExample` runs for real so
 // the "an example joins the canvas the same way the gallery inserts one"
@@ -343,5 +344,36 @@ describe('TemplatesTab', () => {
     const { container } = render(<TemplatesTab />);
     await screen.findByText('Terse');
     expect(container.querySelectorAll('[class*="exampleDesc"]')).toHaveLength(0);
+  });
+
+  // Round 7: the Chinese UI headed every row with the English name.
+  it('heads a row with the Chinese title in zh-TW, the English name beneath, and finds it by either', async () => {
+    const path = 'Usage_Example/CNN-MNIST/TrainCNN-MNIST';
+    mockedRest.listExamples.mockResolvedValue([
+      ex({ name: 'Train CNN on MNIST', path }),
+      ex({ name: 'Other', path: 'Usage_Example/Foo' }),
+    ]);
+    useI18n.setState({ locale: 'zh-TW' });
+    const { unmount } = render(<TemplatesTab />);
+    await screen.findByText(zhTWExamples[path].title!);
+    expect(screen.getByText('Train CNN on MNIST')).toBeTruthy();
+
+    const input = screen.getByPlaceholderText('搜尋範例...');
+    fireEvent.change(input, { target: { value: zhTWExamples[path].title! } });
+    await waitFor(() => expect(screen.queryByText('Other')).toBeNull());
+    expect(screen.getByText(zhTWExamples[path].title!)).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'train cnn' } });
+    await waitFor(() => expect(screen.queryByText('Other')).toBeNull());
+    expect(screen.getByText(zhTWExamples[path].title!)).toBeTruthy();
+    unmount();
+    useI18n.setState({ locale: 'en' });
+  });
+
+  it('keeps the English name alone in the en locale', async () => {
+    const path = 'Usage_Example/CNN-MNIST/TrainCNN-MNIST';
+    mockedRest.listExamples.mockResolvedValue([ex({ name: 'Train CNN on MNIST', path })]);
+    render(<TemplatesTab />);
+    await screen.findByText('Train CNN on MNIST');
+    expect(screen.queryByText(zhTWExamples[path].title!)).toBeNull();
   });
 });

@@ -13,6 +13,12 @@ import { exampleCategoryLabel, freeTagsOf, tagLabel } from './exampleSections';
  */
 export interface LocalizedExample extends ExampleSummary {
   descriptionEn: string;
+  /** What a card or a row shows as the heading: the locale's title when one
+   * exists, else the English `name`. `name` itself stays the English handle
+   * (tab name, saved graph, docs, `run_graph.py`), so a caller that needs the
+   * handle keeps reading `name`, and a heading shows `name` as secondary text
+   * whenever `title !== name`. */
+  title: string;
 }
 
 /** Resolve each example's description for the active locale.
@@ -21,18 +27,19 @@ export interface LocalizedExample extends ExampleSummary {
  * plugin ships -- fall back to their English text rather than disappearing.
  */
 export function useLocalizedExamples(examples: ExampleSummary[]): LocalizedExample[] {
-  const { te, locale } = useI18n();
+  const { te, teTitle, locale } = useI18n();
   return useMemo(
     () =>
       examples.map((example) => ({
         ...example,
         description: te(example.path, example.description),
         descriptionEn: example.description,
+        title: teTitle(example.path) ?? example.name,
       })),
     // `locale`, not `te`: zustand hands back the same `te` function across a
     // locale change (it reads the locale off the store when called), so
     // depending on it would memoise the English text forever.
-    [examples, locale, te],
+    [examples, locale, te, teTitle],
   );
 }
 
@@ -86,7 +93,8 @@ export function truncateToWidth(text: string, maxWidth: number): string {
 
 /** Does this example match a lowercased search query?
  *
- * The name is English in every locale. The description and the category are
+ * The English name and the locale's title both match, so `MNIST`, `Train
+ * CNN` and 「訓練」 all find the MNIST trainer. The description and the category are
  * matched in both the displayed language and the original English, so
  * `usage` and 「使用範例」 both find a usage example (#684). Tags match by id
  * and by their translation, so `transfer-learning`, `transfer` and 「遷移」
@@ -96,6 +104,7 @@ export function exampleMatches(example: LocalizedExample, query: string): boolea
   const t = useI18n.getState().t;
   return (
     example.name.toLowerCase().includes(query) ||
+    example.title.toLowerCase().includes(query) ||
     example.description.toLowerCase().includes(query) ||
     example.descriptionEn.toLowerCase().includes(query) ||
     example.category.toLowerCase().includes(query) ||

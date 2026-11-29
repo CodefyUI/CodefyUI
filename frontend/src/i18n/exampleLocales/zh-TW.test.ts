@@ -103,20 +103,44 @@ describe('zh-TW example descriptions', () => {
     expect(Object.keys(zhTW).filter((key) => !live.has(key))).toEqual([]);
   });
 
-  it('translates no name -- the English name is the handle in both locales', () => {
+  it('carries only a title and a description -- the English name stays the handle', () => {
     for (const [key, translation] of Object.entries(zhTW)) {
-      expect(Object.keys(translation), `${key} carries more than a description`).toEqual([
+      expect(Object.keys(translation).sort(), `${key} carries something else`).toEqual([
         'description',
+        'title',
       ]);
     }
+  });
+
+  it('gives every shipped example a Chinese title', () => {
+    // A new example without a title would head its card in English in the
+    // Chinese UI, which is the complaint this table answers.
+    const untitled = shipped.map((e) => e.key).filter((key) => !zhTW[key]?.title);
+    expect(untitled).toEqual([]);
+  });
+
+  it('keeps every title short enough for a card: 14 Chinese characters', () => {
+    // 28 columns. The gallery card is about 200px wide and wraps its heading
+    // to two lines; 14 Chinese characters fit on those two lines.
+    const over = Object.entries(zhTW)
+      .filter(([, { title }]) => displayWidth(title ?? '') > 28)
+      .map(([key, { title }]) => `${key}: ${title} (${displayWidth(title ?? '')})`);
+    expect(over).toEqual([]);
+  });
+
+  it('writes each title in Chinese, never the English name copied over', () => {
+    const copied = shipped
+      .filter((e) => zhTW[e.key]?.title === e.name || !/[\u4e00-\u9fff]/.test(zhTW[e.key]?.title ?? ''))
+      .map((e) => e.key);
+    expect(copied).toEqual([]);
   });
 
   it('is written in Traditional Chinese, with no Simplified forms', () => {
     // Pairs, not a bare character list: 程, 像, 算 and 出 are the SAME in both
     // scripts, and screening on those flags correct text.
     const simplified = '数据网络图内这体国学习说见对么门车东书长风马个为们无产两点线级别还应该运动过时间实现样处发变变换维输层训练权随机误认识计记忆资优组给结经类状态传递归';
-    for (const [key, { description }] of Object.entries(zhTW)) {
-      const found = [...new Set(description ?? '')].filter((ch) => simplified.includes(ch));
+    for (const [key, { description, title }] of Object.entries(zhTW)) {
+      const found = [...new Set((description ?? '') + (title ?? ''))].filter((ch) => simplified.includes(ch));
       expect(found, `${key} uses Simplified characters`).toEqual([]);
     }
   });

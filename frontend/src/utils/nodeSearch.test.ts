@@ -238,6 +238,22 @@ describe('presetSearchTexts', () => {
     expect(matchTier('Simple CNN Classifier', texts, 'basic cnn')).toBe(MatchTier.Text);
   });
 
+  // Round 7: the palette heads a shipped preset with its Chinese name, so a
+  // search for that name has to find it, and the English one still does.
+  it('reads the Chinese display name of a shipped preset, and the English name still matches', () => {
+    useI18n.setState({ locale: 'zh-TW' });
+    const preset = {
+      preset_name: 'Training Pipeline',
+      category: 'Training',
+      description: 'A full training flow',
+      tags: [],
+    } as unknown as PresetDefinition;
+    const texts = presetSearchTexts(preset);
+    expect(texts).toContain('訓練流程');
+    expect(matchTier('Training Pipeline', texts, '訓練流程')).not.toBeNull();
+    expect(matchTier('Training Pipeline', texts, 'training pipeline')).not.toBeNull();
+  });
+
   it('adds no word for a tag that is not a difficulty, an inherited key included', () => {
     useI18n.setState({ locale: 'zh-TW' });
     expect(presetSearchTexts(tagged('vision', 'constructor'))).toEqual([

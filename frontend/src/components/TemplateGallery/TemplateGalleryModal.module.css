@@ -227,6 +227,14 @@
   box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.35);
 }
 
+.cardNameEn,
+.detailNameEn {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+
 .cardName {
   /* The title is a two-line label at the UI-body tier, inside a card that
      scales with the root font. It read at the emphasis tier on one nowrap

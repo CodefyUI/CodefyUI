@@ -998,6 +998,35 @@ describe('NodesTab — presets group', () => {
     expect(screen.queryByText('LeNet')).toBeNull();
   });
 
+  // Round 7: the palette headed a shipped preset with its English name in the
+  // Chinese UI. The Chinese name heads the row, the English one sits beside it.
+  it('heads a shipped preset with its Chinese name in zh-TW and finds it by either name', () => {
+    useI18n.setState({ locale: 'zh-TW' });
+    seedStore({
+      presets: [preset('Training Pipeline', 'Training'), preset('My Own', 'CNN')],
+    });
+    render(<NodesTab />);
+    expect(screen.getByText('訓練流程')).toBeTruthy();
+    expect(screen.getByText('Training Pipeline')).toBeTruthy();
+    // A preset with no translation keeps its own name, alone.
+    expect(screen.getAllByText('My Own')).toHaveLength(1);
+
+    const search = screen.getByRole('textbox');
+    fireEvent.change(search, { target: { value: '訓練流程' } });
+    expect(screen.getByText('訓練流程')).toBeTruthy();
+    expect(screen.queryByText('My Own')).toBeNull();
+    fireEvent.change(search, { target: { value: 'training pipeline' } });
+    expect(screen.getByText('訓練流程')).toBeTruthy();
+    expect(screen.queryByText('My Own')).toBeNull();
+  });
+
+  it('heads a preset with its English name alone in the en locale', () => {
+    seedStore({ presets: [preset('Training Pipeline', 'Training')] });
+    render(<NodesTab />);
+    expect(screen.getByText('Training Pipeline')).toBeTruthy();
+    expect(screen.queryByText('訓練流程')).toBeNull();
+  });
+
   it('hovering a preset toggles its hover background', () => {
     seedStore({ presets: [preset('LeNet', 'CNN')] });
     render(<NodesTab />);

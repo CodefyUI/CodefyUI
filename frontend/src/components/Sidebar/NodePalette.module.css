@@ -427,6 +427,15 @@
   margin-bottom: var(--sp-1);
 }
 
+.presetNameEn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
 .presetName {
   font-size: var(--fs-md);
   font-weight: var(--fw-semibold);

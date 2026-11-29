@@ -24,7 +24,7 @@ function summary(partial: Partial<ExampleSummary> & { path: string }): ExampleSu
 
 function localized(partial: Partial<LocalizedExample> & { path: string }): LocalizedExample {
   const base = summary(partial);
-  return { ...base, descriptionEn: base.description, ...partial };
+  return { ...base, descriptionEn: base.description, title: base.name, ...partial };
 }
 
 afterEach(() => {
