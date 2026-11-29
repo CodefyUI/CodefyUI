@@ -125,7 +125,7 @@ describe('EduKNNVizNode', () => {
     seed({ train_coords: { type: 'tensor', shape: [500, 4] } });
     renderNode();
     expect(screen.getByText(useI18n.getState().t('attention.tooLargeInline'))).toBeTruthy();
-    expect(screen.getByText('view in inspector')).toBeTruthy();
+    expect(screen.getByText('View it in the Inspector')).toBeTruthy();
   });
 
   it('shows the too-large hint when query_coords is missing (data null, hasShape true)', () => {
