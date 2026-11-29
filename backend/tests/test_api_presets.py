@@ -145,7 +145,7 @@ async def test_exposed_param_keeps_visibility_and_tier(
     by_name = {p["param_name"]: p for p in resp.json()["exposed_params"]}
     betas = by_name["betas"]["param_def"]
     assert betas["advanced"] is True
-    assert betas["visible_when"] == {"type": ["Adam", "AdamW", "NAdam", "RAdam"]}
+    assert betas["visible_when"] == {"type": ["Adam", "AdamW", "Adamax", "NAdam", "RAdam"]}
 
     lr = by_name["lr"]["param_def"]
     assert lr["advanced"] is False
