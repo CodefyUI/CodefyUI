@@ -16,6 +16,7 @@ import httpx
 
 from ._common import (
     content_to_text,
+    error_body,
     parse_tool_args,
     should_retry,
     timeout_for,
@@ -125,7 +126,7 @@ async def stream_chat(
                                      headers=headers, timeout=timeout_for(req.provider)) as resp:
                 received = True
                 if resp.status_code != 200:
-                    body = (await resp.aread()).decode("utf-8", "replace")[:500]
+                    body = await error_body(resp)
                     yield error_event(f"upstream {resp.status_code}: {body}")
                     return
                 async for line in resp.aiter_lines():
