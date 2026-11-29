@@ -1721,7 +1721,7 @@ const zhTW: NodeTranslations = {
     description: '非零（或為 True）元素的位置',
     details:
       '包裝 `torch.nonzero(tensor)`。形狀規則：輸出是形狀為 (count, ndim) 的 int64 張量，每個非零元素一列座標，' +
-      '依列優先順序排列；沒有非零元素時是 (0, ndim)。把 Compare 的結果接進來，就能找出條件成立的位置。不可微分。',
+      '依列優先順序排列；沒有非零元素時是 (0, ndim)，純量則是 (1, 0) 或 (0, 0)。把 Compare 的結果接進來，就能找出條件成立的位置。不可微分。',
   },
   Bincount: {
     description: '計算每個整數 0、1、2…出現的次數',

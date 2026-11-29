@@ -40,6 +40,9 @@ class TopKNode(BaseNode):
         dim = check_dim(tensor, int_param(params, "dim", node="TopK", default=-1), node="TopK")
         size = tensor.shape[dim] if tensor.dim() else 1
         k = int_param(params, "k", node="TopK", default=5, min_value=0)
+        if tensor.dim() == 0 and k != 1:
+            # torch.topk returns the scalar itself even for k=0.
+            raise ValueError(f"TopK: the tensor is a scalar (0 dims), so k must be 1, got {k}.")
         if k > size:
             raise ValueError(
                 f"TopK: k={k} is larger than dim {dim}, which has size {size} "

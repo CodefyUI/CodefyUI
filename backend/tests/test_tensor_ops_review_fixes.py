@@ -481,3 +481,20 @@ def test_search_aliases_do_not_name_a_different_torch_function():
 
     assert "torch.fmod" not in RemainderNode.KEYWORDS
     assert "torch.float_power" not in PowerNode.KEYWORDS
+
+
+# ── NonZero and TopK on a scalar ─────────────────────────────────────
+
+
+def test_nonzero_of_a_scalar_matches_torch():
+    node = _node("nonzero_node", "NonZeroNode")
+    assert node.execute({"tensor": torch.tensor(3.0)}, {})["tensor"].shape == (1, 0)
+    assert node.execute({"tensor": torch.tensor(0.0)}, {})["tensor"].shape == (0, 0)
+
+
+def test_topk_of_a_scalar_needs_k_1():
+    node = _node("topk_node", "TopKNode")
+    with pytest.raises(ValueError, match="k must be 1"):
+        node.execute({"tensor": torch.tensor(3.0)}, {"k": 0, "dim": -1})
+    out = node.execute({"tensor": torch.tensor(3.0)}, {"k": 1, "dim": -1})
+    assert out["values"].item() == 3.0
