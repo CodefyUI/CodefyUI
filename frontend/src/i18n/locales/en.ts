@@ -966,7 +966,7 @@ const en = {
   'errorHint.target_out_of_range.meaning': 'One label is {target}, outside the range this loss accepts: with {classes} outputs per example, the labels must be whole numbers from 0 to {max}.',
   'errorHint.target_out_of_range.meaningShort': 'One label is {target}, outside the range of class numbers this loss accepts. Class numbers are whole numbers from 0 to one less than the number of outputs: a model with 10 outputs accepts 0 to 9, and never a negative label.',
   'errorHint.target_out_of_range.try': 'If a label is negative, or the labels start at 1 or skip numbers, renumber them as 0, 1, 2 and so on. If the labels are right, set out_features of the last layer to the number of classes (the largest label plus 1).',
-  'errorHint.embedding_out_of_range.meaning': 'A token number is outside this Embedding layer's vocabulary: it has {vocab} entries, so the valid token numbers are 0 to {max}.',
+  'errorHint.embedding_out_of_range.meaning': 'A token number is outside this Embedding layer\'s vocabulary: it has {vocab} entries, so the valid token numbers are 0 to {max}.',
   'errorHint.embedding_out_of_range.meaningShort': 'A token number is negative, or not smaller than this Embedding layer\'s vocabulary size (its num_embeddings).',
   'errorHint.embedding_out_of_range.try': 'First check that no token number is negative (padding written as -1, for example). If they are all 0 or more, set num_embeddings to at least the largest token number plus 1, which is usually the tokenizer\'s vocabulary size.',
   'errorHint.device_mismatch.meaning': 'Part of this step is on {a} and part is on {b}. Tensors must be on the same device (the CPU, or the same graphics card) to be used together.',
