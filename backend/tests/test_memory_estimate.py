@@ -795,3 +795,33 @@ def test_the_breakdown_is_what_the_api_reports():
         "activations_known": True, "probe_input": [[8]],
         "shape_guessed": False}]
     json.dumps(described)
+
+
+def _volume_layers(first: str, pool: str, flat: int) -> str:
+    return json.dumps({"version": 2, "nodes": [
+        {"id": "in", "type": "Input", "ports": [{"id": "p", "name": "x"}]},
+        {"id": "c", "type": first, "params": {
+            "in_channels": 2, "out_channels": 4, "kernel_size": 3,
+            "stride": 1, "padding": 1}},
+        {"id": "m", "type": pool, "params": {"kernel_size": 2, "stride": 2}},
+        {"id": "f", "type": "Flatten"},
+        {"id": "l", "type": "Linear", "params": {"in_features": flat, "out_features": 2}},
+        {"id": "out", "type": "Output", "ports": [{"id": "o", "name": "y"}]},
+    ], "edges": [
+        {"id": "1", "source": "in", "sourceHandle": "p", "target": "c"},
+        {"id": "2", "source": "c", "target": "m"},
+        {"id": "3", "source": "m", "target": "f"},
+        {"id": "4", "source": "f", "target": "l"},
+        {"id": "5", "source": "l", "target": "out", "targetHandle": "o"},
+    ]})
+
+
+def test_a_conv3d_model_is_probed_with_a_volume():
+    """Review report 6, S2: Conv3d was not a shaped layer, so the input
+    recipe came from the Linear behind it and the probe never fit."""
+    estimate = me.estimate_static(_training_graph(
+        layers=_volume_layers("Conv3d", "MaxPool3d", 4 * 8 * 8 * 8),
+        extra=[_node("shapes", "SyntheticShapes", image_size=16)]))
+    assert estimate is not None
+    assert estimate.models[0].probe_input == [[2, 16, 16, 16]]
+    assert estimate.models[0].activation_elements
