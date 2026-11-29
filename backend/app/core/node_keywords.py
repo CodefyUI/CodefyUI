@@ -61,7 +61,7 @@ NODE_KEYWORDS: dict[str, tuple[str, ...]] = {
     "ImageFolderDataset": ("ImageFolder", "torchvision.datasets.ImageFolder", "custom images", "影像資料夾"),
     "KFoldSplit": ("kfold", "cross validation", "cv", "交叉驗證"),
     "KaggleDataset": ("kaggle", "download dataset", "資料集"),
-    "Normalize": ("standardize", "z-score", "F.normalize", "正規化"),
+    "Normalize": ("standardize", "z-score", "正規化"),
     "NormalizeTransform": ("transforms.Normalize", "mean std", "standardize", "標準化"),
     "RandAugment": ("transforms.RandAugment", "augmentation", "autoaugment", "資料增強"),
     "RandomCrop": ("transforms.RandomCrop", "crop", "augmentation", "隨機裁切"),

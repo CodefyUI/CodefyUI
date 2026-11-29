@@ -13,8 +13,9 @@ class LpNormalizeNode(BaseNode):
         "along `dim`; the shape is unchanged. p = 2 gives unit-length rows, "
         "as used before a cosine similarity. float16 and bfloat16 input is "
         "computed in float32 and cast back, because eps would round to 0 in "
-        "float16; eps must be above 0. Not the dataset Normalize node, "
-        "which subtracts a mean and divides by a standard deviation."
+        "float16; eps must be above 0. The dataset Normalize node is a "
+        "different tool: it fits statistics on a table (zscore, minmax or "
+        "unit_norm) and outputs them for reuse on another split."
     )
     KEYWORDS: tuple[str, ...] = (
         "F.normalize", "torch.nn.functional.normalize", "normalize", "l2 normalize", "unit vector",

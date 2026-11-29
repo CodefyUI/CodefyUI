@@ -1920,7 +1920,7 @@ const zhTW: NodeTranslations = {
   LpNormalize: {
     description: '沿某個維度把向量縮放成單位長度',
     details: '包裝 torch.nn.functional.normalize：沿 dim 計算 $x / \\max(\\|x\\|_p, \\epsilon)$，形狀不變。p = 2 得到單位長度的列，常用於餘弦相似度之前。' +
-      'float16 與 bfloat16 輸入改以 float32 計算再轉回，因為 eps 在 float16 會變成 0；eps 須大於 0。這不是資料集的 Normalize 節點（那個是減去平均再除以標準差）。',
+      'float16 與 bfloat16 輸入改以 float32 計算再轉回，因為 eps 在 float16 會變成 0；eps 須大於 0。資料集的 Normalize 節點是另一種工具：它在表格資料上計算統計量（zscore、minmax 或 unit_norm），並輸出統計量給另一個分割重複使用。',
     params: {
       p: '範數的階數（2 = 歐氏長度）',
       dim: '存放每個向量的維度',
