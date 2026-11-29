@@ -120,9 +120,31 @@ def load_tokens() -> dict[str, Any] | None:
 
 
 def _write_tokens(tokens: dict[str, Any]) -> None:
+    """Write *tokens* readable by this OS user only, atomically.
+
+    The file is created 0600 (not created with the umask's mode and chmod-ed
+    after, which left the refresh token world-readable in between, and for
+    good where chmod fails) in a 0700 directory, through a temporary file
+    and ``os.replace`` so a failed write never truncates the session that
+    is stored. On Windows the modes are advisory; the per-user data
+    directory is what keeps the file private there.
+    """
     p = auth_file()
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(tokens, indent=2), encoding="utf-8")
+    try:
+        os.chmod(p.parent, 0o700)
+    except OSError:
+        pass  # best-effort (Windows, a directory this user does not own)
+    body = json.dumps(tokens, indent=2).encode("utf-8")
+    tmp = p.with_name(f".{p.name}.{secrets.token_hex(4)}.tmp")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    fd = os.open(str(tmp), flags, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(body)
+        os.replace(tmp, p)
+    finally:
+        tmp.unlink(missing_ok=True)  # gone already after a replace
     try:
         os.chmod(p, 0o600)
     except OSError:
