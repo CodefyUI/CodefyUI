@@ -473,6 +473,29 @@ def forbidden_dunders() -> frozenset[str]:
     return _FORBIDDEN_DUNDERS
 
 
+#: ``str.format`` and ``str.format_map``: the only attribute names a
+#: template can walk through at run time (``'{0.__globals__[os]}'``).
+_FORMAT_ATTRS = frozenset({"format", "format_map"})
+
+
+def _safe_format_literal(template: str) -> bool:
+    """True when no replacement field in *template* (nested format specs
+    included) carries an attribute (``.``) or index (``[``) access. A
+    template ``string.Formatter`` cannot parse is not safe."""
+    import string
+
+    try:
+        fields = list(string.Formatter().parse(template))
+    except ValueError:
+        return False
+    for _literal, field, spec, _conv in fields:
+        if field is not None and ("." in field or "[" in field):
+            return False
+        if spec and ("{" in spec) and not _safe_format_literal(spec):
+            return False
+    return True
+
+
 def frame_introspection_attrs() -> frozenset[str]:
     """Public view of the frame-walking blocklist (mainly for tests)."""
     return _FRAME_INTROSPECTION_ATTRS
@@ -824,8 +847,15 @@ def validate_python_source(
     receiver_scoped_attrs: dict[str, Iterable[str]] | None = None,
     library_roots: Iterable[str] | None = None,
     denial_hint: str = "",
+    literal_format_only: bool = False,
 ) -> None:
     """Parse *content* and raise if it contains obviously dangerous patterns.
+
+    *literal_format_only* (the in-canvas tier) allows ``.format`` and
+    ``.format_map`` only as a direct call on a string literal whose
+    replacement fields hold no attribute or index access, and refuses every
+    other reach for an attribute of those names; see
+    :func:`_safe_format_literal`.
 
     *allowed_modules* widens the import blocklist for plugins that legitimately
     need one of the default-banned top-level modules (declared in their
@@ -1038,6 +1068,17 @@ def validate_python_source(
                     node,
                 )
 
+    safe_format_funcs: set[int] = set()
+    if literal_format_only:
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr in _FORMAT_ATTRS
+                    and isinstance(node.func.value, ast.Constant)
+                    and isinstance(node.func.value.value, str)
+                    and _safe_format_literal(node.func.value.value)):
+                safe_format_funcs.add(id(node.func))
+
     for node in ast.walk(tree):
         # ── Import / ImportFrom ──────────────────────────────────────
         if isinstance(node, ast.Import):
@@ -1099,6 +1140,16 @@ def validate_python_source(
 
         # ── Attribute access (Foo.__class__, x.__bases__, etc.) ──────
         elif isinstance(node, ast.Attribute):
+            if (literal_format_only and node.attr in _FORMAT_ATTRS
+                    and id(node) not in safe_format_funcs):
+                raise fail(
+                    f"'.{node.attr}' is allowed in {filename} only as a direct "
+                    f"call on a string literal whose fields hold no '.' or "
+                    f"'[' (a format field walks attributes and indexes of its "
+                    f"argument, which reaches host state as text); use an "
+                    f"f-string instead",
+                    node,
+                )
             if node.attr in _FORBIDDEN_DUNDERS:
                 raise fail(
                     f"Access to attribute {node.attr!r} is not allowed in {filename}",
