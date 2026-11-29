@@ -342,7 +342,7 @@ describe('InspectorPanel — single node mode', () => {
     act(() => useI18n.setState({ locale: 'zh-TW' }));
 
     // A locale switch refetches nothing, so the line has to translate itself.
-    expect(screen.getByText(/執行資料已過期 — 重新執行以擷取/)).toBeInTheDocument();
+    expect(screen.getByText(/執行資料已過期。重新執行即可擷取/)).toBeInTheDocument();
     expect(screen.queryByText(/Run data expired/)).toBeNull();
     expect(mockOutput).toHaveBeenCalledTimes(callsBefore);
   });

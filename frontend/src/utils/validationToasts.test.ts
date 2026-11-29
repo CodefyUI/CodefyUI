@@ -450,7 +450,7 @@ describe('showValidationIssues', () => {
 
     expect(toasts()[0].message).toBe('「Encoder」的輸入「tensor」尚未連線');
     expect(toasts()[0].action?.label).toBe('顯示');
-    expect(toasts()[3].message).toBe('還有 2 個問題未顯示，先修正這些問題再執行一次。');
+    expect(toasts()[3].message).toBe('還有 2 個問題沒有列出。請先修正已列出的問題，再執行一次。');
   });
 });
 

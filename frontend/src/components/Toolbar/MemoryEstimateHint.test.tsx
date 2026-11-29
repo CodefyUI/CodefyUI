@@ -111,7 +111,7 @@ describe('MemoryEstimateHint (#794)', () => {
       error={null}
     />);
     expect(screen.getByText('粗估')).toBeInTheDocument();
-    expect(screen.getByText(/^約 /)).toHaveTextContent('圖中沒有 batch size（假設為 32）');
+    expect(screen.getByText(/^約 /)).toHaveTextContent('圖中沒有批次大小（假設為 32）');
     rerender(<MemoryEstimateHint
       estimate={{ ...empty, source: 'history', peak_bytes: GIB, suggested_gib: 1.2, from_run: 'r' }}
       error={null}
