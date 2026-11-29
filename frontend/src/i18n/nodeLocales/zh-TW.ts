@@ -1468,6 +1468,65 @@ const zhTW: NodeTranslations = {
       largest: '取最大值（關閉則取最小值）',
     },
   },
+  Arange: {
+    description: '依固定間距 step 遞增的一維張量',
+    details:
+      '包裝 `torch.arange(start, end, step)`。與 Python 的 `range` 一樣不含終點：start=0、end=5 得到 [0, 1, 2, 3, 4]。' +
+      '形狀規則：共 `ceil((end - start) / step)` 個元素。`int64` 適合位置與索引（例如 Embedding 的輸入），' +
+      '其他情況用 `float32`。想固定點數而非間距，請改用 Linspace。',
+    params: {
+      start: '第一個值',
+      end: '終止值（不含）',
+      step: '相鄰兩值的間距（負數表示遞減）',
+      dtype: '元素型別',
+    },
+  },
+  Linspace: {
+    description: '頭尾都包含、等距分布的一維張量',
+    details:
+      '包裝 `torch.linspace(start, end, steps)`（float32）。與 Arange 不同，`start` 與 `end` 都包含在內，' +
+      '而且由你決定點數：start=0、end=1、steps=5 得到 [0, 0.25, 0.5, 0.75, 1]。形狀：(steps,)。',
+    params: {
+      start: '第一個值',
+      end: '最後一個值（包含）',
+      steps: '點的數量',
+    },
+  },
+  RandomTensor: {
+    description: '隨機張量：均勻分布、常態分布或隨機整數',
+    details:
+      '`rand` 包裝 `torch.rand`（在 [low, high) 之間均勻分布），`randn` 包裝 `torch.randn`（常態分布），' +
+      '`randint` 包裝 `torch.randint(low, high)`（int64，不含 `high`）。`randn` 的值是 `mean + std * randn`，' +
+      '其中 mean = `low`、std = `high`。亂數取自 torch 的全域產生器，與 TensorCreate 相同，' +
+      '因此在圖的設定中指定 seed 後，每次執行都會得到相同的數字。',
+    params: {
+      shape: '形狀（逗號分隔整數，例如 \'2,3\'）',
+      distribution: 'rand：均勻分布，randn：常態分布，randint：整數',
+      low: 'rand/randint：最小值；randn：平均值',
+      high: 'rand/randint：上界（不含）；randn：標準差',
+    },
+  },
+  TensorLike: {
+    description: '產生與輸入同形狀的新張量：全 0、全 1 或隨機',
+    details:
+      '包裝 `torch.zeros_like`、`ones_like`、`full_like`、`rand_like` 與 `randn_like`。只沿用輸入的形狀、' +
+      '資料型別與裝置，不使用它的數值，結果也不會連到輸入的梯度。`rand` 與 `randn` 需要浮點數輸入；' +
+      '亂數取自全域產生器，所以有 seed 的執行會重現相同結果。',
+    params: {
+      fill: '要填入什麼',
+      value: '填入值（用於 full）',
+    },
+  },
+  OneHot: {
+    description: '把類別索引轉成獨熱（one-hot）向量',
+    details:
+      '包裝 `torch.nn.functional.one_hot(index, num_classes)`，再轉成 float32，方便接到損失函數或矩陣乘法。' +
+      '形狀規則：在最後新增一個大小為 `num_classes` 的維度，所以 (B,) 會變成 (B, num_classes)。' +
+      '`num_classes=-1` 會用最大索引 + 1。輸入必須是 0..num_classes-1 之間的整數。',
+    params: {
+      num_classes: '類別數（-1：最大索引 + 1）',
+    },
+  },
   Add: {
     description: '兩個張量逐元素相加，支援廣播',
     params: {
