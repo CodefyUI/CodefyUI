@@ -403,6 +403,21 @@ const zhTW: NodeTranslations = {
       bidirectional: '若為 True，則為雙向 GRU',
     },
   },
+  RNN: {
+    description: '不用閘掃過序列，輸出每步狀態與最後狀態',
+    details:
+      '底層是 nn.RNN，即最基本的 Elman 遞迴層 $h_t=\\tanh(W x_t + U h_{t-1} + b)$（或 relu）。output 埠是每個時間步的' +
+      '隱藏狀態，hidden 埠是最後一步，形狀為 (num_layers × 方向數, batch, hidden_size)。batch_first 開啟時，' +
+      '輸入為 (batch, seq_len, input_size)。',
+    params: {
+      input_size: '輸入的預期特徵數',
+      hidden_size: '隱藏狀態的特徵數',
+      num_layers: '遞迴層數量',
+      nonlinearity: '每個新隱藏狀態套用的激活函數',
+      batch_first: '若為 True，輸入/輸出形狀為 (batch, seq, feature)',
+      bidirectional: '若為 True，則為雙向 RNN',
+    },
+  },
 
   // ── Transformer ──
   MultiHeadAttention: {

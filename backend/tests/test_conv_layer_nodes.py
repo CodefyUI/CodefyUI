@@ -24,6 +24,7 @@ from tests.test_export_contract import (
     _export,
     _grader_env,
     _node,
+    _Run,
     _trigger,
     _wire,
 )
@@ -46,6 +47,32 @@ CONVT1D_CASES = [
 def _ctx(node_id: str = "n1") -> ExecutionContext:
     return ExecutionContext(graph_id="g1", weights_persistent=True,
                             node_state_store=NodeStateStore(), current_node_id=node_id)
+
+
+async def export_and_run(test_client, graph: dict, tmp_path: Path) -> dict:
+    """Export *graph* the way the editor's button does and run the script
+    like test_export_contract._run_like_a_grader (python -I, a grader's
+    environment, --device cpu), except that THIS checkout's backend goes
+    first on sys.path: a dev venv's editable install can point `app` at
+    another checkout, which would not have the nodes under test. Returns
+    the parsed answer line."""
+    script = await _export(test_client, graph)
+    folder = tmp_path / "grader"
+    folder.mkdir()
+    (folder / "exported_graph.py").write_bytes(script.encode("utf-8"))
+    backend = str(Path(__file__).resolve().parents[1])
+    launcher = (
+        "import runpy, sys; sys.path.insert(0, sys.argv[1]); "
+        "sys.argv = ['exported_graph.py', '--device', 'cpu']; "
+        "runpy.run_path('exported_graph.py', run_name='__main__')"
+    )
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", launcher, backend], cwd=folder,
+        env=_grader_env(tmp_path / "home"), capture_output=True, check=False)
+    run = _Run(done.returncode, done.stdout.decode("utf-8"),
+               done.stderr.decode("utf-8", errors="replace"))
+    assert run.returncode == 0, run.stderr
+    return json.loads(_answer_line(run))
 
 
 def _conv_out(size, k, s, p):
@@ -193,29 +220,7 @@ async def test_exported_script_gives_the_engine_output(test_client, tmp_path: Pa
             _wire("t1", "tensor", "o-t1", "value"),
         ],
     }
-    script = await _export(test_client, graph)
-    folder = tmp_path / "grader"
-    folder.mkdir()
-    (folder / "exported_graph.py").write_bytes(script.encode("utf-8"))
-    # python -I in a grader's environment, with THIS checkout's backend
-    # first on sys.path (a dev venv's editable install may name another).
-    backend = str(Path(__file__).resolve().parents[1])
-    launcher = (
-        "import runpy, sys; sys.path.insert(0, sys.argv[1]); "
-        "sys.argv = ['exported_graph.py', '--device', 'cpu']; "
-        "runpy.run_path('exported_graph.py', run_name='__main__')"
-    )
-    done = subprocess.run(
-        [sys.executable, "-I", "-c", launcher, backend], cwd=folder,
-        env=_grader_env(tmp_path / "home"), capture_output=True, check=False)
-    stderr = done.stderr.decode("utf-8", errors="replace")
-    assert done.returncode == 0, stderr
-
-    class _R:
-        stdout = done.stdout.decode("utf-8")
-
-    _R.stderr = stderr
-    answer = json.loads(_answer_line(_R))
+    answer = await export_and_run(test_client, graph, tmp_path)
     assert answer["c3"]["shape"] == [1, 3, 2, 3, 3]
     assert answer["t1"]["shape"] == [2, 2, _convt_out(7, 3, 2, 0, 1)]
 
