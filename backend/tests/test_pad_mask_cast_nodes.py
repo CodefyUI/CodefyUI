@@ -53,9 +53,13 @@ def test_pad_errors(params, msg):
         _out(PadNode, _x((1, 2, 4)), **params)
 
 
-def test_pad_non_constant_needs_float():
-    with pytest.raises(ValueError, match="float tensor"):
-        _out(PadNode, torch.zeros(1, 2, 4, dtype=torch.long), pad="1,1", mode="replicate")
+def test_pad_non_constant_takes_integers_but_not_bool_reflect():
+    # torch pads integer tensors in every mode; only bool lacks a
+    # reflect / replicate kernel, and that is a clear message.
+    out = _out(PadNode, torch.arange(4).reshape(1, 1, 4), pad="1,1", mode="replicate")
+    assert out.dtype == torch.long and out.tolist() == [[[0, 0, 1, 2, 3, 3]]]
+    with pytest.raises(ValueError, match="replicate padding of a torch.bool"):
+        _out(PadNode, torch.zeros(1, 2, 4, dtype=torch.bool), pad="1,1", mode="replicate")
 
 
 @pytest.mark.parametrize("shape", [(4, 4), (2, 3, 5)])

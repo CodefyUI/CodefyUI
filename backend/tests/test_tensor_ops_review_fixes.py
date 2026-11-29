@@ -321,3 +321,26 @@ def test_reductions_refuse_a_repeated_dim_the_same_way(module, cls):
 def test_scalar_reductions_refuse_0_and_minus_1_together(module, cls):
     with pytest.raises(ValueError, match="same dimension"):
         _node(module, cls).execute({"tensor": torch.tensor(2.0)}, {"dim": "0,-1"})
+
+
+# ── Pad: integer input and negative pads work in every mode ──────────
+
+
+@pytest.mark.parametrize("mode,int_out,neg_out", [
+    ("reflect", [2, 1, 2, 3, 4, 3], [2.0, 3.0, 4.0, 3.0]),
+    ("replicate", [1, 1, 2, 3, 4, 4], [2.0, 3.0, 4.0, 4.0]),
+    ("circular", [4, 1, 2, 3, 4, 1], [2.0, 3.0, 4.0, 2.0]),
+])
+def test_pad_non_constant_modes_take_integers_and_negative_pads(mode, int_out, neg_out):
+    from app.nodes.tensor_ops.pad_node import PadNode
+
+    x = torch.tensor([[1, 2, 3, 4]])
+    assert PadNode().execute({"tensor": x}, {"pad": "1,1", "mode": mode})["tensor"].tolist() == [int_out]
+    assert PadNode().execute({"tensor": x.float()}, {"pad": "-1,1", "mode": mode})["tensor"].tolist() == [neg_out]
+
+
+def test_pad_bool_reflect_is_a_clear_message():
+    from app.nodes.tensor_ops.pad_node import PadNode
+
+    with pytest.raises(ValueError, match="reflect padding of a torch.bool"):
+        PadNode().execute({"tensor": torch.tensor([[True, False, True]])}, {"pad": "1,1", "mode": "reflect"})

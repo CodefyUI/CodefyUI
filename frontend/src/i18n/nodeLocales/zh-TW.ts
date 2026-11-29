@@ -1551,8 +1551,8 @@ const zhTW: NodeTranslations = {
       '包裝 `torch.nn.functional.pad(tensor, pad, mode, value)`。`pad` 從「最後一維」開始成對列出：' +
       '`1,1` 讓最後一維左右各補 1，`1,1,2,2` 再讓前一維各補 2。形狀規則：每個被填充的維度增加 left + right。' +
       '`constant` 填入 `value`；`reflect` 以邊緣為鏡面反射（不重複邊緣），每個填充量都必須小於該維大小；' +
-      '`replicate` 重複邊緣值；`circular` 繞回另一端。三種非 constant 模式最多填充最後 3 維，' +
-      '且張量必須是浮點數、前面還要多一到兩維（批次 / 通道）。',
+      '`replicate` 重複邊緣值；`circular` 繞回另一端。填充量為負數時改為裁切。三種非 constant 模式最多填充最後 3 維，' +
+      '且張量前面還要多一到兩維（批次 / 通道）；reflect 與 replicate 不接受布林張量。',
     params: {
       pad: '從最後一維開始的 (左, 右) 填充量，例如 \'1,1,2,2\'',
       mode: '填充方式',
