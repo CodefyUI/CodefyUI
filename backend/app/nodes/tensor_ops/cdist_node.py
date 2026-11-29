@@ -49,6 +49,19 @@ class CdistNode(BaseNode):
                 f"Cdist: tensor_a {tuple(a.shape)} and tensor_b {tuple(b.shape)} must be "
                 "(..., P, D) and (..., R, D) with the same last dimension D.")
         a, b = common_dtype(a, b, node="Cdist", real_only=True)
+        # The result is (..., P, R): every row of one set against every row of
+        # the other. Refuse a size no machine here can hold before torch tries.
+        from ._shape_args import check_new_size
+        try:
+            batch = torch.broadcast_shapes(a.shape[:-2], b.shape[:-2])
+        except RuntimeError:
+            batch = None  # torch.cdist words the broadcast error below
+        if batch is not None:
+            numel = a.shape[-2] * b.shape[-2]
+            for size in batch:
+                numel *= size
+            check_new_size(numel, a.element_size(), node="Cdist",
+                           what=f"tensor_a {tuple(a.shape)} against tensor_b {tuple(b.shape)}")
         try:
             return {"tensor": torch.cdist(a, b, p=p)}
         except RuntimeError as exc:

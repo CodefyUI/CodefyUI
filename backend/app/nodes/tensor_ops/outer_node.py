@@ -33,4 +33,9 @@ class OuterNode(BaseNode):
         if a.dim() != 1 or b.dim() != 1:
             raise ValueError(
                 f"Outer: tensor_a {tuple(a.shape)} and tensor_b {tuple(b.shape)} must both be 1-D.")
+        # The result has len(a) * len(b) values: two long vectors (a typo, or
+        # a flattened image wired in by mistake) would ask for tens of gigabytes.
+        from ._shape_args import check_new_size
+        check_new_size(a.numel() * b.numel(), torch.result_type(a, b).itemsize, node="Outer",
+                       what=f"tensor_a {tuple(a.shape)} times tensor_b {tuple(b.shape)}")
         return {"tensor": torch.outer(a, b)}

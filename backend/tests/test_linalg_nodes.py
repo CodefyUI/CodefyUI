@@ -871,3 +871,32 @@ def test_einsum_accepts_an_empty_equation_for_a_scalar():
     assert torch.equal(out, torch.tensor(2.0))
     with pytest.raises(ValueError, match="Einsum: equation None"):
         EinsumNode().execute({"tensor_a": torch.tensor(2.0)}, {})
+
+
+# --- Outer and Cdist refuse a result no machine here can hold ----------------
+
+
+def test_outer_refuses_a_result_above_the_allocation_limit():
+    """200,000 x 200,000 float32 values is 149 GB. torch.outer would try."""
+    import torch
+
+    from app.nodes.tensor_ops.outer_node import OuterNode
+
+    # expand() makes a long vector without allocating it.
+    long = torch.ones(1).expand(200_000)
+    with pytest.raises(ValueError, match=r"Outer: .*40,000,000,000 values.*at most 4 GB"):
+        OuterNode().execute({"tensor_a": long, "tensor_b": long}, {})
+    out = OuterNode().execute({"tensor_a": torch.tensor([1.0, 2.0]), "tensor_b": torch.tensor([3.0, 4.0, 5.0])}, {})
+    assert out["tensor"].tolist() == [[3.0, 4.0, 5.0], [6.0, 8.0, 10.0]]
+
+
+def test_cdist_refuses_a_result_above_the_allocation_limit():
+    import torch
+
+    from app.nodes.tensor_ops.cdist_node import CdistNode
+
+    rows = torch.ones(1, 1).expand(200_000, 1)
+    with pytest.raises(ValueError, match=r"Cdist: .*40,000,000,000 values.*at most 4 GB"):
+        CdistNode().execute({"tensor_a": rows, "tensor_b": rows}, {"p": 2.0})
+    out = CdistNode().execute({"tensor_a": torch.zeros(2, 3), "tensor_b": torch.ones(4, 3)}, {"p": 1.0})
+    assert out["tensor"].shape == (2, 4) and float(out["tensor"][0, 0]) == 3.0
