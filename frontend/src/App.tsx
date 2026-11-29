@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, type ComponentType } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import { WelcomeToolbar } from './components/Toolbar/WelcomeToolbar';
@@ -9,22 +9,12 @@ import { FlowCanvas } from './components/Canvas/FlowCanvas';
 import { NodeConfigPanel } from './components/ConfigPanel/NodeConfigPanel';
 import { InspectorPanel } from './components/InspectorPanel/InspectorPanel';
 import { ResultsPanel } from './components/ResultsPanel/ResultsPanel';
-import { PresetConfigModal } from './components/PresetModal/PresetConfigModal';
-import { NodeDetailModal } from './components/NodeDetailModal/NodeDetailModal';
-import { VizViewerModal } from './components/Nodes/VizViewerModal';
-import { TemplateGalleryModal } from './components/TemplateGallery/TemplateGalleryModal';
-import { PackCenterModal } from './components/PackCenter/PackCenterModal';
-import { PluginCenterModal } from './components/PluginCenter/PluginCenterModal';
-import { CustomNodeManagerModal } from './components/CustomNodeManager/CustomNodeManager';
-import { GitDiffModal } from './components/SourceControl/GitDiffModal';
 import { RestartOverlay } from './components/PackCenter/RestartOverlay';
 import { WorkspaceLockOverlay } from './components/WorkspaceLock/WorkspaceLockOverlay';
 import { settleAutosave } from './components/WorkspaceLock/settleAutosave';
 import { ToastContainer } from './components/shared/Toast';
-import { ShortcutsModal } from './components/shared/ShortcutsModal';
 import { useWorkerStore } from './store/workerStore';
 import { useStudyStore } from './store/studyStore';
-import { GuideTour } from './components/Guide/GuideTour';
 import { DialogContainer } from './components/shared/DialogContainer';
 import { ProjectNotices } from './components/Projects/ProjectNotices';
 import { lazyRetry } from './components/shared/lazyRetry';
@@ -102,8 +92,10 @@ function RightColumn() {
  * leaves room under the 500 kB build limit. `workerStore` stays in the main
  * chunk, since the Runs panel, Settings and `isAnyModalOpen` read it.
  */
+const loadWorkersPanel = () =>
+  import('./components/Workers/WorkersPanel').then((module) => module.WorkersPanel);
 const WorkersPanel = lazyRetry(
-  () => import('./components/Workers/WorkersPanel').then((module) => module.WorkersPanel),
+  loadWorkersPanel,
   () => useWorkerStore.getState().closePanel(),
 );
 
@@ -124,9 +116,10 @@ function WorkersPanelSlot() {
  * largest modal the entry chunk carried. Phase 4A's project code pushed the
  * entry chunk past the 500 kB build limit; this brings it back under.
  */
+const loadLayersEditor = () => import('./components/LayersEditor/LayersEditorModal')
+  .then((module) => module.LayersEditorModal);
 const LayersEditorModal = lazyRetry(
-  () => import('./components/LayersEditor/LayersEditorModal')
-    .then((module) => module.LayersEditorModal),
+  loadLayersEditor,
   () => useTabStore.getState().closeLayersModal(),
 );
 
@@ -146,10 +139,14 @@ function LayersEditorSlot() {
  * The Studies panel (#343), lazy like the Workers panel: reached from the
  * Runs panel's Studies button, and kept out of the entry chunk.
  */
+const loadStudiesPanel = () =>
+  import('./components/Studies/StudiesPanel').then((module) => module.StudiesPanel);
 const StudiesPanel = lazyRetry(
-  () => import('./components/Studies/StudiesPanel').then((module) => module.StudiesPanel),
+  loadStudiesPanel,
   () => useStudyStore.getState().closePanel(),
 );
+
+const panelLoaders = [loadWorkersPanel, loadLayersEditor, loadStudiesPanel];
 
 /** Mounts the lazy Studies panel only while it is open. */
 function StudiesPanelSlot() {
@@ -160,6 +157,115 @@ function StudiesPanelSlot() {
       <StudiesPanel />
     </Suspense>
   );
+}
+
+/**
+ * The dialogs below are opened from a button, a menu or a node, never on the
+ * first screen, so each is a chunk of its own, mounted only while its store
+ * flag says it is open (the same flag the component itself returns null on).
+ * Together they were ~120 kB of the entry chunk; the editor now paints
+ * without them, and `prefetchLazyModals` fetches them once the page is idle
+ * so the first open is not slower than before.
+ */
+const lazyModalLoaders: (() => Promise<unknown>)[] = [];
+
+function lazyModal(
+  useOpen: () => boolean,
+  load: () => Promise<ComponentType<object>>,
+  close: () => void,
+): ComponentType {
+  lazyModalLoaders.push(load);
+  const Modal = lazyRetry(load, close);
+  function LazyModalSlot() {
+    if (!useOpen()) return null;
+    return (
+      <Suspense fallback={null}>
+        <Modal />
+      </Suspense>
+    );
+  }
+  return LazyModalSlot;
+}
+
+const activeTab = (s: ReturnType<typeof useTabStore.getState>) =>
+  s.tabs.find((t) => t.id === s.activeTabId);
+
+const PresetConfigSlot = lazyModal(
+  () => useTabStore((s) => (activeTab(s)?.presetModalNodeId ?? null) !== null),
+  () => import('./components/PresetModal/PresetConfigModal').then((m) => m.PresetConfigModal),
+  () => useTabStore.getState().closePresetModal(),
+);
+const NodeDetailSlot = lazyModal(
+  () => useTabStore((s) => (activeTab(s)?.nodeDetailNodeId ?? null) !== null),
+  () => import('./components/NodeDetailModal/NodeDetailModal').then((m) => m.NodeDetailModal),
+  () => useTabStore.getState().closeNodeDetail(),
+);
+const VizViewerSlot = lazyModal(
+  () => useTabStore((s) => (activeTab(s)?.vizModalNodeId ?? null) !== null),
+  () => import('./components/Nodes/VizViewerModal').then((m) => m.VizViewerModal),
+  () => useTabStore.getState().closeVizModal(),
+);
+const TemplateGallerySlot = lazyModal(
+  () => useUIStore((s) => s.templateGalleryOpen),
+  () => import('./components/TemplateGallery/TemplateGalleryModal').then((m) => m.TemplateGalleryModal),
+  () => useUIStore.getState().closeTemplateGallery(),
+);
+const PackCenterSlot = lazyModal(
+  () => useUIStore((s) => s.packCenterOpen),
+  () => import('./components/PackCenter/PackCenterModal').then((m) => m.PackCenterModal),
+  () => useUIStore.getState().closePackCenter(),
+);
+const PluginCenterSlot = lazyModal(
+  () => useUIStore((s) => s.pluginCenterOpen),
+  () => import('./components/PluginCenter/PluginCenterModal').then((m) => m.PluginCenterModal),
+  () => useUIStore.getState().closePluginCenter(),
+);
+const CustomNodeManagerSlot = lazyModal(
+  () => useUIStore((s) => s.customNodeManagerOpen),
+  () => import('./components/CustomNodeManager/CustomNodeManager').then((m) => m.CustomNodeManagerModal),
+  () => useUIStore.getState().closeCustomNodeManager(),
+);
+const GitDiffSlot = lazyModal(
+  () => useUIStore((s) => s.gitDiff !== null),
+  () => import('./components/SourceControl/GitDiffModal').then((m) => m.GitDiffModal),
+  () => useUIStore.getState().closeGitDiff(),
+);
+const ShortcutsSlot = lazyModal(
+  () => useUIStore((s) => s.shortcutsModalOpen),
+  () => import('./components/shared/ShortcutsModal').then((m) => m.ShortcutsModal),
+  () => useUIStore.setState({ shortcutsModalOpen: false }),
+);
+const GuideTourSlot = lazyModal(
+  () => useUIStore((s) => s.guideOpen),
+  () => import('./components/Guide/GuideTour').then((m) => m.GuideTour),
+  () => useUIStore.getState().closeGuide(),
+);
+
+/**
+ * Warm the HTTP cache with every lazy dialog a few seconds after the editor
+ * has painted, in idle time, so the prefetch never competes with the first
+ * load (an idle callback alone fires while the page still waits on its first
+ * API calls). A failure is ignored here: the dialog's own import retries
+ * when it opens.
+ */
+const PREFETCH_DELAY_MS = 3000;
+
+function prefetchLazyModals(): () => void {
+  let idle: number | undefined;
+  const run = () => {
+    for (const load of [...lazyModalLoaders, ...panelLoaders]) load().catch(() => {});
+  };
+  const timer = window.setTimeout(() => {
+    if (typeof window.requestIdleCallback === 'function') {
+      idle = window.requestIdleCallback(run, { timeout: 5000 });
+    } else {
+      run();
+    }
+  }, PREFETCH_DELAY_MS);
+  return () => {
+    window.clearTimeout(timer);
+    if (idle !== undefined) window.cancelIdleCallback(idle);
+  };
 }
 
 /**
@@ -248,6 +354,8 @@ function App() {
     void useRunStore.getState().checkInProgress();
   }, []);
 
+  useEffect(() => prefetchLazyModals(), []);
+
   return (
     <div className={styles.root}>
       {/* No tab open is a normal state since the last tab became closable, and
@@ -264,20 +372,20 @@ function App() {
         {hasActiveTab ? <TabContent tabId={activeTabId} /> : <WelcomeScreen />}
         <PluginSideDock />
       </div>
-      <PresetConfigModal />
+      <PresetConfigSlot />
       <LayersEditorSlot />
-      <NodeDetailModal />
-      <VizViewerModal />
-      <TemplateGalleryModal />
-      <PackCenterModal />
-      <PluginCenterModal />
-      <CustomNodeManagerModal />
-      <GitDiffModal />
+      <NodeDetailSlot />
+      <VizViewerSlot />
+      <TemplateGallerySlot />
+      <PackCenterSlot />
+      <PluginCenterSlot />
+      <CustomNodeManagerSlot />
+      <GitDiffSlot />
       <ToastContainer />
-      <ShortcutsModal />
+      <ShortcutsSlot />
       <WorkersPanelSlot />
       <StudiesPanelSlot />
-      <GuideTour />
+      <GuideTourSlot />
       <DialogContainer />
       <ProjectNotices />
       <PluginHost />

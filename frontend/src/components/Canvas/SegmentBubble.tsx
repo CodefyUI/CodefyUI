@@ -1,5 +1,6 @@
 import { ViewportPortal, useViewport } from '@xyflow/react';
 import { useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useTabStore } from '../../store/tabStore';
 import { useI18n } from '../../i18n';
 import { computeSegmentNodes } from '../../utils/segmentPath';
@@ -51,11 +52,19 @@ function unionBBox(boxes: BBox[]): BBox | null {
  * is currently showing.
  */
 export function SegmentBubble() {
-  const activeTab = useTabStore((s) => s.tabs.find((t) => t.id === s.activeTabId)!);
-  const segmentGroups = activeTab.segmentGroups;
-  const activeSegment = activeTab.activeSegment;
-  const nodes = activeTab.nodes;
-  const edges = activeTab.edges;
+  // Only the fields drawn here, so a log line or metric written to the tab
+  // during a run does not re-render the bubbles.
+  const { segmentGroups, activeSegment, nodes, edges } = useTabStore(
+    useShallow((s) => {
+      const tab = s.tabs.find((t) => t.id === s.activeTabId)!;
+      return {
+        segmentGroups: tab.segmentGroups,
+        activeSegment: tab.activeSegment,
+        nodes: tab.nodes,
+        edges: tab.edges,
+      };
+    }),
+  );
   const removeSegmentGroup = useTabStore((s) => s.removeSegmentGroup);
   const setActiveSegment = useTabStore((s) => s.setActiveSegment);
   const { zoom } = useViewport();

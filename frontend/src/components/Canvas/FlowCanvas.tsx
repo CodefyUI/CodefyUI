@@ -66,6 +66,7 @@ import { SegmentBubble } from './SegmentBubble';
 import { triggerDropConnection } from './triggerDrop';
 import { reconnectedEdges } from '../../utils/occupiedInput';
 import type { FinalConnectionState } from '@xyflow/react';
+import { useShallow } from 'zustand/react/shallow';
 import { useTabStore } from '../../store/tabStore';
 import { runNodePrefix } from '../../utils/subgraph';
 import { useToastStore } from '../../store/toastStore';
@@ -277,7 +278,22 @@ function wireTypes(
  * commits on unmount for exactly this reason — see the comment there.
  */
 export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
-  const activeTab = useTabStore((s) => s.tabs.find((t) => t.id === s.activeTabId)!);
+  // The five fields the canvas reads, not the whole tab: a run appends a log
+  // line or a metric to the tab object many times a second, and a selector
+  // returning the tab itself re-rendered the canvas (and handed React Flow a
+  // fresh set of props to diff) on every one of them.
+  const activeTab = useTabStore(
+    useShallow((s) => {
+      const tab = s.tabs.find((t) => t.id === s.activeTabId)!;
+      return {
+        id: tab.id,
+        nodes: tab.nodes,
+        edges: tab.edges,
+        lastRunId: tab.lastRunId,
+        subgraphStack: tab.subgraphStack,
+      };
+    }),
+  );
   const activeTabId = useTabStore((s) => s.activeTabId);
   const onNodesChange = useTabStore((s) => s.onNodesChange);
   const onEdgesChange = useTabStore((s) => s.onEdgesChange);

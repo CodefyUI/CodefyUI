@@ -115,7 +115,9 @@ function resetToSingleTab() {
 beforeEach(() => {
   useProjectStore.setState({ projectDir: null, projectName: null, loaded: false });
   resetToSingleTab();
-  useUIStore.setState({ fontSize: 'default' });
+  useUIStore.setState({
+    fontSize: 'default', gitDiff: null, shortcutsModalOpen: false, customNodeManagerOpen: false,
+  });
   document.documentElement.style.fontSize = '';
   localStorage.clear();
   // Default: non-project health shape, so the pre-existing tests below
@@ -141,20 +143,35 @@ afterEach(() => {
 });
 
 describe('App', () => {
-  it('renders the top-level chrome (toolbar, tab bar, modals, containers)', () => {
+  it('renders the top-level chrome (toolbar, tab bar, containers)', () => {
     render(<App />);
     expect(screen.getByTestId('toolbar')).toBeTruthy();
     expect(screen.getByTestId('tabbar')).toBeTruthy();
-    expect(screen.getByTestId('preset-modal')).toBeTruthy();
-    expect(screen.getByTestId('node-detail-modal')).toBeTruthy();
-    expect(screen.getByTestId('viz-viewer-modal')).toBeTruthy();
-    // The diff window is mounted here rather than in the Source Control tab:
-    // the row that opens it is inside a scrolling panel and this is a portal
-    // at the top of the document, so it cannot live under the row.
-    expect(screen.getByTestId('git-diff-modal')).toBeTruthy();
     expect(screen.getByTestId('toast-container')).toBeTruthy();
-    expect(screen.getByTestId('shortcuts-modal')).toBeTruthy();
     expect(screen.getByTestId('dialog-container')).toBeTruthy();
+  });
+
+  // The dialogs are lazy chunks mounted only while their store flag is set
+  // (the same flag each one returns null on), so a closed one is not in the
+  // tree and an open one arrives once its chunk resolves. The diff window is
+  // still mounted here rather than in the Source Control tab: the row that
+  // opens it is inside a scrolling panel and this is a portal at the top of
+  // the document, so it cannot live under the row.
+  const openOnTab = (field: string) => () => useTabStore.setState((s) => ({
+    tabs: s.tabs.map((t) => (t.id === s.activeTabId ? { ...t, [field]: 'n1' } : t)),
+  }));
+  it.each([
+    ['preset-modal', openOnTab('presetModalNodeId')],
+    ['node-detail-modal', openOnTab('nodeDetailNodeId')],
+    ['viz-viewer-modal', openOnTab('vizModalNodeId')],
+    ['git-diff-modal', () => useUIStore.setState({ gitDiff: {} as never })],
+    ['shortcuts-modal', () => useUIStore.setState({ shortcutsModalOpen: true })],
+    ['custom-node-manager-modal', () => useUIStore.setState({ customNodeManagerOpen: true })],
+  ])('mounts %s lazily, only once it is opened', async (testId, open) => {
+    render(<App />);
+    expect(screen.queryByTestId(testId)).toBeNull();
+    act(open);
+    expect(await screen.findByTestId(testId)).toBeInTheDocument();
   });
 
   it('renders the canvas/palette/results for the single tab', () => {
@@ -217,14 +234,15 @@ describe('App', () => {
     expect(screen.getByTestId('tabbar')).toBeTruthy();
   });
 
-  it('mounts the Custom Nodes manager once, at the root, not inside the toolbar that opens it', () => {
+  it('mounts the Custom Nodes manager once, at the root, not inside the toolbar that opens it', async () => {
     // Two buttons open it -- the graph toolbar's and the Custom tab's -- and
     // each used to draw a copy of its own, where the keyboard gate could not
     // see it (the Custom Nodes manager issue). The toolbar here is a stub that
     // draws nothing, so a manager on screen is the root's; and it stays
     // mounted when the graph toolbar itself goes (#472).
+    useUIStore.setState({ customNodeManagerOpen: true });
     render(<App />);
-    expect(screen.getAllByTestId('custom-node-manager-modal')).toHaveLength(1);
+    expect(await screen.findAllByTestId('custom-node-manager-modal')).toHaveLength(1);
 
     act(() => {
       useTabStore.getState().removeTab(useTabStore.getState().activeTabId);

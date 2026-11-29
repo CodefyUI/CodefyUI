@@ -1,4 +1,6 @@
+import copy
 import json
+import threading
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
@@ -29,17 +31,62 @@ def _as_list(value) -> list:
     return value if isinstance(value, list) else []
 
 
+#: ``(base, source, path_prefix) -> (signature, entries)``: the last scan of
+#: each examples tree. The signature is every ``graph.json`` under the tree
+#: with its inode, size and mtime, so adding, removing, editing or replacing
+#: an example (or installing, updating or removing the pack that ships it --
+#: a new tree is a new key) re-scans; an unchanged tree costs one directory
+#: walk and a ``stat`` per file instead of reading and parsing every graph.
+_scan_cache: dict[tuple[str, str, str], tuple[tuple, list[dict]]] = {}
+_scan_cache_lock = threading.Lock()
+
+
+def _tree_signature(base: Path) -> tuple[list[Path], tuple]:
+    files = sorted(base.rglob("graph.json"))
+    sig = []
+    for graph_file in files:
+        try:
+            st = graph_file.stat()
+        except OSError:
+            sig.append((graph_file.as_posix(), None))
+            continue
+        sig.append((graph_file.as_posix(), st.st_ino, st.st_size, st.st_mtime_ns))
+    return files, tuple(sig)
+
+
+def clear_examples_cache() -> None:
+    """Forget every cached scan (tests, and anything that wants a cold read)."""
+    with _scan_cache_lock:
+        _scan_cache.clear()
+
+
 def _scan_examples(base: Path, source: str, path_prefix: str = "") -> list[dict]:
     """Walk *base* for ``graph.json`` files. Each entry is tagged with *source*.
 
     ``path_prefix`` is prepended to the returned ``path`` so the loader can
     distinguish ``Classical/Foo`` (built-in) from ``plugin:c2/Classical/Foo``
     (plugin-shipped).
+
+    The parsed result is cached per tree under :func:`_tree_signature`;
+    callers get their own copy, so mutating it cannot poison the cache.
     """
-    out: list[dict] = []
     if not base.exists():
-        return out
-    for graph_file in sorted(base.rglob("graph.json")):
+        return []
+    files, signature = _tree_signature(base)
+    key = (str(base), source, path_prefix)
+    with _scan_cache_lock:
+        hit = _scan_cache.get(key)
+    if hit is not None and hit[0] == signature:
+        return copy.deepcopy(hit[1])
+    out = _parse_examples(base, files, source, path_prefix)
+    with _scan_cache_lock:
+        _scan_cache[key] = (signature, out)
+    return copy.deepcopy(out)
+
+
+def _parse_examples(base: Path, files: list[Path], source: str, path_prefix: str) -> list[dict]:
+    out: list[dict] = []
+    for graph_file in files:
         try:
             data = json.loads(graph_file.read_text(encoding="utf-8"))
         except Exception:
@@ -91,7 +138,7 @@ def _all_examples() -> list[dict]:
 
 
 @router.get("/list")
-async def list_examples():
+def list_examples():
     """Every example, ordered by main-tag rank, then ``order``, then name.
 
     Each entry carries ``main_tag`` and ``tags`` (the main tag first, then
@@ -101,7 +148,7 @@ async def list_examples():
 
 
 @router.get("/tags")
-async def list_tags():
+def list_tags():
     """The main tags in gallery order with their counts, and every free tag.
 
     ``main_tags`` lists only main tags that have at least one example, so a
