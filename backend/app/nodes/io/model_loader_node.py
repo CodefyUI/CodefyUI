@@ -192,6 +192,13 @@ _CODEFYUI_MODULE_CLASSES: tuple[tuple[str, str], ...] = (
     ("app.nodes.utility.sequential_modules", "MultiHeadAttentionBlock"),
     ("app.nodes.utility.sequential_modules", "PositionalEncodingBlock"),
 
+    # ``nn.RMSNorm`` for a torch older than 2.4, which ``make_rms_norm`` builds
+    # in its place -- on such a torch every layer-editor model with an RMSNorm
+    # layer holds one. Audited: a tuple of ints, a float or None, and a
+    # ``weight`` parameter of ``normalized_shape`` (a file-chosen shape can
+    # only allocate, which is a failed load at worst). No pickle hooks.
+    ("app.nodes.utility.sequential_modules", "RMSNormFallback"),
+
     # The LLM wave's model (#289) and the three classes it is built from --
     # admitting the outer class alone would refuse the file one level down.
     # Audited: ints, floats, strings, bools, torch submodules, parameters and
