@@ -36,33 +36,27 @@ What it does NOT cover, deliberately
 * ``SVHN`` and ``STL10``. Their storage layouts differ (and STL10's
   unlabeled split has no targets at all); they keep the per-sample path.
 
-The subclasses are defined at module level, not built by a factory, so a
-dataset pickles into a spawned DataLoader worker by its importable name.
+Loaded on first use
+-------------------
+Node discovery imports every module under ``app/nodes``, and importing
+torchvision costs about a second of backend start-up (its ``ops`` pull in
+``torch._dynamo``). So the classes that subclass torchvision's --
+``DefaultVisionTransform``, the four datasets, ``BATCHED_FOR`` -- are built
+by :func:`_build` the first time one of those names is read off this
+module (PEP 562 ``__getattr__``), then stored as ordinary module globals.
+Each one keeps this module as ``__module__`` and its plain name as
+``__qualname__``, so a dataset still pickles into a spawned DataLoader
+worker by its importable name, and the worker's unpickle builds them the
+same way.
 """
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 import numpy as np
 import torch
-from torchvision import datasets, transforms
-
-
-class DefaultVisionTransform(transforms.Compose):
-    """The node's default pipeline, as a distinguishable type.
-
-    A plain ``Compose`` of the same two steps. The subclass exists so that
-    :meth:`_BatchedDefaultTransform.__getitems__` can tell "still the
-    default I was built for" from "something else was assigned later"
-    with an identity check rather than by introspecting the steps.
-    """
-
-    def __init__(self) -> None:
-        super().__init__([
-            transforms.ToTensor(),
-            transforms.Normalize((0.5,), (0.5,)),
-        ])
 
 
 def _batched_default(raw: Any) -> torch.Tensor:
@@ -92,7 +86,7 @@ class _BatchedDefaultTransform:
     target_transform: Any
 
     def __getitems__(self, indices: list[int]) -> list[tuple[torch.Tensor, int]]:
-        if (not isinstance(self.transform, DefaultVisionTransform)
+        if (not isinstance(self.transform, _lazy("DefaultVisionTransform"))
                 or self.target_transform is not None):
             # Someone installed a different pipeline after construction.
             # torchvision's per-sample path honours it; this one would not.
@@ -109,29 +103,78 @@ class _BatchedDefaultTransform:
         return list(zip(images.unbind(0), labels))
 
 
-class MNIST(_BatchedDefaultTransform, datasets.MNIST):
-    pass
+#: Names :func:`_build` defines. Reading any of them off the module builds all.
+_LAZY_NAMES = frozenset({
+    "DefaultVisionTransform", "MNIST", "FashionMNIST", "CIFAR10", "CIFAR100",
+    "BATCHED_FOR",
+})
 
 
-class FashionMNIST(_BatchedDefaultTransform, datasets.FashionMNIST):
-    pass
+def _build() -> dict[str, Any]:
+    """Import torchvision and define the classes that subclass its own."""
+    from torchvision import datasets, transforms
+
+    class DefaultVisionTransform(transforms.Compose):
+        """The node's default pipeline, as a distinguishable type.
+
+        A plain ``Compose`` of the same two steps. The subclass exists so that
+        :meth:`_BatchedDefaultTransform.__getitems__` can tell "still the
+        default I was built for" from "something else was assigned later"
+        with an identity check rather than by introspecting the steps.
+        """
+
+        def __init__(self) -> None:
+            super().__init__([
+                transforms.ToTensor(),
+                transforms.Normalize((0.5,), (0.5,)),
+            ])
+
+    class MNIST(_BatchedDefaultTransform, datasets.MNIST):
+        pass
+
+    class FashionMNIST(_BatchedDefaultTransform, datasets.FashionMNIST):
+        pass
+
+    class CIFAR10(_BatchedDefaultTransform, datasets.CIFAR10):
+        pass
+
+    class CIFAR100(_BatchedDefaultTransform, datasets.CIFAR100):
+        pass
+
+    built: dict[str, Any] = {}
+    for cls in (DefaultVisionTransform, MNIST, FashionMNIST, CIFAR10, CIFAR100):
+        # Importable as ``<this module>.<name>``: what pickle looks up.
+        cls.__qualname__ = cls.__name__
+        built[cls.__name__] = cls
+    #: torchvision class -> its batched subclass. Keyed by the class object,
+    #: not the name: the fast path applies to torchvision's own classes, and a
+    #: class substituted for one of them (a test double, a monkeypatch) is used
+    #: as it is. Only these four: see the module docstring for SVHN and STL10.
+    built["BATCHED_FOR"] = {
+        datasets.MNIST: MNIST,
+        datasets.FashionMNIST: FashionMNIST,
+        datasets.CIFAR10: CIFAR10,
+        datasets.CIFAR100: CIFAR100,
+    }
+    return built
 
 
-class CIFAR10(_BatchedDefaultTransform, datasets.CIFAR10):
-    pass
+def _lazy(name: str) -> Any:
+    """``name`` from this module, building the torchvision classes if needed."""
+    value = globals().get(name)
+    return value if value is not None else __getattr__(name)
 
 
-class CIFAR100(_BatchedDefaultTransform, datasets.CIFAR100):
-    pass
+#: Two threads reading a lazy name at once must not build two sets of
+#: classes: a dataset holding one set's ``DefaultVisionTransform`` would
+#: then fail the other set's ``isinstance`` and lose the fast path.
+_BUILD_LOCK = threading.Lock()
 
 
-#: torchvision class -> its batched subclass. Keyed by the class object,
-#: not the name: the fast path applies to torchvision's own classes, and a
-#: class substituted for one of them (a test double, a monkeypatch) is used
-#: as it is. Only these four: see the module docstring for SVHN and STL10.
-BATCHED_FOR: dict[type, type] = {
-    datasets.MNIST: MNIST,
-    datasets.FashionMNIST: FashionMNIST,
-    datasets.CIFAR10: CIFAR10,
-    datasets.CIFAR100: CIFAR100,
-}
+def __getattr__(name: str) -> Any:
+    if name not in _LAZY_NAMES:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    with _BUILD_LOCK:
+        if "BATCHED_FOR" not in globals():
+            globals().update(_build())
+    return globals()[name]
