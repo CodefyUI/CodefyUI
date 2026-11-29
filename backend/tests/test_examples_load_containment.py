@@ -12,6 +12,10 @@ def examples(tmp_path, monkeypatch):
     (root / "dir_not_file" / "graph.json").mkdir(parents=True)
     (root / "broken").mkdir()
     (root / "broken" / "graph.json").write_text("{not json")
+    for name, text in (("null", "null"), ("list", "[]"), ("number", "42"),
+                       ("string", '"graph"')):
+        (root / name).mkdir()
+        (root / name / "graph.json").write_text(text)
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "graph.json").write_text('{"secret": true}')
@@ -31,6 +35,10 @@ async def test_a_good_example_still_loads(test_client, examples):
     ("a" * 300, 404),          # ENAMETOOLONG from exists(): was a 500
     ("dir_not_file", 404),     # graph.json is a folder: was a 500
     ("broken", 422),           # not JSON: was a 500
+    ("null", 422),             # JSON but not a graph object: was a 200
+    ("list", 422),
+    ("number", 422),
+    ("string", 422),
 ])
 async def test_bad_examples_are_4xx(test_client, examples, path, status):
     resp = await test_client.get("/api/examples/load", params={"path": path})

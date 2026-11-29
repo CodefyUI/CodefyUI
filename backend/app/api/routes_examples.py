@@ -35,7 +35,7 @@ def _as_list(value) -> list:
 
 #: ``(base, source, path_prefix) -> (signature, entries)``: the last scan of
 #: each examples tree. The signature is every ``graph.json`` under the tree
-#: with its inode, size and mtime, so adding, removing, editing or replacing
+#: with its inode, size, mtime and ctime, so adding, removing, editing or replacing
 #: an example (or installing, updating or removing the pack that ships it --
 #: a new tree is a new key) re-scans; an unchanged tree costs one directory
 #: walk and a ``stat`` per file instead of reading and parsing every graph.
@@ -52,7 +52,12 @@ def _tree_signature(base: Path) -> tuple[list[Path], tuple]:
         except OSError:
             sig.append((graph_file.as_posix(), None))
             continue
-        sig.append((graph_file.as_posix(), st.st_ino, st.st_size, st.st_mtime_ns))
+        # ctime too: a rewrite to the same size with the mtime put back
+        # (a sync tool, ``touch -r``) leaves the other three as they were,
+        # but setting the mtime moves the POSIX ctime. (On Windows st_ctime
+        # is the creation time, so there only the other three count.)
+        sig.append((graph_file.as_posix(), st.st_ino, st.st_size,
+                    st.st_mtime_ns, st.st_ctime_ns))
     return files, tuple(sig)
 
 
@@ -89,6 +94,11 @@ def _scan_examples(base: Path, source: str, path_prefix: str = "") -> list[dict]
 def _parse_examples(base: Path, files: list[Path], source: str, path_prefix: str) -> list[dict]:
     out: list[dict] = []
     for graph_file in files:
+        # A graph.json that is a link out of the tree is not an example of
+        # this tree: the load route refuses it, and the listing must not
+        # read a file outside to show its name.
+        if resolve_under(base, graph_file.relative_to(base).as_posix()) is None:
+            continue
         try:
             data = json.loads(graph_file.read_text(encoding="utf-8"))
         except Exception:
@@ -212,11 +222,16 @@ def _read_example(resolved: Path, path: str) -> dict:
         raise CodedHTTPException(404, f"Example not found: {path}",
                                  code="example_not_found", path=path)
     try:
-        return json.loads(resolved.read_text(encoding="utf-8"))
+        data = json.loads(resolved.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, ValueError):
+        data = None
+    # Valid JSON that is not an object (``null``, ``[]``, ``42``) is no
+    # graph either, as the listing already says.
+    if not isinstance(data, dict):
         raise CodedHTTPException(
             422, f"Example is not a readable graph: {path}",
-            code="example_unreadable", path=path) from None
+            code="example_unreadable", path=path)
+    return data
 
 
 @router.get("/load")
