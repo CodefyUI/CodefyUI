@@ -20,6 +20,9 @@ import {
   SURFACE_RAISED,
 } from '../../styles/theme';
 import { useExampleCatalog } from '../../utils/useExampleCatalog';
+import { LearnBrowser } from '../Learn/LearnBrowser';
+import { useLearnStore } from '../Learn/learnStore';
+import learnStyles from '../Learn/Learn.module.css';
 import { ALL_MAIN_TAGS, MainTagChips, mainTagTabId } from '../shared/MainTagChips';
 // `utils/exampleSections` (#141) owns the one grouping every example surface
 // shares, so the modal's grid, the sidebar's list and the empty-canvas overlay
@@ -75,6 +78,14 @@ function TemplateGalleryBody() {
   // Whether there is a graph for Insert to merge into; see the button.
   const hasActiveTab = useTabStore((s) => s.tabs.some((t) => t.id === s.activeTabId));
   const { t } = useI18n();
+  // Learning Paths share this surface: the header's Learn toggle swaps the
+  // body for the curriculum, and the Welcome screen's Learn opens on it.
+  const view = useLearnStore((s) => s.galleryView);
+  const setView = useLearnStore((s) => s.setGalleryView);
+  const learning = view === 'learn';
+  // Every other way in (toolbar, sidebar, empty canvas) opens on the
+  // examples, so the view resets when the gallery closes.
+  useEffect(() => () => useLearnStore.getState().setGalleryView('examples'), []);
 
   const catalog = useExampleCatalog();
   const { examples, loading, error, reload: load } = catalog;
@@ -239,6 +250,16 @@ function TemplateGalleryBody() {
             <div className={styles.title}>{t('gallery.title')}</div>
             <div className={styles.subtitle}>{t('gallery.subtitle')}</div>
           </div>
+          <button
+            type="button"
+            className={learnStyles.viewToggle}
+            aria-pressed={learning}
+            title={t('learn.open.title')}
+            onClick={() => setView(learning ? 'examples' : 'learn')}
+          >
+            {t('learn.open')}
+          </button>
+          {!learning && (<>
           <input
             type="search"
             className={styles.search}
@@ -258,6 +279,7 @@ function TemplateGalleryBody() {
               ? t('examples.filter.tagsCount', { count: selectedTags.length })
               : t('examples.filter.tags')}
           </button>
+          </>)}
           <button
             type="button"
             className={styles.closeBtn}
@@ -269,7 +291,9 @@ function TemplateGalleryBody() {
           </button>
         </div>
 
-        {catalog.mainTags.length > 0 && (
+        {learning && <LearnBrowser />}
+
+        {!learning && catalog.mainTags.length > 0 && (
           <div className={styles.filters}>
             <MainTagChips
               entries={catalog.mainTags}
@@ -306,6 +330,7 @@ function TemplateGalleryBody() {
 
         {/* The body is the panel the main-tag chips control: the cards and
             the detail pane both follow the selected chip. */}
+        {!learning && (
         <div
           id={gridId}
           className={styles.body}
@@ -506,6 +531,7 @@ function TemplateGalleryBody() {
             )}
           </aside>
         </div>
+        )}
       </div>
     </div>,
     document.body,

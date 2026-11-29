@@ -6,6 +6,7 @@ import { getPortColor, readablePresetNodes } from '../../utils';
 import { findDetachableEdge, redirectMouseDownToReconnectAnchor } from '../../utils/reconnect';
 import { useTabStore } from '../../store/tabStore';
 import { useUIStore } from '../../store/uiStore';
+import { useErrorHintTitle } from '../ErrorHint/useErrorHintTitle';
 import { useI18n } from '../../i18n';
 import { STATUS_COLORS } from '../../styles/theme';
 import { useIsTriggerTarget } from './triggerTarget';
@@ -19,6 +20,7 @@ function PresetNode({ id, data, selected }: NodeProps<AppNode>) {
   const def = data.definition;
   const preset = data.presetDefinition;
   const { t } = useI18n();
+  const errorTitle = useErrorHintTitle(id, data.error);
   const isDraggingTrigger = draggingSourceType === 'TRIGGER';
   // The entry-point marker, following the edges as BaseNode's does (#619).
   const isTriggerTarget = useIsTriggerTarget(id);
@@ -204,7 +206,7 @@ function PresetNode({ id, data, selected }: NodeProps<AppNode>) {
       {data.executionStatus === 'error' && data.error && (
         <div
           className={`${styles.statusBase} ${styles.statusError}`}
-          title={data.error}
+          title={errorTitle}
         >
           {t('node.error', { error: data.error })}
         </div>

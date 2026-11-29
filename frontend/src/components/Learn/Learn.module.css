@@ -1,0 +1,418 @@
+/* Learn.module.css — Learning Paths: the gallery's Learn view and the lesson
+   card. Same tokens as the Template Gallery and the sidebar rows; nothing
+   here sets its own colour, so both themes follow. */
+
+/* ── Learn view: paths | lessons | lesson preview ──────────────────────── */
+
+.learnBody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(14rem, 18rem) minmax(14rem, 1fr) clamp(18rem, 28vw, 26rem);
+}
+
+.column {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-4);
+}
+
+.column + .column {
+  border-left: 1px solid var(--border-base);
+}
+
+.columnTitle {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.stateMessage {
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+  padding: var(--sp-6) var(--sp-2);
+  text-align: center;
+}
+
+.errorText {
+  color: var(--status-error);
+  margin-bottom: var(--sp-3);
+}
+
+.pathList,
+.lessonList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.pathBtn,
+.lessonBtn {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  color: inherit;
+  padding: var(--sp-3) var(--sp-4);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.pathBtn:hover,
+.lessonBtn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-base);
+}
+
+.pathBtnActive,
+.lessonBtnActive {
+  background: var(--accent-wash);
+  border-color: var(--accent-deep);
+}
+
+.pathRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.pathName {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+}
+
+.pathLevel {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.pathSummary {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  line-height: var(--lh-snug);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.progressBar {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.lessonBtn {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+
+.lessonNum {
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lessonNumDone {
+  background: var(--success-wash);
+  border-color: var(--status-success);
+  color: var(--status-success);
+}
+
+.lessonText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lessonName {
+  font-size: var(--fs-md);
+  color: var(--text-primary);
+}
+
+.lessonExample {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ── Lesson card ──────────────────────────────────────────────────────── */
+
+.lessonCard {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  line-height: var(--lh-snug);
+}
+
+.lessonCardSidebar {
+  margin: var(--sp-2) var(--sp-3) var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--accent-deep);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.lessonHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.lessonKicker {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.iconBtn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  font-size: var(--fs-md);
+  flex-shrink: 0;
+}
+
+.iconBtn:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.lessonTitle {
+  margin: var(--sp-1) 0 var(--sp-2);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.doneBadge {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--status-success);
+  border: 1px solid var(--status-success);
+  background: var(--success-wash);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--sp-2);
+}
+
+.requires {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-bottom: var(--sp-2);
+}
+
+.requireChip {
+  font-size: var(--fs-xs);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--sp-2);
+  color: var(--text-secondary);
+}
+
+.lessonSection {
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.objectives {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.tryList,
+.checkList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.tryItem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
+.tryItem label {
+  cursor: pointer;
+}
+
+.tryBox {
+  margin: 0.2em 0 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.tryBox:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.question {
+  color: var(--text-primary);
+}
+
+.revealBtn {
+  margin-top: var(--sp-1);
+  background: transparent;
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  padding: 1px var(--sp-3);
+  cursor: pointer;
+}
+
+.revealBtn:hover {
+  background: var(--surface-hover);
+}
+
+.answer {
+  margin-top: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 2px solid var(--accent-deep);
+  background: var(--surface-hover);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.storageNote {
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.lessonActions {
+  margin-top: var(--sp-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.primaryBtn,
+.secondaryBtn {
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.primaryBtn {
+  background: var(--accent-wash);
+  border: 1px solid var(--accent-deep);
+  color: var(--accent);
+}
+
+.primaryBtn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.secondaryBtn {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.secondaryBtn:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.secondaryBtnOn {
+  border-color: var(--status-success);
+  color: var(--status-success);
+  background: var(--success-wash);
+}
+
+.primaryBtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.pathDone {
+  font-size: var(--fs-xs);
+  color: var(--status-success);
+}
+
+/* The Learn entry on the gallery header: a toggle between the two views. */
+.viewToggle {
+  font-size: var(--fs-sm);
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.viewToggle:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.viewToggle[aria-pressed='true'] {
+  background: var(--accent-wash);
+  border-color: var(--accent-deep);
+  color: var(--accent);
+}
