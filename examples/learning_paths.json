@@ -192,7 +192,7 @@
             {"en": "Tell degradation (cannot fit the training set) apart from overfitting.", "zh-TW": "分辨退化（連訓練集都擬合不好）與過擬合的不同。"}
           ],
           "try": [
-            {"en": "Open the residual model's layer editor and find the edge that is the shortcut. Delete it and rerun.", "zh-TW": "打開殘差模型的層編輯器，找出代表捷徑的那條邊。刪掉它再執行。"},
+            {"en": "Open the residual model's layer editor and find the shortcut edges: each one skips a Linear and its BatchNorm and enters an Add node. How many are there, and which layers would be left if you took every shortcut away?", "zh-TW": "打開殘差模型的層編輯器，找出捷徑連線：每一條都跳過一個 Linear 和它的 BatchNorm，接進一個 Add 節點。總共有幾條？如果把所有捷徑都拿掉，剩下的會是哪些層？"},
             {"en": "Train both arms for twice as many epochs. Does the gap close?", "zh-TW": "兩組都訓練兩倍的 epoch。差距縮小了嗎？"}
           ],
           "check": [
