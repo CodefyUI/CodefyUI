@@ -344,3 +344,31 @@ def test_pad_bool_reflect_is_a_clear_message():
 
     with pytest.raises(ValueError, match="reflect padding of a torch.bool"):
         PadNode().execute({"tensor": torch.tensor([[True, False, True]])}, {"pad": "1,1", "mode": "reflect"})
+
+
+# ── From xfix-content: TensorLike full, All/Any over every dtype ─────
+
+
+def test_tensor_like_full_refuses_a_fraction_for_an_integer_input():
+    from app.nodes.tensor_ops.tensor_like_node import TensorLikeNode
+
+    with pytest.raises(ValueError, match="whole number"):
+        TensorLikeNode().execute({"tensor": torch.zeros(2, dtype=torch.int64)}, {"fill": "full", "value": 2.7})
+    with pytest.raises(ValueError, match="0 or 1"):
+        TensorLikeNode().execute({"tensor": torch.zeros(2, dtype=torch.bool)}, {"fill": "full", "value": 0.5})
+    out = TensorLikeNode().execute({"tensor": torch.zeros(2, dtype=torch.int64)}, {"fill": "full", "value": 3.0})["tensor"]
+    assert out.tolist() == [3, 3] and out.dtype == torch.int64
+    out = TensorLikeNode().execute({"tensor": torch.zeros(2)}, {"fill": "full", "value": 2.7})["tensor"]
+    assert out.tolist() == pytest.approx([2.7, 2.7])
+
+
+@pytest.mark.parametrize("module,cls", [("all_node", "AllNode"), ("any_node", "AnyNode")])
+@pytest.mark.parametrize("dtype", [torch.uint8, torch.bool, torch.int64, torch.float32])
+@pytest.mark.parametrize("dim", ["", "0", "1", "0,1"])
+def test_all_any_output_is_bool_for_every_dtype(module, cls, dtype, dim):
+    x = torch.tensor([[1, 0], [2, 3]]).to(dtype)
+    out = _node(module, cls).execute({"tensor": x}, {"dim": dim})["tensor"]
+    assert out.dtype == torch.bool
+    reference = getattr(torch, "all" if cls == "AllNode" else "any")
+    dims = tuple(int(d) for d in dim.split(",")) if dim else (0, 1)
+    assert out.tolist() == reference(x.bool(), dim=dims).tolist()

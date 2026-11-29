@@ -1669,9 +1669,10 @@ const zhTW: NodeTranslations = {
   TensorLike: {
     description: '產生與輸入同形狀的新張量：全 0、全 1 或隨機',
     details:
-      '包裝 `torch.zeros_like`、`ones_like`、`full_like`、`rand_like` 與 `randn_like`。只沿用輸入的形狀、' +
+      '包裝 `torch.zeros_like`、`ones_like` 與 `full_like`；`rand` 與 `randn` 的效果類似 `rand_like` 與 `randn_like`。只沿用輸入的形狀、' +
       '資料型別與裝置，不使用它的數值，結果也不會連到輸入的梯度。`rand` 與 `randn` 需要浮點數輸入；' +
-      '亂數取自全域產生器，所以有 seed 的執行會重現相同結果。',
+      '它們用全域產生器在 CPU 上產生新的連續張量，再移到輸入的裝置，所以有 seed 的執行在任何裝置上都會重現相同結果。' +
+      '輸入是整數或布林張量時，`full` 的 `value` 必須是整數（布林只能是 0 或 1）。',
     params: {
       fill: '要填入什麼',
       value: '填入值（用於 full）',
