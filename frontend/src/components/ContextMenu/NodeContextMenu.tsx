@@ -270,8 +270,12 @@ export function useNoteContextMenuItems(
   const unbindNote = useTabStore((s) => s.unbindNote);
   const updateNoteData = useTabStore((s) => s.updateNoteData);
 
-  const tab = useTabStore((s) => s.tabs.find((tab) => tab.id === s.activeTabId));
-  const note = tab?.nodes.find((n) => n.id === nodeId);
+  // The note itself, not its whole tab: this hook runs inside FlowCanvas on
+  // every render, and a tab-wide selector re-rendered the canvas on each log
+  // line or metric a run writes to the tab.
+  const note = useTabStore((s) =>
+    s.tabs.find((tab) => tab.id === s.activeTabId)?.nodes.find((n) => n.id === nodeId),
+  );
   const isBound = !!note?.data.boundToNodeId;
 
   const colorItems: MenuItem[] = NOTE_COLORS.map((c) => ({
