@@ -1617,6 +1617,109 @@ const zhTW: NodeTranslations = {
       largest: '取最大值（關閉則取最小值）',
     },
   },
+  Arange: {
+    description: '依固定間距 step 遞增的一維張量',
+    details:
+      '包裝 `torch.arange(start, end, step)`。與 Python 的 `range` 一樣不含終點：start=0、end=5 得到 [0, 1, 2, 3, 4]。' +
+      '形狀規則：共 `ceil((end - start) / step)` 個元素。`int64` 適合位置與索引（例如 Embedding 的輸入），' +
+      '其他情況用 `float32`。想固定點數而非間距，請改用 Linspace。',
+    params: {
+      start: '第一個值',
+      end: '終止值（不含）',
+      step: '相鄰兩值的間距（負數表示遞減）',
+      dtype: '元素型別',
+    },
+  },
+  Linspace: {
+    description: '頭尾都包含、等距分布的一維張量',
+    details:
+      '包裝 `torch.linspace(start, end, steps)`（float32）。與 Arange 不同，`start` 與 `end` 都包含在內，' +
+      '而且由你決定點數：start=0、end=1、steps=5 得到 [0, 0.25, 0.5, 0.75, 1]。形狀：(steps,)。',
+    params: {
+      start: '第一個值',
+      end: '最後一個值（包含）',
+      steps: '點的數量',
+    },
+  },
+  RandomTensor: {
+    description: '隨機張量：均勻分布、常態分布或隨機整數',
+    details:
+      '`rand` 包裝 `torch.rand`（在 [low, high) 之間均勻分布），`randn` 包裝 `torch.randn`（常態分布），' +
+      '`randint` 包裝 `torch.randint(low, high)`（int64，不含 `high`）。`randn` 的值是 `mean + std * randn`，' +
+      '其中 mean = `low`、std = `high`。亂數取自 torch 的全域產生器，與 TensorCreate 相同，' +
+      '因此在圖的設定中指定 seed 後，每次執行都會得到相同的數字。',
+    params: {
+      shape: '形狀（逗號分隔整數，例如 \'2,3\'）',
+      distribution: 'rand：均勻分布，randn：常態分布，randint：整數',
+      low: 'rand/randint：最小值；randn：平均值',
+      high: 'rand/randint：上界（不含）；randn：標準差',
+    },
+  },
+  TensorLike: {
+    description: '產生與輸入同形狀的新張量：全 0、全 1 或隨機',
+    details:
+      '包裝 `torch.zeros_like`、`ones_like`、`full_like`、`rand_like` 與 `randn_like`。只沿用輸入的形狀、' +
+      '資料型別與裝置，不使用它的數值，結果也不會連到輸入的梯度。`rand` 與 `randn` 需要浮點數輸入；' +
+      '亂數取自全域產生器，所以有 seed 的執行會重現相同結果。',
+    params: {
+      fill: '要填入什麼',
+      value: '填入值（用於 full）',
+    },
+  },
+  OneHot: {
+    description: '把類別索引轉成獨熱（one-hot）向量',
+    details:
+      '包裝 `torch.nn.functional.one_hot(index, num_classes)`，再轉成 float32，方便接到損失函數或矩陣乘法。' +
+      '形狀規則：在最後新增一個大小為 `num_classes` 的維度，所以 (B,) 會變成 (B, num_classes)。' +
+      '`num_classes=-1` 會用最大索引 + 1。輸入必須是 0..num_classes-1 之間的整數。',
+    params: {
+      num_classes: '類別數（-1：最大索引 + 1）',
+    },
+  },
+  Detach: {
+    description: '停止梯度：數值不變，但與自動微分斷開',
+    details:
+      '包裝 `tensor.detach()`。形狀、資料型別、裝置與數值都不變，且共用記憶體，但梯度不會從這裡往回傳。' +
+      '適用於由模型算出的目標值（目標網路、損失中的 stop-gradient），或在繪圖 / 儲存張量之前使用。',
+  },
+  Clone: {
+    description: '把張量複製到新的記憶體，保留梯度',
+    details:
+      '包裝 `tensor.clone()`。複本的形狀、資料型別、裝置與數值都相同，但有自己的記憶體，改動其中一個不會影響另一個，' +
+      '梯度也仍會傳回輸入。適合接在 Expand、Slice 或 Transpose 這類視圖之後，下一步需要獨立且連續的張量時使用。',
+  },
+  ToDevice: {
+    description: '把張量移到 CPU 或 GPU',
+    details:
+      '包裝 `tensor.to(device)`。`auto` 表示本次執行所用的裝置（圖的裝置設定）；`cpu`、`cuda` 或 `mps` 則固定指定。' +
+      '若選了這台機器沒有的裝置，會直接報錯並列出可用的裝置，而不是默默退回 CPU。數值、形狀與梯度都會一併保留。',
+    params: {
+      device: '目標裝置（auto：本次執行的裝置）',
+    },
+  },
+  Unique: {
+    description: '張量中不重複的值（已排序）與各自的次數',
+    details:
+      '包裝 `torch.unique(tensor, sorted=True, return_inverse=True, return_counts=True)`，作用在攤平後的張量上。' +
+      '`values` 是排序好的一維張量；`counts[i]` 是 `values[i]` 出現的次數；`inverse` 與輸入同形狀，' +
+      '記錄每個元素在 `values` 中的位置，所以 `values[inverse]` 可以還原輸入。不可微分。',
+  },
+  NonZero: {
+    description: '非零（或為 True）元素的位置',
+    details:
+      '包裝 `torch.nonzero(tensor)`。形狀規則：輸出是形狀為 (count, ndim) 的 int64 張量，每個非零元素一列座標，' +
+      '依列優先順序排列；沒有非零元素時是 (0, ndim)。把 Compare 的結果接進來，就能找出條件成立的位置。不可微分。',
+  },
+  Bincount: {
+    description: '計算每個整數 0、1、2…出現的次數',
+    details:
+      '包裝 `torch.bincount(tensor, minlength=minlength)`。輸入是非負整數的一維張量；輸出是一維張量，' +
+      '長度為 `max(max(input) + 1, minlength)`，第 i 項是值 i 出現的次數。把 `minlength` 設成類別數，' +
+      '從未出現的類別也會得到 0。常見用法：統計標籤張量中各類別的數量。',
+    params: {
+      minlength: '輸出的最短長度（例如類別數）',
+    },
+  },
   Add: {
     description: '兩個張量逐元素相加，支援廣播',
     params: {
