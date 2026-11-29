@@ -14,7 +14,8 @@ from ...core.param_values import parse_float_sequence
 LOSS_TYPES = [
     "CrossEntropyLoss", "MSELoss", "BCEWithLogitsLoss", "L1Loss",
     "SmoothL1Loss", "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss",
-    "MarginRankingLoss", "CosineEmbeddingLoss",
+    "MarginRankingLoss", "CosineEmbeddingLoss", "HingeEmbeddingLoss",
+    "PoissonNLLLoss",
 ]
 
 #: Losses taking a per-class (or per-element) ``weight`` tensor.
@@ -28,6 +29,8 @@ _IGNORE_INDEX_TYPES = frozenset({"CrossEntropyLoss", "NLLLoss"})
 _LABEL_SMOOTHING_TYPES = frozenset({"CrossEntropyLoss"})
 #: Positive-class rebalancing for binary logits.
 _POS_WEIGHT_TYPES = frozenset({"BCEWithLogitsLoss"})
+#: Huber's switch point between the quadratic and the linear regime.
+_DELTA_TYPES = frozenset({"HuberLoss"})
 
 REDUCTIONS = ["mean", "sum", "none"]
 
@@ -60,16 +63,32 @@ DEFAULT_IGNORE_INDEX = -100
 class LossNode(BaseNode):
     NODE_NAME = "Loss"
     CATEGORY = "Training"
-    DESCRIPTION = "Cross-entropy, MSE, BCE and eight more losses"
+    DESCRIPTION = "Cross-entropy, MSE, BCE and ten more losses"
     DETAILS = (
-        "Eleven torch losses. The options that only some of them take "
-        "(label_smoothing, per-class weight, ignore_index, pos_weight) are shown "
+        "Thirteen torch.nn losses, each a two-argument loss_fn(output, target): "
+        "CrossEntropyLoss, MSELoss, BCEWithLogitsLoss, L1Loss, SmoothL1Loss, "
+        "NLLLoss, KLDivLoss, HuberLoss, BCELoss, MarginRankingLoss, "
+        "CosineEmbeddingLoss, HingeEmbeddingLoss (target +1/-1) and "
+        "PoissonNLLLoss (output read as a log-rate). The options that only some "
+        "of them take (label_smoothing, per-class weight, ignore_index, "
+        "pos_weight, delta) are shown "
         "only under the types that accept them. In TrainingLoop, "
         "CrossEntropyLoss and NLLLoss on per-token logits [B, T, V] with "
         "[B, T] class targets average over every token, the same number "
         "LMCrossEntropyLoss gives: an output whose first two dimensions match "
         "the targets is read with its classes last. A channel-first output "
         "[B, C, L] against [B, L] targets is read as torch reads it."
+    )
+    KEYWORDS: tuple[str, ...] = (
+        "nn.CrossEntropyLoss", "nn.MSELoss", "nn.BCEWithLogitsLoss",
+        "nn.L1Loss", "nn.SmoothL1Loss", "nn.NLLLoss", "nn.KLDivLoss",
+        "nn.HuberLoss", "nn.BCELoss", "nn.MarginRankingLoss",
+        "nn.CosineEmbeddingLoss", "nn.HingeEmbeddingLoss", "nn.PoissonNLLLoss",
+        "CrossEntropyLoss", "MSELoss", "BCEWithLogitsLoss", "L1Loss",
+        "SmoothL1Loss", "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss",
+        "MarginRankingLoss", "CosineEmbeddingLoss", "HingeEmbeddingLoss",
+        "PoissonNLLLoss", "cross entropy", "mean squared error", "MAE",
+        "label smoothing", "criterion", "損失函數", "交叉熵",
     )
 
     @classmethod
@@ -152,6 +171,18 @@ class LossNode(BaseNode):
                 visible_when={"type": sorted(_POS_WEIGHT_TYPES)},
                 advanced=True,
             ),
+            ParamDefinition(
+                name="delta",
+                param_type=ParamType.FLOAT,
+                default=1.0,
+                description=(
+                    "HuberLoss: errors smaller than this are squared, larger "
+                    "ones count linearly"
+                ),
+                min_value=0.0,
+                visible_when={"type": sorted(_DELTA_TYPES)},
+                advanced=True,
+            ),
         ]
 
     def execute(self, inputs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
@@ -172,6 +203,8 @@ class LossNode(BaseNode):
             "BCELoss": nn.BCELoss,
             "MarginRankingLoss": nn.MarginRankingLoss,
             "CosineEmbeddingLoss": nn.CosineEmbeddingLoss,
+            "HingeEmbeddingLoss": nn.HingeEmbeddingLoss,
+            "PoissonNLLLoss": nn.PoissonNLLLoss,
         }
 
         loss_cls = loss_map.get(loss_type)
@@ -209,6 +242,18 @@ class LossNode(BaseNode):
         if loss_type in _POS_WEIGHT_TYPES and pos_weight is not None:
             kwargs["pos_weight"] = torch.tensor(
                 pos_weight, dtype=torch.float32)
+
+        if loss_type in _DELTA_TYPES:
+            raw_delta = params.get("delta", 1.0)
+            try:
+                delta = float(1.0 if raw_delta in (None, "") else raw_delta)
+            except (TypeError, ValueError):
+                raise ValueError(
+                    f"Loss delta: {raw_delta!r} is not a number") from None
+            if not delta > 0:
+                raise ValueError(
+                    f"Loss delta: {delta} must be greater than 0")
+            kwargs["delta"] = delta
 
         loss_fn = loss_cls(**kwargs)
 

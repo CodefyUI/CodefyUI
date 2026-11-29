@@ -974,10 +974,13 @@ const zhTW: NodeTranslations = {
     },
   },
   Loss: {
-    description: '交叉熵、MSE、BCE 等 11 種損失函數',
+    description: '交叉熵、MSE、BCE 等 13 種損失函數',
     details:
-      '共 11 種 torch 損失函數。只有部分類型接受的選項（label_smoothing、類別權重、ignore_index、' +
-      'pos_weight）只會在適用的類型下出現。在 TrainingLoop 裡，CrossEntropyLoss 與 NLLLoss 遇到逐 token 的 ' +
+      '共 13 種 torch.nn 損失函數，都是兩個參數的 loss_fn(output, target)：CrossEntropyLoss、MSELoss、' +
+      'BCEWithLogitsLoss、L1Loss、SmoothL1Loss、NLLLoss、KLDivLoss、HuberLoss、BCELoss、' +
+      'MarginRankingLoss、CosineEmbeddingLoss、HingeEmbeddingLoss（目標為 +1/-1）與 PoissonNLLLoss' +
+      '（輸出視為對數速率）。只有部分類型接受的選項（label_smoothing、類別權重、ignore_index、' +
+      'pos_weight、delta）只會在適用的類型下出現。在 TrainingLoop 裡，CrossEntropyLoss 與 NLLLoss 遇到逐 token 的 ' +
       'logits [B, T, V] 搭配 [B, T] 類別目標時，會對每個 token 取平均，結果與 LMCrossEntropyLoss 相同：' +
       '輸出的前兩個維度與目標相符時，類別視為在最後一維。通道在前的輸出 [B, C, L] 搭配 [B, L] 目標，' +
       '則照 torch 的讀法處理。',
@@ -988,6 +991,7 @@ const zhTW: NodeTranslations = {
       weight: '各類別的權重，以逗號分隔，例如兩類不平衡時可用「1, 5」。留空表示每個類別權重相同。',
       ignore_index: '不計入損失、也不產生梯度的目標值，例如 padding 標籤',
       pos_weight: '正類別的權重，可以是單一數字或每個輸出各一個。留空表示不加權。',
+      delta: 'HuberLoss：誤差小於此值時取平方，大於時線性計算',
     },
   },
   TrainingLoop: {

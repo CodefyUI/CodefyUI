@@ -48,7 +48,8 @@ def test_unsupported_loss_raises():
 @pytest.mark.parametrize(
     "loss_type",
     ["CrossEntropyLoss", "MSELoss", "BCEWithLogitsLoss", "L1Loss", "SmoothL1Loss",
-     "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss", "MarginRankingLoss", "CosineEmbeddingLoss"],
+     "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss", "MarginRankingLoss", "CosineEmbeddingLoss",
+     "HingeEmbeddingLoss", "PoissonNLLLoss"],
 )
 def test_all_supported_losses_create(loss_type):
     res = LossNode().execute({}, {"type": loss_type})
@@ -106,7 +107,8 @@ def test_a_param_the_type_hides_is_ignored_rather_than_fatal(param, value):
 @pytest.mark.parametrize("loss_type", [
     "CrossEntropyLoss", "MSELoss", "BCEWithLogitsLoss", "L1Loss",
     "SmoothL1Loss", "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss",
-    "MarginRankingLoss", "CosineEmbeddingLoss",
+    "MarginRankingLoss", "CosineEmbeddingLoss", "HingeEmbeddingLoss",
+    "PoissonNLLLoss",
 ])
 def test_reduction_reaches_every_loss(loss_type):
     assert _loss({"type": loss_type, "reduction": "sum"}).reduction == "sum"
@@ -197,7 +199,8 @@ def test_pos_weight_rebalances_binary_logits():
 @pytest.mark.parametrize("loss_type", [
     "CrossEntropyLoss", "MSELoss", "BCEWithLogitsLoss", "L1Loss",
     "SmoothL1Loss", "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss",
-    "MarginRankingLoss", "CosineEmbeddingLoss",
+    "MarginRankingLoss", "CosineEmbeddingLoss", "HingeEmbeddingLoss",
+    "PoissonNLLLoss",
 ])
 def test_defaults_reproduce_the_pre_change_loss_exactly(loss_type):
     """An existing graph carries only ``type`` and must be unaffected."""
@@ -242,6 +245,7 @@ def test_every_conditional_param_hides_exactly_where_it_does_not_apply():
         "weight": loss_node._WEIGHT_TYPES,
         "ignore_index": loss_node._IGNORE_INDEX_TYPES,
         "pos_weight": loss_node._POS_WEIGHT_TYPES,
+        "delta": loss_node._DELTA_TYPES,
     }.items():
         assert definitions[param].visible_when == {"type": sorted(applies_to)}, (
             f"{param} is shown for types that cannot take it")
@@ -319,6 +323,9 @@ _TORCH_LOSS_KWARGS = {
     "BCELoss": {"reduce", "reduction", "size_average", "weight"},
     "MarginRankingLoss": {"margin", "reduce", "reduction", "size_average"},
     "CosineEmbeddingLoss": {"margin", "reduce", "reduction", "size_average"},
+    "HingeEmbeddingLoss": {"margin", "reduce", "reduction", "size_average"},
+    "PoissonNLLLoss": {"eps", "full", "log_input", "reduce", "reduction",
+                       "size_average"},
 }
 
 
@@ -343,3 +350,44 @@ def test_no_new_torch_loss_knob_arrives_unnoticed():
         "this torch's loss signatures differ from the recorded ones. For "
         "each added keyword: expose it (a ParamDefinition plus an "
         "applicability set) or record it above as reviewed-and-declined.")
+
+
+# ── round 7: HingeEmbeddingLoss, PoissonNLLLoss, Huber delta ─────────────
+
+
+@pytest.mark.parametrize("shape", [(6,), (3, 4)])
+def test_hinge_embedding_matches_a_hand_computation(shape):
+    torch.manual_seed(0)
+    x = torch.rand(*shape) * 2
+    y = torch.where(torch.rand(*shape) > 0.5, 1.0, -1.0)
+    got = _loss({"type": "HingeEmbeddingLoss"})(x, y)
+    hand = torch.where(y > 0, x, torch.clamp(1.0 - x, min=0)).mean()
+    assert torch.allclose(got, hand)
+
+
+@pytest.mark.parametrize("shape", [(5,), (2, 3)])
+def test_poisson_nll_matches_a_hand_computation(shape):
+    torch.manual_seed(1)
+    log_rate = torch.randn(*shape, requires_grad=True)
+    target = torch.randint(0, 5, shape).float()
+    got = _loss({"type": "PoissonNLLLoss"})(log_rate, target)
+    hand = (torch.exp(log_rate) - target * log_rate).mean()
+    assert torch.allclose(got, hand)
+    got.backward()
+    assert log_rate.grad is not None and torch.isfinite(log_rate.grad).all()
+
+
+def test_huber_delta_reaches_torch():
+    x, y = torch.tensor([0.0, 3.0]), torch.tensor([0.5, 0.0])
+    got = _loss({"type": "HuberLoss", "delta": 2.0})(x, y)
+    # 0.5 * 0.5^2 = 0.125 ; 2 * (3 - 0.5 * 2) = 4 ; mean = 2.0625
+    assert got.item() == pytest.approx(2.0625)
+
+
+def test_huber_delta_must_be_positive():
+    with pytest.raises(ValueError, match="Loss delta"):
+        _loss({"type": "HuberLoss", "delta": 0})
+
+
+def test_a_hidden_delta_leftover_is_ignored():
+    assert isinstance(_loss({"type": "MSELoss", "delta": 0}), nn.MSELoss)
