@@ -1986,6 +1986,21 @@ const zhTW: Record<TranslationKey, string> = {
   // Edge data tooltip
   'edge.viewStats': '查看統計',
   'canvas.wireRefused': '{from} 無法連接到 {to}',
+  'canvas.aria.nodeHelp': '按 Enter 或空白鍵選取節點。按 Delete 刪除，按 Esc 取消。',
+  'canvas.aria.nodeHelpKeyboard': '按 Enter 或空白鍵選取節點，再用方向鍵移動。按 Delete 刪除，按 Esc 取消。',
+  'canvas.aria.nodeMoved': '已將選取的節點往{direction}移動。新位置：x {x}，y {y}',
+  'canvas.aria.dir.up': '上',
+  'canvas.aria.dir.down': '下',
+  'canvas.aria.dir.left': '左',
+  'canvas.aria.dir.right': '右',
+  'canvas.aria.edgeHelp': '按 Enter 或空白鍵選取連線。按 Delete 刪除，按 Esc 取消。',
+  'canvas.aria.controls': '畫布控制',
+  'canvas.aria.zoomIn': '放大',
+  'canvas.aria.zoomOut': '縮小',
+  'canvas.aria.fitView': '讓整張圖符合畫面',
+  'canvas.aria.interactive': '鎖定或解除鎖定畫布',
+  'canvas.aria.minimap': '小地圖',
+  'canvas.aria.handle': '連接埠',
 
   // Shared plots
   'plot.noData': '沒有資料',

@@ -87,6 +87,7 @@ import { rememberViewport, recallViewport } from '../../utils/viewportMemory';
 import { prompt } from '../../utils/dialog';
 import { useNodeDefStore } from '../../store/nodeDefStore';
 import { useI18n } from '../../i18n';
+import { useFlowAriaLabels } from './flowAriaLabels';
 import type { NodeData, OutputSummary } from '../../types';
 import styles from './FlowCanvas.module.css';
 
@@ -305,6 +306,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
   const renameNode = useTabStore((s) => s.renameNode);
   const openNodeDetail = useTabStore((s) => s.openNodeDetail);
   const { t } = useI18n();
+  const flowAriaLabels = useFlowAriaLabels();
   const gridSnapEnabled = useUIStore((s) => s.gridSnapEnabled);
   const setCanvasPanning = useUIStore((s) => s.setCanvasPanning);
   const setNodes = useTabStore((s) => s.setNodes);
@@ -1119,6 +1121,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
       <EdgeLaneProvider edges={activeTab.edges} nodes={activeTab.nodes}>
         <ReactFlow
           id={reactFlowId}
+          ariaLabelConfig={flowAriaLabels}
           nodes={activeTab.nodes}
           edges={activeTab.edges}
           onNodesChange={onNodesChange}

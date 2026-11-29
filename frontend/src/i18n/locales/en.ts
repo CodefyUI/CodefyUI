@@ -2142,6 +2142,21 @@ const en = {
   'edge.viewStats': 'View stats',
   // A data wire released on a port of a type it cannot feed (#685)
   'canvas.wireRefused': '{from} cannot connect to {to}',
+  'canvas.aria.nodeHelp': 'Press Enter or Space to select a node. Press Delete to remove it, or Escape to cancel.',
+  'canvas.aria.nodeHelpKeyboard': 'Press Enter or Space to select a node, then move it with the arrow keys. Press Delete to remove it, or Escape to cancel.',
+  'canvas.aria.nodeMoved': 'Moved the selected node {direction}. New position: x {x}, y {y}',
+  'canvas.aria.dir.up': 'up',
+  'canvas.aria.dir.down': 'down',
+  'canvas.aria.dir.left': 'left',
+  'canvas.aria.dir.right': 'right',
+  'canvas.aria.edgeHelp': 'Press Enter or Space to select a connection. Press Delete to remove it, or Escape to cancel.',
+  'canvas.aria.controls': 'Canvas controls',
+  'canvas.aria.zoomIn': 'Zoom in',
+  'canvas.aria.zoomOut': 'Zoom out',
+  'canvas.aria.fitView': 'Fit the graph to the view',
+  'canvas.aria.interactive': 'Lock or unlock the canvas',
+  'canvas.aria.minimap': 'Minimap',
+  'canvas.aria.handle': 'Port',
 
   // Shared plots
   'plot.noData': 'No data',
