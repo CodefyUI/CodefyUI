@@ -167,7 +167,8 @@ export interface LogEntry {
   /** Set when `kind === 'video'` (#310) — the clip reference to play. */
   video?: LogVideoPayload;
   /**
-   * On a node's error line: the server's plain-language hint
+   * On a node's error line, or a text line carrying a node warning: the
+   * server's plain-language hint
    * (`core/error_hints.py`), drawn under the raw message.
    */
   hint?: ErrorHint;
