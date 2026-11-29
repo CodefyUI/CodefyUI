@@ -306,7 +306,8 @@ def clone(
         if code != 0:
             raise _clone_error(url, ref, stderr)
         code, stderr = _run(
-            [git, "-C", str(dest), "checkout", "--quiet", "--detach", ref, "--"],
+            [git, "-C", str(dest), *_config_args(), "checkout", "--quiet",
+             "--detach", ref, "--"],
             **run)
         if code != 0:
             raise GitError(f"{ref} is not a commit in {url}.", reason="not_found",
@@ -320,8 +321,8 @@ def clone(
          "1", "origin", want_sha], **run)
     if code == 0:
         code, stderr = _run(
-            [git, "-C", str(dest), "checkout", "--quiet", "--detach", want_sha,
-             "--"], **run)
+            [git, "-C", str(dest), *_config_args(), "checkout", "--quiet",
+             "--detach", want_sha, "--"], **run)
     if code != 0:
         raise SourceRefused(
             f"{url}" + (f"@{ref}" if ref else "") + " moved after it was "
