@@ -215,9 +215,12 @@ function Fetch-ReleaseDist {
 # Version characters only, no leading '-' (same rule as install.sh and dev.py).
 function Resolve-ReleaseTag {
     # The pattern lives inside the function so the function stands alone.
-    $validTag = '^[A-Za-z0-9][A-Za-z0-9._+-]*$'
+    # \A and \z, not ^ and $: in .NET, $ also matches before a final newline.
+    $validTag = '\A[A-Za-z0-9][A-Za-z0-9._+-]*\z'
     if ($ReleaseTag -ne 'latest') {
         if ($ReleaseTag -cmatch $validTag) { return $ReleaseTag }
+        # The caller stops on $null; it never falls back to main.
+        Warn "CODEFYUI_RELEASE_TAG has characters a version does not, refused"
         return $null
     }
     try {

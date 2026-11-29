@@ -74,6 +74,23 @@ def test_percent_encoded_tag_from_the_release_page_is_refused(monkeypatch):
     assert dev._resolve_release_tag() is None
 
 
+@pytest.mark.parametrize("encoded", ["1.0.0%0A", "1.0.0%0D%0A", "1.0.0%0Atag=main"])
+def test_encoded_newline_from_the_release_page_is_refused(monkeypatch, encoded):
+    """Percent-decoded, these end in or hold a line break: fullmatch refuses
+    them where a pattern ending in ``$`` would accept a final ``\\n``."""
+    monkeypatch.delenv("CODEFYUI_RELEASE_TAG", raising=False)
+    page = f"https://github.com/CodefyUI/CodefyUI/releases/tag/{encoded}"
+    monkeypatch.setattr(dev, "urlopen", _github(api_tag=None, page_url=page))
+    assert dev._resolve_release_tag() is None
+
+
+@pytest.mark.parametrize("tag", ["1.0.0\n", "1.0.0\ntag=main"])
+def test_api_tag_with_a_newline_is_refused(monkeypatch, tag):
+    monkeypatch.delenv("CODEFYUI_RELEASE_TAG", raising=False)
+    monkeypatch.setattr(dev, "urlopen", _github(api_tag=tag))
+    assert dev._resolve_release_tag() is None
+
+
 def test_explicit_tag_with_shell_characters_is_refused(monkeypatch):
     monkeypatch.setenv("CODEFYUI_RELEASE_TAG", "1.0.0&calc")
     monkeypatch.setattr(dev, "urlopen", _github())

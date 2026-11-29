@@ -141,6 +141,9 @@ resolve_release_tag() {
   if [[ "$RELEASE_TAG" != "latest" ]]; then
     if [[ "$RELEASE_TAG" =~ $valid ]]; then
       echo "$RELEASE_TAG"
+    else
+      # 不採用：呼叫端拿到空字串就停止（不會改裝 main）。
+      warn "CODEFYUI_RELEASE_TAG 含有版本號以外的字元，不予採用 / has characters a version does not, refused" >&2
     fi
     return 0
   fi

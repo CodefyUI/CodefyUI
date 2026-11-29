@@ -407,6 +407,17 @@ _CASES = {
     "api-tag-with-shell-characters": _Case("2.8.8&calc", None, "latest", False, "refused"),
     "explicit-tag-option": _Case(None, None, "--upload-pack=x", False, "refused",
                                  offline=True),
+    # An invalid tag the user named is refused, not traded for main, on the
+    # force-build path too.
+    "explicit-invalid-tag-with-force-build": _Case(None, None, "2.8.7&calc", True, "refused",
+                                                   offline=True),
+    # One trailing LF: in .NET a pattern ending in $ still matches it, so
+    # install.ps1 anchors with \A and \z. A newline in a tag splits a
+    # name=value line wherever the tag is written to one.
+    "explicit-tag-trailing-newline": _Case(None, None, "2.8.7\n", False, "refused",
+                                           offline=True),
+    "page-tag-encoded-trailing-newline": _Case(None, TAG_URL.format("2.8.8%0A"), "latest",
+                                               False, "refused"),
 }
 
 _PS_CASES = {
@@ -541,7 +552,10 @@ function Invoke-WebRequest {
 
 
 def _ps_quote(value: str) -> str:
-    return "'" + value.replace("'", "''") + "'"
+    """A PowerShell string expression for ``value``. A newline is written as
+    "`n", not as a raw line break, which text-mode writes would turn into CRLF."""
+    parts = ["'" + part.replace("'", "''") + "'" for part in value.split("\n")]
+    return "(" + ' + "`n" + '.join(parts) + ")" if len(parts) > 1 else parts[0]
 
 
 def _ps_harness(text: str, case: _Case) -> str:
