@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { act, render, screen, renderHook } from '@testing-library/react';
 import { useI18n } from '../../i18n';
 import { useErrorHintStore } from '../../store/errorHintStore';
-import { hintText, isKnownHint, parseErrorHint } from '../../utils/errorHints';
+import { HINT_SPECS, hintText, isKnownHint, parseErrorHint, renderableHint } from '../../utils/errorHints';
+import en from '../../i18n/locales/en';
+import zhTW from '../../i18n/locales/zh-TW';
 import { ErrorHint } from './ErrorHint';
 import { useErrorHintTitle } from './useErrorHintTitle';
 
@@ -53,6 +55,43 @@ describe('hintText', () => {
     expect(hintText(t, { id: 'linear_in_features', values: { got: 3136 } })).toBeNull();
   });
 
+  it('a class count sent as a string has no max: the short sentence, not "0 to {max}" (review 4)', () => {
+    const got = hintText(t, { id: 'target_out_of_range', values: { target: 12, classes: '10' } });
+    expect(got?.meaning).toBe(t('errorHint.target_out_of_range.meaningShort', { target: 12 }));
+    expect(got?.meaning).not.toMatch(/\{\w+\}/);
+  });
+
+  it('the short sentence too needs its values: nothing at all rather than "{target}"', () => {
+    expect(hintText(t, { id: 'target_out_of_range', values: {} })).toBeNull();
+  });
+
+  it('every sentence uses only values its spec requires, in both languages', () => {
+    const tables = { en, zhTW } as Record<string, Record<string, string>>;
+    const holes = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+    for (const [name, table] of Object.entries(tables)) {
+      for (const [id, spec] of Object.entries(HINT_SPECS)) {
+        const needs = new Set(spec.needs ?? []);
+        for (const key of [spec.meaning, spec.try]) {
+          for (const h of holes(table[key] ?? '')) expect(needs.has(h), `${name} ${key} {${h}}`).toBe(true);
+        }
+        if (spec.meaningShort) {
+          const short = new Set(spec.shortNeeds ?? []);
+          for (const key of [spec.meaningShort, spec.try]) {
+            for (const h of holes(table[key] ?? '')) expect(short.has(h), `${name} ${key} {${h}} (short) ${id}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('a known id that cannot be explained is not renderable, so the old error mapping stays (review 4)', () => {
+    expect(isKnownHint({ id: 'linear_in_features', values: { got: 3136 } })).toBe(true);
+    expect(renderableHint({ id: 'linear_in_features', values: { got: 3136 } })).toBeUndefined();
+    const full = { id: 'linear_in_features', values: { got: 3136, expected: 1024 } };
+    expect(renderableHint(full)).toBe(full);
+    expect(renderableHint({ id: 'nope', values: {} })).toBeUndefined();
+  });
+
   it('parses only well-formed payloads', () => {
     expect(parseErrorHint(undefined)).toBeUndefined();
     expect(parseErrorHint({ values: {} })).toBeUndefined();
@@ -64,14 +103,13 @@ describe('hintText', () => {
 
 describe('useErrorHintTitle', () => {
   it('is the raw error alone without a hint, and raw plus hint with one', () => {
-    const { result, rerender } = renderHook(() => useErrorHintTitle('n1', 'raw message'));
+    const { result } = renderHook(() => useErrorHintTitle('n1', 'raw message'));
     expect(result.current).toBe('raw message');
+    // No rerender(): the hook's own store subscription has to update it.
     act(() => useErrorHintStore.getState().setNodeHint('n1', { id: 'loss_not_finite', values: {} }));
-    rerender();
     expect(result.current?.startsWith('raw message\n\n')).toBe(true);
     expect(result.current).toContain(t('errorHint.loss_not_finite.try'));
     act(() => useErrorHintStore.getState().setNodeHint('n1', undefined));
-    rerender();
     expect(result.current).toBe('raw message');
   });
 });
