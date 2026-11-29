@@ -186,8 +186,14 @@ describe('log cap', () => {
     for (let i = 0; i < LOG_RETAIN + 1_100; i++) useTabStore.getState().addTabLog(id, line(i));
     const dropped = logsOf()[0].dropped!;
     const { container } = render(<ResultsPanel />);
-    expect(container.textContent).toContain(
-      useI18n.getState().t('results.logDropped', { count: dropped }),
-    );
+    const english = useI18n.getState().t('results.logDropped', { count: dropped });
+    expect(container.textContent).toContain(english);
+    // And it follows the UI language: the marker is drawn from `dropped`, not
+    // from its stored English `message`.
+    act(() => useI18n.setState({ locale: 'zh-TW' }));
+    const chinese = useI18n.getState().t('results.logDropped', { count: dropped });
+    expect(chinese).not.toBe(english);
+    expect(container.textContent).toContain(chinese);
+    expect(container.textContent).not.toContain(english);
   });
 });
