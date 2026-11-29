@@ -29,6 +29,7 @@ from __future__ import annotations
 import json
 from typing import Any, Iterable, Mapping
 
+from .error_hints import clip_hint_value
 from .execution_context import (
     ArtifactSignal,
     DroppedSignal,
@@ -144,10 +145,44 @@ def error_fields(
         fields["error_type"] = error_type
     # The plain-language hint (core/error_hints.py): ``{"id", "values"}``.
     # Additive; absent whenever the failure matched no rule.
-    hint = result.get("hint")
-    if isinstance(hint, dict) and isinstance(hint.get("id"), str):
+    hint = bounded_hint(result.get("hint"))
+    if hint is not None:
         fields["hint"] = hint
     return fields
+
+
+#: A hint has one short id and a handful of values (error_hints.py); these
+#: bounds are far above any real one and keep a malformed one small.
+_HINT_ID_MAX_CHARS = 64
+_HINT_MAX_VALUES = 12
+_HINT_KEY_MAX_CHARS = 32
+
+
+def bounded_hint(hint: Any) -> dict[str, Any] | None:
+    """*hint* reduced to ``{"id": str, "values": {str: scalar}}``, or None.
+
+    Applied where the event payload is built, so whatever a classifier (or
+    a node) put under ``hint`` stays a few hundred bytes: a string value is
+    shortened by :func:`error_hints.clip_hint_value`, a value that is not a
+    number or a string is dropped, and so is a hint with no usable id.
+    """
+    if not isinstance(hint, dict):
+        return None
+    hint_id = hint.get("id")
+    if not isinstance(hint_id, str) or not hint_id or len(hint_id) > _HINT_ID_MAX_CHARS:
+        return None
+    values: dict[str, Any] = {}
+    raw = hint.get("values")
+    if isinstance(raw, dict):
+        for key, value in raw.items():
+            if len(values) >= _HINT_MAX_VALUES:
+                break
+            if not isinstance(key, str) or len(key) > _HINT_KEY_MAX_CHARS:
+                continue
+            clipped = clip_hint_value(value)
+            if clipped is not None:
+                values[key] = clipped
+    return {"id": hint_id, "values": values}
 
 
 
@@ -534,9 +569,15 @@ def cap_event_payload(payload: Any, *, cap_bytes: int) -> Any:
         # mapping on it (``errorMessages.ts``). Without it here the marker
         # is the one shape that leaves the UI scanning a traceback that is
         # no longer in the payload.
-        # ``hint`` likewise: an id and a few numbers, never the bulk.
-        for key in ("node_id", "status", "run_id", "reason", "error_type",
-                    "hint"):
+        # ``hint`` likewise, once :func:`bounded_hint` has made it small.
+        for key in ("node_id", "status", "run_id", "reason", "error_type"):
             if key in payload:
                 marker[key] = payload[key]
+        hint = bounded_hint(payload.get("hint"))
+        if hint is not None:
+            marker["hint"] = hint
+            # The marker is the last resort, so it must itself fit; the hint
+            # is the one optional part of it.
+            if json_size(marker) > cap_bytes:
+                del marker["hint"]
     return marker
