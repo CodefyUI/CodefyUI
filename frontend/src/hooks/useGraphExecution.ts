@@ -418,7 +418,7 @@ export function useGraphExecution() {
           // node rather than on every status this node reports.
           if (data.status === 'error') {
             toastMissingPack(data.error, data.error_type);
-            useErrorHintStore.getState().setNodeHint(String(data.node_id), explained);
+            useErrorHintStore.getState().setNodeHint(tabId, String(data.node_id), explained);
           }
 
           // runLog.*: the editor's own line, in the language the UI is in. A

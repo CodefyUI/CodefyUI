@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { act, render, screen, renderHook } from '@testing-library/react';
 import { useI18n } from '../../i18n';
 import { useErrorHintStore } from '../../store/errorHintStore';
+import { useTabStore } from '../../store/tabStore';
 import { HINT_SPECS, hintText, isKnownHint, parseErrorHint, renderableHint } from '../../utils/errorHints';
 import en from '../../i18n/locales/en';
 import zhTW from '../../i18n/locales/zh-TW';
@@ -102,14 +103,23 @@ describe('hintText', () => {
 });
 
 describe('useErrorHintTitle', () => {
+  it('one tab\'s hint does not explain the same node id in another tab (review 4)', () => {
+    useTabStore.setState({ activeTabId: 'tab-b' });
+    const { result } = renderHook(() => useErrorHintTitle('n1', 'raw message'));
+    act(() => useErrorHintStore.getState().setNodeHint('tab-a', 'n1', { id: 'loss_not_finite', values: {} }));
+    expect(result.current).toBe('raw message');
+    act(() => useTabStore.setState({ activeTabId: 'tab-a' }));
+    expect(result.current).toContain(t('errorHint.loss_not_finite.try'));
+  });
+
   it('is the raw error alone without a hint, and raw plus hint with one', () => {
     const { result } = renderHook(() => useErrorHintTitle('n1', 'raw message'));
     expect(result.current).toBe('raw message');
     // No rerender(): the hook's own store subscription has to update it.
-    act(() => useErrorHintStore.getState().setNodeHint('n1', { id: 'loss_not_finite', values: {} }));
+    act(() => useErrorHintStore.getState().setNodeHint(useTabStore.getState().activeTabId, 'n1', { id: 'loss_not_finite', values: {} }));
     expect(result.current?.startsWith('raw message\n\n')).toBe(true);
     expect(result.current).toContain(t('errorHint.loss_not_finite.try'));
-    act(() => useErrorHintStore.getState().setNodeHint('n1', undefined));
+    act(() => useErrorHintStore.getState().setNodeHint(useTabStore.getState().activeTabId, 'n1', undefined));
     expect(result.current).toBe('raw message');
   });
 });
