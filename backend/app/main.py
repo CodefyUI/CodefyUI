@@ -104,6 +104,7 @@ from .core.preset_registry import preset_registry
 from .core.port_stats import worker_stats_key
 from .core.run_output_store import MAX_RUNS as RUN_OUTPUT_STORE_MAX_RUNS, RunOutputStore
 from .core.run_service import RunService
+from .core.security_headers import SecurityHeadersMiddleware
 from .core.ssh_launch import SshLauncher
 from .core.worker_store import WorkerStore
 from .core.workers import WorkerRegistry
@@ -777,6 +778,11 @@ async def host_guard(request: Request, call_next):
         status_code=421,
         content={"detail": "Misdirected Request (Host not allowed)"},
     )
+
+
+# Outermost of all, added last: anti-clickjacking / nosniff / referrer
+# headers on every response, the 421 and 403 refusals above included.
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 @app.exception_handler(RequestBodyTooLarge)
