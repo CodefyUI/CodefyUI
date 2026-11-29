@@ -107,3 +107,41 @@ async def test_an_uncoded_refusal_keeps_its_old_shape(test_client, graphs_dir):
     resp = await test_client.get("/api/examples/load?path=does/not/exist")
     body = resp.json()
     assert isinstance(body["detail"], str)
+
+
+async def test_an_example_that_does_not_exist(test_client):
+    resp = await test_client.get("/api/examples/load?path=No/Such-Example")
+    assert _coded(resp, 404, "example_not_found") == {"path": "No/Such-Example"}
+
+
+async def test_an_example_from_a_plugin_not_installed(test_client):
+    resp = await test_client.get("/api/examples/load?path=plugin:nope/x")
+    assert _coded(resp, 404, "example_plugin_missing") == {"plugin": "nope"}
+
+
+class _FakeService:
+    def __init__(self, exc=None):
+        self.exc = exc
+
+    async def submit(self, graph, **kwargs):
+        from app.core.run_service import normalize_graph
+        if self.exc is not None:
+            raise self.exc
+        normalize_graph(graph)
+
+
+async def test_rest_submit_of_an_empty_graph(test_client, monkeypatch):
+    from app.api import routes_runs
+    monkeypatch.setattr(routes_runs, "_get_service", lambda request: _FakeService())
+    resp = await test_client.post("/api/runs", json={"graph": {"nodes": [], "edges": []}})
+    assert _coded(resp, 400, "graph_empty") == {}
+
+
+async def test_rest_submit_refused_by_the_cap(test_client, monkeypatch):
+    from app.api import routes_runs
+    from app.core.run_service import RunServiceUnavailable
+    exc = RunServiceUnavailable("text", code="run_limit_reached", running=2, limit=2)
+    monkeypatch.setattr(routes_runs, "_get_service", lambda request: _FakeService(exc))
+    resp = await test_client.post(
+        "/api/runs", json={"graph": {"nodes": [{"id": "a", "type": "X"}], "edges": []}})
+    assert _coded(resp, 503, "run_limit_reached") == {"running": 2, "limit": 2}

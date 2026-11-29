@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from ..config import settings
 from ..core import plugin_loader
+from ..core.coded_http import CodedHTTPException
 from ..core.data_paths import lookup_exists, resolve_under
 from ..core.graph_engine import is_note_node
 from ..core.example_tags import DECLARABLE_MAIN_TAGS, MAIN_TAG_RANK, MAIN_TAGS, resolve_gallery, sort_key
@@ -208,12 +209,14 @@ def _read_example(resolved: Path, path: str) -> dict:
     ``exists()``, and a folder named ``graph.json`` IsADirectoryError, both
     500s on this open GET), 422 when it is not a JSON graph."""
     if not lookup_exists(resolved) or not resolved.is_file():
-        raise HTTPException(status_code=404, detail=f"Example not found: {path}")
+        raise CodedHTTPException(404, f"Example not found: {path}",
+                                 code="example_not_found", path=path)
     try:
         return json.loads(resolved.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, ValueError):
-        raise HTTPException(status_code=422,
-                            detail=f"Example is not a readable graph: {path}") from None
+        raise CodedHTTPException(
+            422, f"Example is not a readable graph: {path}",
+            code="example_unreadable", path=path) from None
 
 
 @router.get("/load")
@@ -232,7 +235,8 @@ async def load_example(path: str = Query(..., description="Relative path to the 
                 examples_root = plugin_dir / "examples"
                 resolved = _safe_resolve_under(examples_root, f"{rest}/graph.json")
                 return _read_example(resolved, path)
-        raise HTTPException(status_code=404, detail=f"Plugin '{plugin_id}' not installed")
+        raise CodedHTTPException(404, f"Plugin '{plugin_id}' not installed",
+                                 code="example_plugin_missing", plugin=plugin_id)
 
     resolved = _safe_resolve_under(settings.EXAMPLES_DIR, f"{path}/graph.json")
     return _read_example(resolved, path)
