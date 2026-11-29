@@ -991,6 +991,11 @@ const en = {
   // Refused submit (#123). NOT a failure: nothing started, and the run this
   // tab is already following keeps going.
   'execution.rejected': 'This run was not started — the server is already busy with this tab\'s run. It is still going; wait for it to finish or press Stop.',
+  'execution.refusal.runLimitReached': 'This run was not started. {running} runs are already going, and this server runs at most {limit} at once. Wait for one to finish, or stop one, then run again. (Whoever runs the server can raise the limit with CODEFYUI_RUN_INTERACTIVE_MAX_CONCURRENT.)',
+  'execution.refusal.sessionBusy': 'This run was not started. This tab already has a run going. Wait for it to finish, or press Stop, then run again.',
+  'execution.refusal.projectSwitching': 'This run was not started. CodefyUI is switching to another project. Run again in a moment.',
+  'execution.refusal.serverShuttingDown': 'This run was not started. The server is shutting down. Start the server again, then run.',
+  'execution.refusal.graphEmpty': 'The canvas has no nodes, so there is nothing to run. Add a node, or open an example.',
 
   // Run log status lines (UI-generated). What a node prints is not here: it
   // is the graph's own output, the text the exported script prints too.

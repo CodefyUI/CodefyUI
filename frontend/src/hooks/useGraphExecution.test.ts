@@ -1903,6 +1903,44 @@ describe('useGraphExecution - a run the server has ended (#552)', () => {
     expect(tabById('t1').logs.some((l: any) => l.type === 'error')).toBe(false);
   });
 
+  it('says a coded refusal in the active language, toast and log alike', async () => {
+    useI18n.setState({ locale: 'zh-TW' });
+    const ws = tabById('t1').ws as FakeWs;
+    const { result } = renderHook(() => useGraphExecution());
+    await act(async () => {
+      await result.current.execute();
+    });
+
+    act(() => ws.emit('execution_error', {
+      error: CAP_REFUSAL, rejected: true, run_id: null,
+      code: 'run_limit_reached', params: { running: 2, limit: 2 },
+    }));
+
+    const worded = useI18n.getState().t('execution.refusal.runLimitReached', { running: 2, limit: 2 });
+    expect(worded).toContain('2');
+    expect(worded).not.toContain('interactive run(s)');
+    expect(tabById('t1').status).toBe('idle');
+    expect(toastsSaying(worded)).toHaveLength(1);
+    expect(lastLog().message).toBe(worded);
+    useI18n.setState({ locale: 'en' });
+  });
+
+  it('shows the server sentence for a refusal code this build does not know', async () => {
+    const ws = tabById('t1').ws as FakeWs;
+    const { result } = renderHook(() => useGraphExecution());
+    await act(async () => {
+      await result.current.execute();
+    });
+
+    act(() => ws.emit('execution_error', {
+      error: CAP_REFUSAL, rejected: true, run_id: null,
+      code: 'a_code_from_a_newer_server', params: {},
+    }));
+
+    expect(toastsSaying(NOT_STARTED)).toHaveLength(1);
+    expect(lastLog().message).toBe(`${NOT_STARTED} (${CAP_REFUSAL})`);
+  });
+
   it('leaves Running when a socket that never ran anything is refused', async () => {
     const ws = tabById('t1').ws as FakeWs;
     const { result } = renderHook(() => useGraphExecution());

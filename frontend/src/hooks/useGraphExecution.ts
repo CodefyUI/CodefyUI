@@ -26,7 +26,7 @@ import { isKnownHint, parseErrorHint } from '../utils/errorHints';
 import { useErrorHintStore } from '../store/errorHintStore';
 import { dismissValidationToasts, issuesFromErrors, showValidationError, showValidationIssues } from '../utils/validationToasts';
 import { useI18n } from '../i18n';
-import { codedMessage, workerMessageText } from '../utils/runReasons';
+import { codedMessage, runRefusalText, workerMessageText } from '../utils/runReasons';
 import {
   MESSAGE_TOO_BIG_EVENT,
   RECONNECTED_EVENT,
@@ -626,10 +626,17 @@ export function useGraphExecution() {
             typeof data.run_id === 'string' && data.run_id ? data.run_id : null;
           const notStarted = tab?.status === 'running' && !tab.lastRunId
             && (attachedTo === null || closedRuns.has(attachedTo));
-          const message = useI18n.getState().t(
-            notStarted ? 'status.runNotStarted' : 'execution.rejected');
+          const { t: tr } = useI18n.getState();
+          // A refusal with a code this build knows says why, in the user's
+          // language; otherwise the general sentence, with the server's
+          // English after it in the log.
+          const coded = runRefusalText(codedMessage(data), tr);
+          const message = coded
+            ?? tr(notStarted ? 'status.runNotStarted' : 'execution.rejected');
           useToastStore.getState().addToast(message, 'warning');
-          store.addTabLog(tabId, { message: `${message} (${data.error})`, type: 'info' });
+          store.addTabLog(tabId, {
+            message: coded ?? `${message} (${data.error})`, type: 'info',
+          });
           if (notStarted) store.setTabStatus(tabId, 'idle');
           return;
         }
@@ -638,7 +645,8 @@ export function useGraphExecution() {
         // A worker's error carries a code (#841): worded here as the Runs
         // panel words it, so the two views of one run agree.
         const { t } = useI18n.getState();
-        const error = workerMessageText(data.error, codedMessage(data), t);
+        const error = runRefusalText(codedMessage(data), t)
+          ?? workerMessageText(data.error, codedMessage(data), t);
         store.addTabLog(tabId, { message: t('runLog.error', { error }), type: 'error' });
         // A fail-fast run re-raises the node's exception, so a missing pack
         // reaches the client here too — untyped, which is why the message

@@ -321,3 +321,34 @@ export function workerMessageText(message: string, coded: CodedMessage | undefin
   return (coded.code.startsWith('device_fallback') ? fromDeviceCode(coded, t) : fromWorkerCode(coded, t))
     || message;
 }
+
+/**
+ * A refused run's reason (an `execution_error` the server sends with a
+ * `code` and `params`, built by `backend/app/core/run_service.py`
+ * `refusal_fields`), in the active language; null for a refusal without a
+ * code, one this build does not know, or one missing a value its sentence
+ * needs, so the caller can show the server's English instead.
+ */
+export function runRefusalText(coded: CodedMessage | undefined, t: Translate): string | null {
+  if (!coded) return null;
+  const { params } = coded;
+  switch (coded.code) {
+    case 'run_limit_reached': {
+      const running = count(params.running);
+      const limit = count(params.limit);
+      return running === null || limit === null
+        ? null
+        : t('execution.refusal.runLimitReached', { running, limit });
+    }
+    case 'session_busy':
+      return t('execution.refusal.sessionBusy');
+    case 'project_switching':
+      return t('execution.refusal.projectSwitching');
+    case 'server_shutting_down':
+      return t('execution.refusal.serverShuttingDown');
+    case 'graph_empty':
+      return t('execution.refusal.graphEmpty');
+    default:
+      return null;
+  }
+}

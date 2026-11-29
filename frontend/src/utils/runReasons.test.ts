@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useI18n } from '../i18n';
-import { codedMessage, queueReasonText, workerMessageText } from './runReasons';
+import en from '../i18n/locales/en';
+import zhTW from '../i18n/locales/zh-TW';
+import { codedMessage, queueReasonText, runRefusalText, workerMessageText } from './runReasons';
 
 const t = (key: Parameters<ReturnType<typeof useI18n.getState>['t']>[0], vars?: Record<string, string | number>) =>
   useI18n.getState().t(key, vars);
@@ -339,5 +341,45 @@ describe('codedMessage', () => {
     expect(codedMessage({ code: '', params: {} })).toBeUndefined();
     expect(codedMessage({ code: 'worker_removed' })).toBeUndefined();
     expect(codedMessage({ code: 'worker_removed', params: [] })).toBeUndefined();
+  });
+});
+
+describe('runRefusalText', () => {
+  const CODES: [string, Record<string, unknown>, string][] = [
+    ['run_limit_reached', { running: 3, limit: 2 }, 'execution.refusal.runLimitReached'],
+    ['session_busy', { run: 'run-1' }, 'execution.refusal.sessionBusy'],
+    ['project_switching', {}, 'execution.refusal.projectSwitching'],
+    ['server_shutting_down', {}, 'execution.refusal.serverShuttingDown'],
+    ['graph_empty', {}, 'execution.refusal.graphEmpty'],
+  ];
+
+  it.each(CODES)('words %s in both languages', (code, params, key) => {
+    const enText = (en as Record<string, string>)[key];
+    const zhText = (zhTW as Record<string, string>)[key];
+    expect(enText).toBeTruthy();
+    expect(zhText).toBeTruthy();
+    expect(zhText).not.toBe(enText);
+    for (const locale of ['en', 'zh-TW'] as const) {
+      useI18n.setState({ locale });
+      const worded = runRefusalText({ code, params }, t);
+      expect(worded).toBe(t(key as Parameters<typeof t>[0], params as Record<string, number>));
+      expect(worded).not.toMatch(/\{\w+\}/);
+    }
+  });
+
+  it('renders the cap and the count of running runs', () => {
+    useI18n.setState({ locale: 'zh-TW' });
+    const worded = runRefusalText({ code: 'run_limit_reached', params: { running: 3, limit: 2 } }, t)!;
+    expect(worded).toContain('3');
+    expect(worded).toContain('2');
+    // The setting is named for whoever runs the server, after what the student can do.
+    expect(worded.indexOf('CODEFYUI_RUN_INTERACTIVE_MAX_CONCURRENT'))
+      .toBeGreaterThan(worded.indexOf('停止'));
+  });
+
+  it('gives null for no code, an unknown code, or a missing value, so the caller shows the server sentence', () => {
+    expect(runRefusalText(undefined, t)).toBeNull();
+    expect(runRefusalText({ code: 'from_a_newer_server', params: {} }, t)).toBeNull();
+    expect(runRefusalText({ code: 'run_limit_reached', params: { running: 2 } }, t)).toBeNull();
   });
 });
