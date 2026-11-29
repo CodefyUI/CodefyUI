@@ -2299,6 +2299,9 @@ const zhTW: NodeTranslations = {
   },
   Argmin: {
     description: '沿指定維度取最小值的索引',
+    details:
+      '包裝 `torch.argmin(tensor, dim, keepdim)`。輸出是 int64 張量，記錄沿 `dim` 的位置；最小值出現不只一次時，回傳第一個位置。' +
+      '該維會從形狀中移除，開啟 keepdim 時保留為長度 1。不可微分。要同時取得數值請用 Min。',
     params: {
       dim: '沿哪一維取 argmin。分割輸出 (N,C,H,W) 取類別用 dim=1。',
       keepdim: '是否保留被取的那一維（長度變 1）。',
@@ -2307,7 +2310,7 @@ const zhTW: NodeTranslations = {
       tensor: '輸入張量（通常是 logits）。',
     },
     outputs: {
-      tensor: 'argmin 後的索引張量（少掉被取的那一維）。',
+      tensor: 'int64 的 argmin 索引；被取的那一維會移除（開啟 keepdim 時保留為長度 1）。',
     },
   },
   Compare: {

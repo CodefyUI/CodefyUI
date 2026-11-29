@@ -372,3 +372,19 @@ def test_all_any_output_is_bool_for_every_dtype(module, cls, dtype, dim):
     reference = getattr(torch, "all" if cls == "AllNode" else "any")
     dims = tuple(int(d) for d in dim.split(",")) if dim else (0, 1)
     assert out.tolist() == reference(x.bool(), dim=dims).tolist()
+
+
+# ── Bool and int params go through the shared parsers ────────────────
+
+
+def test_argmin_reads_keepdim_false_as_false_and_refuses_a_fractional_dim():
+    node = _node("argmin_node", "ArgminNode")
+    assert node.execute({"tensor": torch.ones(1, 2)}, {"dim": -1, "keepdim": "false"})["tensor"].shape == (1,)
+    with pytest.raises(ValueError, match="whole number"):
+        node.execute({"tensor": torch.ones(1, 2)}, {"dim": 0.5, "keepdim": False})
+
+
+@pytest.mark.parametrize("module,cls", [("std_node", "StdNode"), ("var_node", "VarNode")])
+def test_std_var_read_unbiased_false_as_population(module, cls):
+    out = _node(module, cls).execute({"tensor": torch.tensor([1.0])}, {"dim": "", "unbiased": "false"})["tensor"]
+    assert out.item() == 0.0

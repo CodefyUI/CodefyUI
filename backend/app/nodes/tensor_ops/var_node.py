@@ -39,14 +39,14 @@ class VarNode(BaseNode):
 
         import torch
 
-        from ...core.param_values import int_param
+        from ...core.param_values import bool_param, int_param
 
         tensor = as_tensor(inputs["tensor"], name="tensor", node="Var")
         dims, keepdim = read_dims(params, node="Var")
         check_dims(tensor, dims, node="Var")
         if "correction" not in params and "unbiased" in params:
             # torch's older spelling: unbiased=True is correction 1.
-            correction = 1 if bool(params["unbiased"]) else 0
+            correction = 1 if bool_param(params, "unbiased", node="Var", default=True) else 0
         else:
             correction = int_param(params, "correction", node="Var", default=1, min_value=0)
         tensor = to_float(tensor)
