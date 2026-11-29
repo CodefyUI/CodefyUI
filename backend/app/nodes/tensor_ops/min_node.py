@@ -8,7 +8,7 @@ from ._reduce import check_dims, dim_params, read_dims, reduce_inputs
 class MinNode(BaseNode):
     NODE_NAME = "Min"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "The smallest value of a tensor, and where it is, over a dimension"
+    DESCRIPTION = "Smallest value over a dimension, and its index"
     DETAILS = (
         "With one dim this wraps `torch.min(tensor, dim, keepdim)` and fills both ports: "
         "`tensor` holds the smallest values and `indices` their positions along dim (the same "

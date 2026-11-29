@@ -6,7 +6,7 @@ from ...core.node_base import BaseNode, DataType, ParamDefinition, PortDefinitio
 class WhereNode(BaseNode):
     NODE_NAME = "Where"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "Pick from a where the condition is true, from b elsewhere"
+    DESCRIPTION = "Take a where the condition is true, b elsewhere"
     DETAILS = (
         "Wraps `torch.where(condition, a, b)`. condition, a and b broadcast together as in "
         "torch, so the output has their broadcast shape and the promoted dtype of a and b. "

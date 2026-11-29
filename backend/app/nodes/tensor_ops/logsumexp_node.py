@@ -8,7 +8,7 @@ from ._reduce import all_dims, check_dims, dim_params, read_dims, reduce_inputs,
 class LogSumExpNode(BaseNode):
     NODE_NAME = "LogSumExp"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "log(sum(exp(x))) over the dims, computed without overflow"
+    DESCRIPTION = "log(sum(exp(x))) over the dims, without overflow"
     DETAILS = "Wraps `torch.logsumexp(tensor, dim, keepdim)`, which subtracts the maximum first so large inputs do not overflow. Integer and bool input is promoted to float32. A blank dim reduces every element."
     KEYWORDS = ("torch.logsumexp", "logsumexp", "log sum exp", "softmax denominator", "對數和指數")
 

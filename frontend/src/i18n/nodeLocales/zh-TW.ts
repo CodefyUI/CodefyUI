@@ -1356,6 +1356,403 @@ const zhTW: NodeTranslations = {
       tensor: 'argmax 後的索引張量（少掉被取的那一維）。',
     },
   },
+  Subtract: {
+    description: '兩個張量逐元素相減，支援廣播',
+    details: '包裝 torch.sub(a, b, alpha=alpha)：計算 a - alpha * b。兩個形狀依 torch 規則廣播，輸出為廣播後的形狀。',
+    params: {
+      alpha: 'tensor_b 的倍數：a - alpha * b',
+    },
+    inputs: {
+      tensor_a: '第一個張量',
+      tensor_b: '第二個張量',
+    },
+    outputs: {
+      tensor: 'a - b 的結果',
+    },
+  },
+  Divide: {
+    description: '兩個張量逐元素相除 a / b，支援廣播',
+    details: '包裝 torch.div(a, b, rounding_mode=...)。rounding_mode 為 none 時是真除法，結果一定是浮點數，兩個整數張量也一樣（7 / 2 = 3.5）。floor 向下取整（同 Python 的 //），trunc 向零取整，兩者對整數輸入維持整數型別。形狀依 torch 規則廣播。floor 或 trunc 模式下整數除以零會報錯。',
+    params: {
+      rounding_mode: 'none：真除法；floor：向下取整（//）；trunc：向零取整',
+    },
+    inputs: {
+      tensor_a: '第一個張量',
+      tensor_b: '第二個張量',
+    },
+    outputs: {
+      tensor: 'a / b 的結果',
+    },
+  },
+  Power: {
+    description: '把每個元素取次方',
+    details: '包裝 torch.pow(tensor, exponent)。有接 exponent 輸入時用它（可與底數廣播的張量，逐元素）；沒接時用 exponent 參數，所有元素同一個指數。輸出為廣播後的形狀。整數底數配上小數或負數指數時改以 float32 計算，因為 torch 不接受整數的負整數次方。',
+    params: {
+      exponent: '沒有接 exponent 輸入時使用的指數',
+    },
+    inputs: {
+      tensor: '底數張量',
+      exponent: '指數張量（選用；接上後取代 exponent 參數）',
+    },
+    outputs: {
+      tensor: 'tensor 的 exponent 次方',
+    },
+  },
+  Maximum: {
+    description: '兩個張量逐元素取較大者',
+    details: '包裝 torch.maximum(a, b)：每個位置取兩個輸入中較大的值（有 NaN 時結果為 NaN）。形狀依 torch 規則廣播。要找單一張量內的最大值請用 Max 縮減節點。',
+    inputs: {
+      tensor_a: '第一個張量',
+      tensor_b: '第二個張量',
+    },
+    outputs: {
+      tensor: '逐元素最大值',
+    },
+  },
+  Minimum: {
+    description: '兩個張量逐元素取較小者',
+    details: '包裝 torch.minimum(a, b)：每個位置取兩個輸入中較小的值（有 NaN 時結果為 NaN）。形狀依 torch 規則廣播。',
+    inputs: {
+      tensor_a: '第一個張量',
+      tensor_b: '第二個張量',
+    },
+    outputs: {
+      tensor: '逐元素最小值',
+    },
+  },
+  Remainder: {
+    description: 'a 除以 b 的逐元素餘數（同 Python 的 %）',
+    details: '包裝 torch.remainder(a, b)：結果的正負號跟 b 相同，與 Python 的 % 一致（要 C 語言式的正負號，請在 PythonScript 節點用 torch.fmod）。形狀依 torch 規則廣播。整數輸入得到整數結果；整數除以零會報錯。',
+    inputs: {
+      tensor_a: '第一個張量',
+      tensor_b: '第二個張量',
+    },
+    outputs: {
+      tensor: 'a mod b',
+    },
+  },
+  MathFunction: {
+    description: '逐元素套用 sqrt、exp、log、sin 等函數',
+    details: '呼叫 op 指定的 torch 函數（torch.sqrt、torch.exp、torch.log、torch.sin、torch.erf……）逐元素計算，輸出形狀與輸入相同。abs、neg、sign、square、floor、ceil、round 維持整數型別；其餘函數會把整數與布林輸入轉成 float32。超出定義域時依 torch 行為：負數的 sqrt 與 log 得到 NaN，log(0) 得到 -inf。',
+    params: {
+      op: '要逐元素套用的函數',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '每個元素套用 op 後的結果',
+    },
+  },
+  Sqrt: {
+    description: '每個元素的平方根',
+    details: '包裝 torch.sqrt：輸出形狀與輸入相同；整數輸入轉成 float32，負數元素得到 NaN。',
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '每個元素的平方根',
+    },
+  },
+  Exp: {
+    description: 'e 的每個元素次方',
+    details: '包裝 torch.exp：輸出形狀與輸入相同；整數輸入轉成 float32。float32 下輸入超過約 88 會溢位成 inf。',
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '每個元素的 exp',
+    },
+  },
+  Log: {
+    description: '每個元素的自然對數',
+    details: '包裝 torch.log（以 e 為底）：輸出形狀與輸入相同；整數輸入轉成 float32。log(0) 為 -inf，負數元素得到 NaN。log2、log10、log1p 在 MathFunction 節點裡。',
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '每個元素的 log',
+    },
+  },
+  Abs: {
+    description: '每個元素的絕對值',
+    details: '包裝 torch.abs：輸出形狀與型別與輸入相同（整數維持整數；布林轉成 float32）。',
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '每個元素的 abs',
+    },
+  },
+  Clamp: {
+    description: '把每個元素限制在 [min, max] 範圍內',
+    details: '包裝 torch.clamp(tensor, min, max)。上下界都可以不設：關掉 use_min 或 use_max 就不限制那一側（只開 use_min 且 min=0 就像 ReLU）。輸出形狀與型別與輸入相同。min 大於 max 時所有元素都會變成 max，與 torch 相同。',
+    params: {
+      use_min: '套用下界',
+      min: '下界',
+      use_max: '套用上界',
+      max: '上界',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '限制範圍後的張量',
+    },
+  },
+  Sum: {
+    description: '沿一或多個維度加總張量',
+    details: '包裝 torch.sum(tensor, dim, keepdim)。指定的維度會被移除（keepdim 時保留成長度 1）；dim 留空則把所有元素加總成純量。布林與整數輸入加總為 int64，與 torch 相同。',
+    params: {
+      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則加總所有元素',
+      keepdim: '是否保留被縮減的維度',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '加總後的張量',
+    },
+  },
+  Prod: {
+    description: '沿一或多個維度把元素連乘',
+    details: '包裝 torch.prod(tensor, dim, keepdim)，指定多個維度時逐一縮減。dim 留空則把所有元素連乘成純量。布林與整數輸入得到 int64，與 torch 相同。',
+    params: {
+      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則連乘所有元素',
+      keepdim: '是否保留被縮減的維度',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '乘積張量',
+    },
+  },
+  Any: {
+    description: '沿指定維度只要有一個元素為真（非零）就是 True',
+    details: '包裝 torch.any(tensor, dim, keepdim)。接受任何型別（非零視為真），輸出一定是布林張量。dim 留空則檢查所有元素。',
+    params: {
+      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則檢查所有元素',
+      keepdim: '是否保留被縮減的維度',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '布林張量',
+    },
+  },
+  All: {
+    description: '沿指定維度所有元素都為真（非零）才是 True',
+    details: '包裝 torch.all(tensor, dim, keepdim)。接受任何型別（非零視為真），輸出一定是布林張量。dim 留空則檢查所有元素。',
+    params: {
+      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則檢查所有元素',
+      keepdim: '是否保留被縮減的維度',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '布林張量',
+    },
+  },
+  LogSumExp: {
+    description: '沿維度算 log(sum(exp(x)))，不溢位',
+    details: '包裝 torch.logsumexp(tensor, dim, keepdim)，會先減去最大值，大數值輸入也不會溢位。整數與布林輸入轉成 float32。dim 留空則縮減所有元素。',
+    params: {
+      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則縮減所有元素',
+      keepdim: '是否保留被縮減的維度',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '縮減後的張量',
+    },
+  },
+  Max: {
+    description: '沿指定維度取最大值，以及它的位置',
+    details: '只指定一個 dim 時包裝 torch.max(tensor, dim, keepdim)，兩個輸出埠都有值：tensor 是最大值，indices 是它們在該維度上的位置（與 Argmax 相同）。指定多個 dim 時包裝 torch.amax，indices 為空（None）。dim 留空則對所有元素取最大值，indices 是攤平後的位置。布林與整數輸入維持原型別。兩個張量逐元素比較請用 Maximum。',
+    params: {
+      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則取最大值於所有元素',
+      keepdim: '是否保留被縮減的維度',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '最大值',
+      indices: '最大值的位置（指定多個 dim 時為 None）',
+    },
+  },
+  Min: {
+    description: '沿指定維度取最小值，以及它的位置',
+    details: '只指定一個 dim 時包裝 torch.min(tensor, dim, keepdim)，兩個輸出埠都有值：tensor 是最小值，indices 是它們在該維度上的位置（與 Argmin 相同）。指定多個 dim 時包裝 torch.amin，indices 為空（None）。dim 留空則對所有元素取最小值，indices 是攤平後的位置。布林與整數輸入維持原型別。兩個張量逐元素比較請用 Minimum。',
+    params: {
+      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則取最小值於所有元素',
+      keepdim: '是否保留被縮減的維度',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '最小值',
+      indices: '最小值的位置（指定多個 dim 時為 None）',
+    },
+  },
+  Std: {
+    description: '沿一或多個維度計算標準差',
+    details: '包裝 torch.std(tensor, dim, correction, keepdim)。離均差平方和除以 N - correction：correction 為 1（預設）是不偏的樣本標準差，0 是母體標準差（TensorStats 報的是母體）。指定的維度會被移除（keepdim 時保留成長度 1）；dim 留空則縮減所有元素。整數與布林輸入轉成 float32。每個切片的元素數不到 correction + 1 時直接報錯，而不是回傳 NaN。',
+    params: {
+      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則縮減所有元素',
+      keepdim: '是否保留被縮減的維度',
+      correction: '除以 N - correction：1 為不偏（樣本），0 為母體',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '標準差',
+    },
+  },
+  Var: {
+    description: '沿一或多個維度計算變異數',
+    details: '包裝 torch.var(tensor, dim, correction, keepdim)。離均差平方和除以 N - correction：correction 為 1（預設）是不偏的樣本變異數，0 是母體變異數（TensorStats 報的是母體）。指定的維度會被移除（keepdim 時保留成長度 1）；dim 留空則縮減所有元素。整數與布林輸入轉成 float32。每個切片的元素數不到 correction + 1 時直接報錯，而不是回傳 NaN。',
+    params: {
+      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則縮減所有元素',
+      keepdim: '是否保留被縮減的維度',
+      correction: '除以 N - correction：1 為不偏（樣本），0 為母體',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '變異數',
+    },
+  },
+  CumSum: {
+    description: '沿指定維度做累加',
+    details: '包裝 torch.cumsum(tensor, dim)：第 i 個元素是該維度上第 0 到第 i 個元素的總和。輸出形狀與輸入相同。布林與整數輸入得到 int64，與 torch 相同。',
+    params: {
+      dim: '沿哪一維累積',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '累加結果，形狀與輸入相同',
+    },
+  },
+  CumProd: {
+    description: '沿指定維度做累乘',
+    details: '包裝 torch.cumprod(tensor, dim)：第 i 個元素是該維度上第 0 到第 i 個元素的乘積。輸出形狀與輸入相同。布林與整數輸入得到 int64，與 torch 相同。',
+    params: {
+      dim: '沿哪一維累積',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '累乘結果，形狀與輸入相同',
+    },
+  },
+  Argmin: {
+    description: '沿指定維度取最小值的索引',
+    params: {
+      dim: '沿哪一維取 argmin。分割輸出 (N,C,H,W) 取類別用 dim=1。',
+      keepdim: '是否保留被取的那一維（長度變 1）。',
+    },
+    inputs: {
+      tensor: '輸入張量（通常是 logits）。',
+    },
+    outputs: {
+      tensor: 'argmin 後的索引張量（少掉被取的那一維）。',
+    },
+  },
+  Compare: {
+    description: '逐元素比較（==、>、<……），得到布林遮罩',
+    details: '包裝 torch.eq、torch.ne、torch.gt、torch.ge、torch.lt 或 torch.le。有接 tensor_b 時以它為右側（形狀依 torch 規則廣播），否則用 value 參數這一個數字。輸出一定是廣播後形狀的布林張量，可接到 Where、MaskedFill 或 Any/All。不可微分。',
+    params: {
+      op: 'eq ==、ne !=、gt >、ge >=、lt <、le <=',
+      value: '沒有接 tensor_b 時使用的右側數值',
+    },
+    inputs: {
+      tensor_a: '左側',
+      tensor_b: '右側（選用；接上後取代 value 參數）',
+    },
+    outputs: {
+      tensor: '布林遮罩',
+    },
+  },
+  Where: {
+    description: '條件為真處取 a，其餘取 b',
+    details: '包裝 torch.where(condition, a, b)。condition、a、b 依 torch 規則一起廣播，輸出為廣播後的形狀，型別為 a 與 b 提升後的型別。非布林的 condition 以非零為真。梯度會流向 a 與 b。',
+    inputs: {
+      condition: '布林遮罩（非零為真）',
+      tensor_a: '條件為真時取的值',
+      tensor_b: '條件為假時取的值',
+    },
+    outputs: {
+      tensor: '選出的值',
+    },
+  },
+  LogicalOp: {
+    description: '用 and、or、xor、not 組合布林遮罩',
+    details: '包裝 torch.logical_and、torch.logical_or、torch.logical_xor 與 torch.logical_not。接受任何型別（非零為真），輸出一定是布林張量。兩個形狀依 torch 規則廣播；not 只用 tensor_a。',
+    params: {
+      op: 'and、or、xor（兩個輸入）或 not（只用 tensor_a）',
+    },
+    inputs: {
+      tensor_a: '第一個遮罩',
+      tensor_b: '第二個遮罩（not 不需要）',
+    },
+    outputs: {
+      tensor: '布林遮罩',
+    },
+  },
+  IsFinite: {
+    description: '標出哪些元素是有限值、NaN 或無限大',
+    details: '依 check 包裝 torch.isfinite、torch.isnan 或 torch.isinf，輸出與輸入同形狀的布林張量。整數與布林張量永遠是有限值。接上 Any 可以檢查 loss 是否變成 NaN。',
+    params: {
+      check: 'finite：不是 NaN 也不是 inf；nan：是 NaN；inf：是 +inf 或 -inf',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '布林遮罩',
+    },
+  },
+  NanToNum: {
+    description: '把 NaN 與無限大換成一般數字',
+    details: '包裝 torch.nan_to_num(tensor, nan, posinf, neginf)。NaN 換成 nan；開啟對應開關時 +inf 與 -inf 換成 posinf 與 neginf，否則換成該型別的最大與最小有限值，與 torch 相同。輸出形狀與型別與輸入相同；未被替換的元素梯度照常流動。',
+    params: {
+      nan: '取代 NaN 的值',
+      use_posinf: '以 posinf 取代 +inf（關閉時用型別的最大值）',
+      posinf: '取代 +inf 的值',
+      use_neginf: '以 neginf 取代 -inf（關閉時用型別的最小值）',
+      neginf: '取代 -inf 的值',
+    },
+    inputs: {
+      tensor: '輸入張量',
+    },
+    outputs: {
+      tensor: '沒有 NaN 與 inf 的張量',
+    },
+  },
+  LogSoftmax: {
+    description: '沿指定維度計算 softmax 機率的對數，數值穩定',
+    details: '包裝 torch.nn.functional.log_softmax：$x_i - \\log \\sum_j e^{x_j}$，會先減去最大值避免溢位。比 Softmax 後接 Log 更精確，也是 NLLLoss 要的輸入。輸出形狀與輸入相同；整數輸入轉成 float32。',
+    params: {
+      dim: '要套用 LogSoftmax 的維度',
+    },
+    inputs: {
+      tensor: '輸入張量（logits）',
+    },
+    outputs: {
+      tensor: '對數機率',
+    },
+  },
   ScalarMultiply: {
     description: '把張量的每個元素乘上一個常數',
   },

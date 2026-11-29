@@ -6,7 +6,7 @@ from ...core.node_base import BaseNode, DataType, ParamDefinition, ParamType, Po
 class LogSoftmaxNode(BaseNode):
     NODE_NAME = "LogSoftmax"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "Log of the softmax probabilities over a dimension, computed stably"
+    DESCRIPTION = "Log of softmax probabilities over a dimension"
     DETAILS = (
         "Wraps `torch.nn.functional.log_softmax`: $x_i - \\log \\sum_j e^{x_j}$, with the "
         "maximum subtracted first so large scores do not overflow. More accurate than "

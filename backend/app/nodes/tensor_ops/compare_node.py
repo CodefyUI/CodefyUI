@@ -8,7 +8,7 @@ _OPS = {"eq": "eq", "ne": "ne", "gt": "gt", "ge": "ge", "lt": "lt", "le": "le"}
 class CompareNode(BaseNode):
     NODE_NAME = "Compare"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "Compare elements (==, !=, >, >=, <, <=) and get a true/false mask"
+    DESCRIPTION = "Compare elements (==, >, < ...) into a bool mask"
     DETAILS = (
         "Wraps `torch.eq`, `torch.ne`, `torch.gt`, `torch.ge`, `torch.lt` or `torch.le`. "
         "The right side is the `tensor_b` input when connected (shapes broadcast as in "

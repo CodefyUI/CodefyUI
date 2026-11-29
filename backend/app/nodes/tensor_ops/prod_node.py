@@ -8,7 +8,7 @@ from ._reduce import check_dims, dim_params, read_dims, reduce_inputs
 class ProdNode(BaseNode):
     NODE_NAME = "Prod"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "Multiply a tensor's elements together over one or more dimensions"
+    DESCRIPTION = "Multiply elements together over one or more dimensions"
     DETAILS = "Wraps `torch.prod(tensor, dim, keepdim)`, one dimension at a time when several are named. A blank dim multiplies every element to a scalar. Bool and integer input give int64, as in torch."
     KEYWORDS = ("torch.prod", "prod", "product", "連乘", "乘積")
 

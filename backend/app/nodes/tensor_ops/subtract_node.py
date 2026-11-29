@@ -7,7 +7,7 @@ from ._binary import as_tensor, binary_inputs, binary_output, broadcast_call
 class SubtractNode(BaseNode):
     NODE_NAME = "Subtract"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "Element-wise difference of two tensors, with broadcasting"
+    DESCRIPTION = "Element-wise a - b of two tensors, with broadcasting"
     DETAILS = "Wraps `torch.sub(a, b, alpha=alpha)`: computes `a - alpha * b`. The two shapes broadcast as in torch, so the output has the broadcast shape."
     KEYWORDS = ("torch.sub", "torch.subtract", "sub", "subtract", "minus", "difference", "-", "減法", "相減")
 

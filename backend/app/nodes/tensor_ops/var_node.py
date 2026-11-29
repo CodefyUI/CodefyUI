@@ -8,7 +8,7 @@ from ._reduce import all_dims, check_dims, dim_params, read_dims, reduce_inputs,
 class VarNode(BaseNode):
     NODE_NAME = "Var"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "Variance of a tensor over one or more dimensions"
+    DESCRIPTION = "Variance over one or more dimensions"
     DETAILS = (
         "Wraps `torch.var(tensor, dim, correction, keepdim)`. The sum of squared deviations "
         "is divided by N - correction: correction 1 (the default) is the unbiased sample "

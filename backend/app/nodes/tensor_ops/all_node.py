@@ -8,7 +8,7 @@ from ._reduce import all_dims, check_dims, dim_params, read_dims, reduce_inputs
 class AllNode(BaseNode):
     NODE_NAME = "All"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "True where every element is true (non-zero) over the dims"
+    DESCRIPTION = "True where every element over the dims is non-zero"
     DETAILS = "Wraps `torch.all(tensor, dim, keepdim)`. Any dtype is accepted (non-zero counts as true); the output is always bool. A blank dim tests every element."
     KEYWORDS = ("torch.all", "all", "and reduce", "every", "全部", "皆為真")
 

@@ -7,7 +7,7 @@ from ._unary import UNARY_OPS, apply_unary
 class MathFunctionNode(BaseNode):
     NODE_NAME = "MathFunction"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "Apply a math function (sqrt, exp, log, sin, ...) to every element"
+    DESCRIPTION = "Apply sqrt, exp, log, sin ... to every element"
     DETAILS = (
         "Calls the torch function named by `op` (`torch.sqrt`, `torch.exp`, `torch.log`, "
         "`torch.sin`, `torch.erf` ...) on each element; the output has the input's shape. "

@@ -8,7 +8,7 @@ from ._reduce import check_dims, dim_params, read_dims, reduce_inputs
 class MaxNode(BaseNode):
     NODE_NAME = "Max"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "The largest value of a tensor, and where it is, over a dimension"
+    DESCRIPTION = "Largest value over a dimension, and its index"
     DETAILS = (
         "With one dim this wraps `torch.max(tensor, dim, keepdim)` and fills both ports: "
         "`tensor` holds the largest values and `indices` their positions along dim (the same "

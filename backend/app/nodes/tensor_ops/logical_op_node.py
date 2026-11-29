@@ -8,7 +8,7 @@ _OPS = ["and", "or", "xor", "not"]
 class LogicalOpNode(BaseNode):
     NODE_NAME = "LogicalOp"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "Combine true/false masks with and, or, xor, or flip one with not"
+    DESCRIPTION = "Combine bool masks with and, or, xor, or not"
     DETAILS = (
         "Wraps `torch.logical_and`, `torch.logical_or`, `torch.logical_xor` and "
         "`torch.logical_not`. Any dtype is accepted (non-zero is true) and the output is "
