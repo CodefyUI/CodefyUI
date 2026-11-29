@@ -185,3 +185,55 @@ def test_chat_adapter_crash_becomes_terminal_error_event(client, monkeypatch):
     assert events[-1]["type"] == "error"
     assert "proxy error" in events[-1]["message"]
     assert "adapter bug" in events[-1]["message"]
+
+
+# -- r7 sec-net: an upstream's body is read up to a cap -----------------------
+
+class _CountingBody(httpx.AsyncByteStream):
+    """A body of *chunks* MiB that counts how much of it was pulled."""
+
+    def __init__(self, chunks: int, head: bytes = b"") -> None:
+        self.chunks, self.head, self.pulled = chunks, head, 0
+
+    async def __aiter__(self):
+        if self.head:
+            yield self.head
+        for _ in range(self.chunks):
+            self.pulled += 1
+            yield b"x" * (1024 * 1024)
+
+
+def test_chat_error_body_is_not_read_whole(client, monkeypatch):
+    """A (custom) endpoint answering 500 with an endless body used to be
+    read whole into memory to show its first 500 characters."""
+    body = _CountingBody(32)
+    mock_upstream(monkeypatch, lambda request: httpx.Response(500, stream=body))
+    resp = client.post("/api/llm/chat", json=chat_body(
+        provider="custom", base_url="http://127.0.0.1:9/v1", api_key=None))
+    assert resp.status_code == 200
+    assert "upstream 500" in resp.text
+    assert body.pulled <= 1
+
+
+def test_models_listing_is_not_read_whole(client, monkeypatch):
+    body = _CountingBody(32, head=b'{"data": [')
+    mock_upstream(monkeypatch, lambda request: httpx.Response(200, stream=body))
+    resp = client.post("/api/llm/models", json={
+        "provider": "custom", "base_url": "http://127.0.0.1:9/v1"})
+    assert resp.status_code == 502
+    assert "too large" in resp.json()["detail"]
+    assert body.pulled <= 9  # the 8 MiB cap, not the 32 MiB sent
+
+
+def test_models_listing_does_not_follow_a_redirect(client, monkeypatch):
+    """The key goes to the host it was sent for, never to a Location."""
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        return httpx.Response(302, headers={"location": "http://169.254.169.254/x"})
+    mock_upstream(monkeypatch, handler)
+    resp = client.post("/api/llm/models", json={
+        "provider": "custom", "base_url": "http://127.0.0.1:9/v1", "api_key": "sk-x"})
+    assert resp.status_code == 502
+    assert seen == ["http://127.0.0.1:9/v1/models"]

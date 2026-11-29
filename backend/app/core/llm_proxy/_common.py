@@ -47,6 +47,31 @@ def read_timeout(provider: str) -> float:
     return CUSTOM_READ_TIMEOUT_S if provider == "custom" else DEFAULT_READ_TIMEOUT_S
 
 
+#: Most of an upstream's error body read; 500 characters of it are shown.
+MAX_ERROR_BODY_BYTES = 64 * 1024
+#: Most of a model listing read (OpenRouter's, the largest, is ~1 MB).
+MAX_MODELS_BODY_BYTES = 8 * 1024 * 1024
+
+
+async def read_capped(resp: httpx.Response, limit: int) -> tuple[bytes, bool]:
+    """At most *limit* bytes of a streamed *resp*, and whether it had more.
+
+    A custom endpoint is whatever the user pointed at, so an endless or
+    huge body must not be read whole into this server's memory."""
+    buf = bytearray()
+    async for chunk in resp.aiter_bytes():
+        buf += chunk
+        if len(buf) > limit:
+            return bytes(buf[:limit]), True
+    return bytes(buf), False
+
+
+async def error_body(resp: httpx.Response) -> str:
+    """The first 500 characters of a non-200 streamed response's body."""
+    raw, _ = await read_capped(resp, MAX_ERROR_BODY_BYTES)
+    return raw.decode("utf-8", "replace")[:500]
+
+
 def timeout_for(provider: str) -> httpx.Timeout:
     return httpx.Timeout(CONNECT_TIMEOUT_S, read=read_timeout(provider))
 
