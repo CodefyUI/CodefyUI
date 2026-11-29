@@ -1000,7 +1000,7 @@ describe('WorkersPanel', () => {
   it('words the policies in zh-TW', async () => {
     useI18n.setState({ locale: 'zh-TW' });
     const dialog = await openPanel([sharedBox()]);
-    expect(within(dialog).getByRole('combobox', { name: 'cuda:0 接收 run 的方式' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: 'cuda:0 接收執行的方式' })).toBeInTheDocument();
     expect(within(dialog).getAllByRole('option', { name: '依記憶體共用' })).toHaveLength(2);
   });
 
