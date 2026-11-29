@@ -20,8 +20,8 @@
             {"en": "See how 2 x 2 average pooling halves both sides of the grid.", "zh-TW": "觀察 2 x 2 平均池化如何把方格的兩邊各減半。"}
           ],
           "try": [
-            {"en": "Change the first Reshape to 6,4 and run again. Which later nodes still work, and which fail? Why?", "zh-TW": "把第一個 Reshape 改成 6,4 再執行一次。之後哪些節點仍能執行、哪些失敗？為什麼？"},
-            {"en": "Set Split chunks to 4. How many rows does each piece have now?", "zh-TW": "把 Split 的 chunks 設成 4。現在每一塊有幾列？"},
+            {"en": "Change the first Reshape to 6,4 and run again. Which shapes in the Log change, which rows does RowSelector print now, and why does the pooled result stay the same?", "zh-TW": "把第一個 Reshape 改成 6,4 再執行一次。Log 裡哪些形狀變了？RowSelector 現在印出哪幾列？為什麼池化的結果沒有變？"},
+            {"en": "Set Split chunks to 4. How many rows does each piece have now, and why does the stacked result hold only 12 of the 24 numbers?", "zh-TW": "把 Split 的 chunks 設成 4。現在每一塊有幾列？為什麼堆疊後的結果只剩 24 個數字中的 12 個？"},
             {"en": "Change the RowSelector indices to 1,1,2 and compare the printed rows with the grid.", "zh-TW": "把 RowSelector 的 indices 改成 1,1,2，並把印出的列與方格對照。"}
           ],
           "check": [
@@ -40,7 +40,7 @@
           "example": "Others/One-Backward-Pass",
           "title": {"en": "Where a gradient goes", "zh-TW": "梯度流向哪裡"},
           "objectives": [
-            {"en": "Run one backward pass and read the gradient of an embedding table.", "zh-TW": "執行一次反向傳播，讀出嵌入表的梯度。"},
+            {"en": "Turn on Capture gradients (Settings > Training Behavior), run one backward pass and read the gradient of an embedding table in the Inspector's Backward tab.", "zh-TW": "開啟「擷取梯度」（設定 > 訓練行為），執行一次反向傳播，在檢視器的「反向」分頁讀出嵌入表的梯度。"},
             {"en": "See that only the rows that were looked up receive a gradient.", "zh-TW": "看到只有被查詢到的列才會收到梯度。"},
             {"en": "See that a row looked up twice collects the sum of both contributions.", "zh-TW": "看到被查詢兩次的列，會累加兩次的貢獻。"}
           ],
@@ -62,7 +62,7 @@
           "objectives": [
             {"en": "Read a CSV, keep two petal columns and split train from test.", "zh-TW": "讀取 CSV，只保留兩個花瓣欄位，並切分訓練集與測試集。"},
             {"en": "Standardise features so each column has mean 0 and std 1.", "zh-TW": "標準化特徵，讓每個欄位平均為 0、標準差為 1。"},
-            {"en": "Classify by letting the five nearest training points vote.", "zh-TW": "讓最近的五個訓練點投票來分類。"}
+            {"en": "Classify by letting the five nearest training points vote, closer points counting more (weights: distance).", "zh-TW": "讓最近的五個訓練點投票來分類，越近的點票越重（weights: distance）。"}
           ],
           "try": [
             {"en": "Set n_neighbors to 1, then to 50. What happens to the test accuracy, and why?", "zh-TW": "把 n_neighbors 設成 1，再設成 50。測試準確率怎麼變？為什麼？"},
@@ -151,16 +151,16 @@
           "title": {"en": "Why deep sigmoid nets stall", "zh-TW": "為什麼深層 sigmoid 網路學不動"},
           "objectives": [
             {"en": "Train the same deep MLP with sigmoid and with ReLU activations.", "zh-TW": "用 sigmoid 和 ReLU 兩種激活函數訓練同一個深層 MLP。"},
-            {"en": "Read the logged gradient norms and connect them to the loss curves.", "zh-TW": "讀出記錄的梯度範數，並連結到損失曲線。"}
+            {"en": "Chart the logged grad_norm series in the Runs panel and connect them to the loss curves.", "zh-TW": "在執行任務面板畫出記錄的 grad_norm 序列，並連結到損失曲線。"}
           ],
           "try": [
-            {"en": "Open the sigmoid model's layer editor and remove half of its hidden layers. Does it start to learn?", "zh-TW": "打開 sigmoid 模型的層編輯器，移除一半的隱藏層。它開始學了嗎？"},
-            {"en": "Raise the sigmoid arm's learning rate to 0.5. Does that fix the problem or hide it?", "zh-TW": "把 sigmoid 那一組的學習率提高到 0.5。這是解決問題還是掩蓋問題？"}
+            {"en": "Open the sigmoid model's layer editor and remove two of its four hidden layers (each a Linear and its Sigmoid), so the last Linear reads 128 features. Does it start to learn?", "zh-TW": "打開 sigmoid 模型的層編輯器，移除四個隱藏層中的兩個（各是一個 Linear 加它的 Sigmoid），讓最後一個 Linear 讀進 128 個特徵。它開始學了嗎？"},
+            {"en": "Raise the sigmoid arm's learning rate (opt-sigmoid) to 0.5. Does the loss leave 2.30? What does that say about whether bigger steps can make up for a vanishing gradient?", "zh-TW": "把 sigmoid 那一組的學習率（opt-sigmoid）提高到 0.5。損失離開 2.30 了嗎？這說明加大步伐能不能彌補消失的梯度？"}
           ],
           "check": [
             {
               "q": {"en": "The derivative of the sigmoid is at most 0.25. What happens when you multiply many of them together?", "zh-TW": "sigmoid 的導數最大只有 0.25。把很多個相乘會怎樣？"},
-              "a": {"en": "The product shrinks towards zero, so the early layers get almost no gradient.", "zh-TW": "乘積會趨近零，所以前面幾層幾乎收不到梯度。"}
+              "a": {"en": "Unless the weights are large enough to make up for it, the product shrinks towards zero, so the early layers get almost no gradient.", "zh-TW": "除非權重大到足以抵銷，否則乘積會趨近零，所以前面幾層幾乎收不到梯度。"}
             }
           ]
         },
@@ -170,7 +170,7 @@
           "title": {"en": "Batch normalisation", "zh-TW": "批次正規化"},
           "objectives": [
             {"en": "Train the same MLP at a high learning rate (0.5) with and without BatchNorm.", "zh-TW": "用高學習率（0.5）訓練同一個 MLP，比較有無 BatchNorm。"},
-            {"en": "Recognise a loss stuck near 2.30 as a uniform guess over 10 classes.", "zh-TW": "認出卡在 2.30 附近的損失，就是對 10 類平均亂猜。"}
+            {"en": "Recognise a loss that starts near 2.30 and barely falls as a model still close to a uniform guess over 10 classes.", "zh-TW": "看出一開始就在 2.30 附近、之後幾乎降不下來的損失，代表模型仍接近對 10 類平均亂猜。"}
           ],
           "try": [
             {"en": "Set the plain model's optimizer to lr 0.05 and run again. Does it learn now?", "zh-TW": "把沒有 BN 的模型的 optimizer 設成 lr 0.05 再執行。它現在學得會嗎？"},
@@ -192,7 +192,7 @@
             {"en": "Tell degradation (cannot fit the training set) apart from overfitting.", "zh-TW": "分辨退化（連訓練集都擬合不好）與過擬合的不同。"}
           ],
           "try": [
-            {"en": "Open the residual model's layer editor and find the edge that is the shortcut. Delete it and rerun.", "zh-TW": "打開殘差模型的層編輯器，找出代表捷徑的那條邊。刪掉它再執行。"},
+            {"en": "Open the residual model's layer editor and find the shortcut edges: each one skips a Linear and its BatchNorm and enters an Add node. How many are there, and which layers would be left if you took every shortcut away?", "zh-TW": "打開殘差模型的層編輯器，找出捷徑連線：每一條都跳過一個 Linear 和它的 BatchNorm，接進一個 Add 節點。總共有幾條？如果把所有捷徑都拿掉，剩下的會是哪些層？"},
             {"en": "Train both arms for twice as many epochs. Does the gap close?", "zh-TW": "兩組都訓練兩倍的 epoch。差距縮小了嗎？"}
           ],
           "check": [
@@ -212,7 +212,7 @@
           ],
           "try": [
             {"en": "Raise the subset from 2,000 to 10,000 images. Does dropout still help as much?", "zh-TW": "把 subset 從 2,000 提高到 10,000 張。dropout 還一樣有幫助嗎？"},
-            {"en": "Set the dropout rate to 0.9. What happens to both accuracies?", "zh-TW": "把 dropout 比例設成 0.9。兩個準確率怎麼變？"}
+            {"en": "In the dropout model's layer editor, set p to 0.9 on both Dropout layers. What happens to its training and test accuracy?", "zh-TW": "在 dropout 模型的層編輯器裡，把兩個 Dropout 層的 p 都設成 0.9。它的訓練與測試準確率怎麼變？"}
           ],
           "check": [
             {
@@ -261,7 +261,7 @@
           ],
           "try": [
             {"en": "Raise seq_len to 30 on both generators and rerun. Is it harder to remember?", "zh-TW": "把兩個產生器的 seq_len 都提高到 30 再執行。變得更難記住了嗎？"},
-            {"en": "Set kind to recall_last on both generators. Why does the task become trivial?", "zh-TW": "把兩個產生器的 kind 都設成 recall_last。為什麼任務變得很簡單？"}
+            {"en": "Set kind to recall_last on both generators. Both versions reach full test accuracy here, so compare the loss curves: how much sooner does recall_last get there, and why is it the easier task?", "zh-TW": "把兩個產生器的 kind 都設成 recall_last。兩種版本在這裡的測試準確率都能達到滿分，所以請比較損失曲線：recall_last 早多少到達？為什麼它是比較簡單的任務？"}
           ],
           "check": [
             {
@@ -370,8 +370,8 @@
             {"en": "Look at a batch to check what the augmentation really does.", "zh-TW": "查看一個批次，確認資料增強實際做了什麼。"}
           ],
           "try": [
-            {"en": "Set RandomRotation degrees to 90. What happens to accuracy on digits like 6 and 9?", "zh-TW": "把 RandomRotation 的角度設成 90。像 6 和 9 這類數字的準確率怎麼變？"},
-            {"en": "Raise training to 5 epochs, with and without augmentation. Which gap grows?", "zh-TW": "把訓練提高到 5 個 epoch，比較有無資料增強。哪個差距變大？"}
+            {"en": "Set RandomRotation degrees to 90. What happens to the test accuracy on clean digits? Look at the augmented batch: which digits become hard to recognise?", "zh-TW": "把 RandomRotation 的角度設成 90。在未增強的測試數字上準確率怎麼變？看看增強後的那一批：哪些數字變得難以辨認？"},
+            {"en": "Raise the TrainingLoop epochs from 1 to 5. How much does the test accuracy on clean digits improve?", "zh-TW": "把 TrainingLoop 的 epochs 從 1 提高到 5。在未增強的測試數字上準確率提升多少？"}
           ],
           "check": [
             {
@@ -390,7 +390,7 @@
           ],
           "try": [
             {"en": "Change the test_size of the first split to 0.5. How big is each set now?", "zh-TW": "把第一次切分的 test_size 改成 0.5。現在每個集合有多大？"},
-            {"en": "Read the leak check's message in the Log. What would make it fail?", "zh-TW": "在 Log 中讀出洩漏檢查的訊息。什麼情況會讓它失敗？"}
+            {"en": "Compare the two leak-check messages in the Log, before and after removing repeats. Why can a test row appear in the training split when no row was copied?", "zh-TW": "比較 Log 中移除重複前後的兩則洩漏檢查訊息。明明沒有複製任何一列，為什麼測試集的某一列會出現在訓練集裡？"}
           ],
           "check": [
             {
