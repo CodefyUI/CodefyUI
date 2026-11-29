@@ -55,6 +55,16 @@ Thumbs.db
 .env.local
 .env.*.local
 *.local
+# Credentials: the agent's session.token and <host>-<port>.token files live
+# in the user-data directory, outside the repo, but a copy made for
+# debugging must not be committed; nor may a TLS or SSH key.
+*.token
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
 
 # Claude Code
 .claude/settings.local.json
