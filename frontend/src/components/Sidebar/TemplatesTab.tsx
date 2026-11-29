@@ -17,6 +17,7 @@ import { pluginNameOf } from '../../utils/provider';
 import { EXAMPLE_CATEGORY_FALLBACK, EXAMPLE_SECTION_COLORS } from '../../styles/theme';
 import { RefreshIcon } from '../shared/Icons';
 import { CategoryList } from './CategoryList';
+import { LessonSidebar } from '../Learn/LessonSidebar';
 import styles from './NodePalette.module.css';
 import tabStyles from './TemplatesTab.module.css';
 
@@ -157,6 +158,8 @@ export function TemplatesTab() {
       </div>
 
       <div className={styles.panelBody}>
+        {/* The lesson this tab was opened for, if any (Learning Paths). */}
+        <LessonSidebar />
         {loading && <div className={styles.stateMessage}>{t('templates.loading')}</div>}
 
         {!loading && error && (

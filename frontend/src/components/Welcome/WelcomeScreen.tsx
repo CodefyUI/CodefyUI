@@ -6,6 +6,7 @@ import { importFile } from '../../utils/importGraphFile';
 import { openExampleInNewTab } from '../../utils/openExample';
 import type { ExampleSummary } from '../../api/rest';
 import { ExampleBrowser } from '../shared/ExampleBrowser';
+import { useLearnStore } from '../Learn/learnStore';
 import styles from './WelcomeScreen.module.css';
 
 /**
@@ -99,10 +100,25 @@ export function WelcomeScreen() {
           <button
             type="button"
             className={styles.secondaryButton}
-            onClick={() => useUIStore.getState().openTemplateGallery()}
+            onClick={() => {
+              useLearnStore.getState().setGalleryView('examples');
+              useUIStore.getState().openTemplateGallery();
+            }}
             title={t('gallery.open.title')}
           >
             {t('gallery.browse')}
+          </button>
+          {/* Learning Paths: the gallery, opened on its Learn view. */}
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            title={t('learn.open.title')}
+            onClick={() => {
+              useLearnStore.getState().setGalleryView('learn');
+              useUIStore.getState().openTemplateGallery();
+            }}
+          >
+            {t('learn.welcome')}
           </button>
         </div>
       </div>

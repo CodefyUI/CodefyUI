@@ -1482,6 +1482,47 @@ export async function loadExample(path: string) {
   return res.json();
 }
 
+// ── Learning Paths ──
+
+/** One string in both UI languages, as `examples/learning_paths.json` stores it. */
+export interface LearnText {
+  en: string;
+  'zh-TW': string;
+}
+
+export interface LearnCheck {
+  q: LearnText;
+  a: LearnText;
+}
+
+/** One lesson: an existing example plus what to learn and try in it. */
+export interface Lesson {
+  id: string;
+  /** The example's path, exactly as `GET /api/examples/list` names it. */
+  example: string;
+  title: LearnText;
+  objectives: LearnText[];
+  try: LearnText[];
+  check: LearnCheck[];
+  /** `download`, `gpu` or `plugin:<id>`; empty for built-in nodes and bundled data. */
+  requires: string[];
+}
+
+export interface LearningPath {
+  id: string;
+  level: 'beginner' | 'intermediate' | 'advanced';
+  title: LearnText;
+  summary: LearnText;
+  lessons: Lesson[];
+}
+
+/** `GET /api/examples/learning-paths`: `[]` when the file is missing or invalid. */
+export async function listLearningPaths(): Promise<LearningPath[]> {
+  const res = await fetch(`${BASE_URL}/examples/learning-paths`);
+  if (!res.ok) throw new Error(`Failed to list learning paths: ${res.statusText}`);
+  return res.json();
+}
+
 // ── Plugins ──
 
 /** One installed plugin pack, as listed by `GET /api/plugins`.
