@@ -316,7 +316,7 @@ describe('Toolbar Export as Python: absolute file paths', () => {
     clickExportPython();
 
     expect(warningToasts().map((toast) => toast.message)).toEqual([
-      'Canvas has no executable nodes — add a node before exporting.',
+      'Canvas has no executable nodes. Add a node before exporting.',
     ]);
   });
 

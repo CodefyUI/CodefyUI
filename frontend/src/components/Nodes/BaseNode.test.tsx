@@ -1298,7 +1298,7 @@ describe('BaseNode bypass', () => {
     const badge = screen.getByText('BYPASS');
     expect(badge).toBeInTheDocument();
     expect(badge.getAttribute('title')).toBe(
-      'Skipped — input passes straight through',
+      'Skipped: input passes straight through',
     );
 
     // The card carries the dim/strike-through class, and says so in the DOM

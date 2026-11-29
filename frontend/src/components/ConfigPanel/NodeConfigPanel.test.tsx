@@ -219,10 +219,10 @@ describe('NodeConfigPanel — params section', () => {
       fireEvent.mouseLeave(icon);
       return text;
     };
-    expect(tip('lr')).toBe('learning rateRange: 0 — 1');
+    expect(tip('lr')).toBe('learning rateRange: 0 to 1');
     // units: min only -> max shows +∞; bias: max only -> min shows -∞
-    expect(tip('units')).toBe('Range: 1 — +∞');
-    expect(tip('bias')).toBe('Range: -∞ — 10');
+    expect(tip('units')).toBe('Range: 1 to +∞');
+    expect(tip('bias')).toBe('Range: -∞ to 10');
   });
 
   it('wires handleChange to updateNodeParams on a field change', () => {
