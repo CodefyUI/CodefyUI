@@ -557,7 +557,7 @@ describe('BaseNode', () => {
       }),
     );
     // The Results panel's words for the same two numbers.
-    expect(screen.getByText('輪次 2/10')).toBeInTheDocument();
+    expect(screen.getByText('epoch 2/10')).toBeInTheDocument();
     expect(screen.getByText('損失：0.1235')).toBeInTheDocument();
     expect(screen.queryByText(/Epoch|Loss/)).toBeNull();
   });

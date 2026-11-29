@@ -315,7 +315,7 @@ describe('DeviceParamSelect', () => {
     useWorkerStore.setState({ workers: [gpuBox(1)] });
     renderSelect('cuda:3');
     expect(optionTexts()).toContain('cuda:3（本伺服器沒有）');
-    expect(select().querySelector('optgroup')?.getAttribute('label')).toBe('run 裝置集合內的名稱');
+    expect(select().querySelector('optgroup')?.getAttribute('label')).toBe('執行裝置集合內的名稱');
     expect(screen.getByText(/本伺服器沒有 cuda:3/)).toBeTruthy();
     expect(screen.getByText(/依裝置集合的順序/)).toBeTruthy();
   });
