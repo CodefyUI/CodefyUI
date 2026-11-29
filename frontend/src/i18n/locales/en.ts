@@ -471,6 +471,7 @@ const en = {
   'results.trainingEmpty': 'No training data yet.',
   'results.clear': 'Clear',
   'results.empty': 'Run the pipeline to see output.',
+  'results.logDropped': '{count} earlier lines were dropped to keep the log responsive.',
 
   // Preset
   'preset.badge': 'PRESET',

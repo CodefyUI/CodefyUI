@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useTabStore } from '../../store/tabStore';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTabStore, type LogEntry } from '../../store/tabStore';
 import { useRunStore } from '../../store/runStore';
 import { useWorkerStore } from '../../store/workerStore';
 import { useUIStore } from '../../store/uiStore';
@@ -91,6 +91,119 @@ const LOG_TYPE_BG = {
   success: 'var(--success-wash)',
 } as const;
 
+// Stable row keys (perf-fe-logs): a log trimmed from the front shifts every
+// index, so an index key would hand every row a new entry and re-render all
+// of them. The entry object itself never changes once appended.
+const rowKeys = new WeakMap<LogEntry, number>();
+let nextRowKey = 0;
+function logRowKey(entry: LogEntry): number {
+  let key = rowKeys.get(entry);
+  if (key === undefined) {
+    key = nextRowKey++;
+    rowKeys.set(entry, key);
+  }
+  return key;
+}
+
+interface LogRowProps {
+  entry: LogEntry;
+  isExpanded: boolean;
+  onToggle: (entry: LogEntry) => void;
+  onSelectNode: (nodeId: string) => void;
+}
+
+/**
+ * One Execution Log line. Memoized: an append re-renders the new row only,
+ * not every line already on screen (perf-fe-logs).
+ */
+const LogRow = memo(function LogRow({ entry, isExpanded, onToggle, onSelectNode }: LogRowProps) {
+  const { t } = useI18n();
+  const isError = entry.type === 'error';
+  return (
+    <div data-log-row="">
+      <div
+        className={`${styles.logEntry} ${isError ? styles.logEntryClickable : ''}`}
+        style={{
+          background: LOG_TYPE_BG[entry.type],
+          borderLeft: `2px solid ${LOG_TYPE_COLORS[entry.type]}`,
+        }}
+        onClick={isError ? () => onToggle(entry) : undefined}
+        title={isError ? t('results.clickToExpand') : undefined}
+      >
+        {isError && (
+          <span className={styles.expandIcon}>{isExpanded ? '\u25BE' : '\u25B8'}</span>
+        )}
+        <span className={styles.timestamp}>
+          {formatTimestamp(entry.timestamp)}
+        </span>
+        {entry.nodeId && (
+          <span
+            className={styles.nodeIdBadge}
+            style={{ cursor: 'pointer' }}
+            title={t('results.clickToHighlight')}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectNode(entry.nodeId!);
+            }}
+          >
+            {String(entry.nodeId).slice(0, 8)}
+            {/* The node inside the card that drew it (#559). */}
+            {entry.innerNodeId && ` › ${innerNodeLabel(entry.nodeId, entry.innerNodeId)}`}
+          </span>
+        )}
+        {entry.kind === 'chart' && entry.chart?.kind ? (
+          <ChartView chart={entry.chart} className={styles.logChart} />
+        ) : entry.kind === 'video' && entry.video?.url ? (
+          // #310: same-origin reference served by /api/media with
+          // a real Content-Type. A gif is an animated image, not
+          // a <video> source — browsers refuse it there.
+          entry.video.format === 'gif' ? (
+            <img
+              src={entry.video.url}
+              alt={t('results.videoAlt')}
+              className={styles.logVideo}
+            />
+          ) : (
+            <video
+              src={entry.video.url}
+              controls
+              loop
+              preload="metadata"
+              className={styles.logVideo}
+            />
+          )
+        ) : entry.kind === 'image' && entry.image?.data ? (
+          <img
+            src={`data:image/${entry.image.format};base64,${entry.image.data}`}
+            alt={t('results.imageAlt')}
+            className={styles.logImage}
+          />
+        ) : entry.dropped ? (
+          <span className={styles.logMessage} style={{ color: LOG_TYPE_COLORS.info }}>
+            {t('results.logDropped', { count: entry.dropped })}
+          </span>
+        ) : (
+          <span
+            className={styles.logMessage}
+            style={{ color: LOG_TYPE_COLORS[entry.type] }}
+          >
+            {entry.message}
+          </span>
+        )}
+      </div>
+      {/* The plain-language reading of this error (or of a node warning
+          such as a NaN loss), under the raw message, which stays as it
+          came (core/error_hints). */}
+      {(isError || entry.kind === 'text') && entry.hint && <ErrorHint hint={entry.hint} />}
+      {isError && isExpanded && (
+        <div className={styles.expandedDetail}>
+          {friendlyError(entry.message)}
+        </div>
+      )}
+    </div>
+  );
+});
+
 export function ResultsPanel() {
   const activeTab = useTabStore((s) => s.tabs.find((t) => t.id === s.activeTabId)!);
   const logs = activeTab.logs;
@@ -114,10 +227,9 @@ export function ResultsPanel() {
   // now serves every canvas tab. Everything below therefore became
   // workspace-global, which is deliberate for the geometry and the selected
   // dock tab (they are preferences, not graph state) but WRONG for anything
-  // that points INTO the active tab's data. `expandedIdx` is the latter: it
-  // is a positional index into `filteredLogs`, so carrying it across a switch
-  // would expand whatever row happens to sit at that index in the new tab's
-  // log. It is reset below.
+  // that points INTO the active tab's data. `expandedEntry` is the latter: it
+  // names one entry of the active tab's log (an entry, not an index, so a
+  // log trimmed from the front keeps the same row open). It is reset below.
   // Phase 5: collapsed (the tab row alone) until there is output, unless the
   // user's own choice is remembered.
   const [initialPanel] = useState(loadPanelState);
@@ -127,7 +239,11 @@ export function ResultsPanel() {
   const [panelTab, setPanelTab] = useState<PanelTab>('log');
   const [infoColWidth, setInfoColWidth] = useState(300);
   const [configHeight, setConfigHeight] = useState<number | null>(null);
-  const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
+  const [expandedEntry, setExpandedEntry] = useState<LogEntry | null>(null);
+  const toggleExpanded = useCallback(
+    (entry: LogEntry) => setExpandedEntry((cur) => (cur === entry ? null : entry)),
+    [],
+  );
   const heightBeforeCollapse = useRef(initialPanel.height);
   const isDragging = useRef(false);
   const startY = useRef(0);
@@ -245,7 +361,7 @@ export function ResultsPanel() {
   // Drop the expanded row when the canvas tab changes: the index means
   // nothing in the incoming tab's log (see the state block above).
   useEffect(() => {
-    setExpandedIdx(null);
+    setExpandedEntry(null);
   }, [activeTab.id]);
 
   // Plugin dock tabs (#132). A plugin can unregister a panel — or be
@@ -496,89 +612,15 @@ export function ResultsPanel() {
           {filteredLogs.length === 0 ? (
             <div className={styles.emptyState}>{t('results.empty')}</div>
           ) : (
-            filteredLogs.map((entry, i) => {
-              const isError = entry.type === 'error';
-              const isExpanded = expandedIdx === i;
-              return (
-                <div key={i}>
-                  <div
-                    className={`${styles.logEntry} ${isError ? styles.logEntryClickable : ''}`}
-                    style={{
-                      background: LOG_TYPE_BG[entry.type],
-                      borderLeft: `2px solid ${LOG_TYPE_COLORS[entry.type]}`,
-                    }}
-                    onClick={isError ? () => setExpandedIdx(isExpanded ? null : i) : undefined}
-                    title={isError ? t('results.clickToExpand') : undefined}
-                  >
-                    {isError && (
-                      <span className={styles.expandIcon}>{isExpanded ? '\u25BE' : '\u25B8'}</span>
-                    )}
-                    <span className={styles.timestamp}>
-                      {formatTimestamp(entry.timestamp)}
-                    </span>
-                    {entry.nodeId && (
-                      <span
-                        className={styles.nodeIdBadge}
-                        style={{ cursor: 'pointer' }}
-                        title={t('results.clickToHighlight')}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          selectNodeExclusively(entry.nodeId!);
-                        }}
-                      >
-                        {String(entry.nodeId).slice(0, 8)}
-                        {/* The node inside the card that drew it (#559). */}
-                        {entry.innerNodeId && ` › ${innerNodeLabel(entry.nodeId, entry.innerNodeId)}`}
-                      </span>
-                    )}
-                    {entry.kind === 'chart' && entry.chart?.kind ? (
-                      <ChartView chart={entry.chart} className={styles.logChart} />
-                    ) : entry.kind === 'video' && entry.video?.url ? (
-                      // #310: same-origin reference served by /api/media with
-                      // a real Content-Type. A gif is an animated image, not
-                      // a <video> source — browsers refuse it there.
-                      entry.video.format === 'gif' ? (
-                        <img
-                          src={entry.video.url}
-                          alt={t('results.videoAlt')}
-                          className={styles.logVideo}
-                        />
-                      ) : (
-                        <video
-                          src={entry.video.url}
-                          controls
-                          loop
-                          preload="metadata"
-                          className={styles.logVideo}
-                        />
-                      )
-                    ) : entry.kind === 'image' && entry.image?.data ? (
-                      <img
-                        src={`data:image/${entry.image.format};base64,${entry.image.data}`}
-                        alt={t('results.imageAlt')}
-                        className={styles.logImage}
-                      />
-                    ) : (
-                      <span
-                        className={styles.logMessage}
-                        style={{ color: LOG_TYPE_COLORS[entry.type] }}
-                      >
-                        {entry.message}
-                      </span>
-                    )}
-                  </div>
-                  {/* The plain-language reading of this error (or of a node
-                      warning such as a NaN loss), under the raw message,
-                      which stays as it came (core/error_hints). */}
-                  {(isError || entry.kind === 'text') && entry.hint && <ErrorHint hint={entry.hint} />}
-                  {isError && isExpanded && (
-                    <div className={styles.expandedDetail}>
-                      {friendlyError(entry.message)}
-                    </div>
-                  )}
-                </div>
-              );
-            })
+            filteredLogs.map((entry) => (
+              <LogRow
+                key={logRowKey(entry)}
+                entry={entry}
+                isExpanded={expandedEntry === entry}
+                onToggle={toggleExpanded}
+                onSelectNode={selectNodeExclusively}
+              />
+            ))
           )}
           <div ref={bottomRef} />
         </div>

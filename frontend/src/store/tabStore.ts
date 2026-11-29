@@ -152,6 +152,12 @@ export interface LogEntry {
   message: string;
   type: 'info' | 'error' | 'success';
   /**
+   * Set on the one marker line a trimmed log starts with: how many earlier
+   * lines were dropped to keep the log within `LOG_RETAIN` (perf-fe-logs).
+   * Its `message` holds an English fallback for code that only reads text.
+   */
+  dropped?: number;
+  /**
    * Structured payload kind (#117). Absent means a plain text message
    * (an app-generated line such as "Execution started"). Before #117
    * images and progress events were smuggled through `message` as
@@ -172,6 +178,58 @@ export interface LogEntry {
    * (`core/error_hints.py`), drawn under the raw message.
    */
   hint?: ErrorHint;
+}
+
+/**
+ * The newest lines a tab's log keeps (perf-fe-logs). A long training run can
+ * print tens of thousands of lines; without a cap every append copied the
+ * whole array (quadratic over the run) and the log grew without bound.
+ * Ten thousand is far more than anyone scrolls back through, and keeps an
+ * append, a copy of at most `LOG_RETAIN + LOG_TRIM_SLACK` entries, well under
+ * a millisecond.
+ */
+export const LOG_RETAIN = 10_000;
+/** Trim only once this many lines over the cap: one trim per thousand appends, not one per append. */
+const LOG_TRIM_SLACK = 1_000;
+
+/**
+ * Append one entry, trimming the oldest lines once the log is over its cap.
+ * Error lines and structured progress entries (the Training tab's series) are
+ * dropped last; a marker line at the top counts what was dropped.
+ */
+export function appendLog(logs: LogEntry[], entry: LogEntry): LogEntry[] {
+  const next = logs.concat(entry);
+  return next.length > LOG_RETAIN + LOG_TRIM_SLACK + 1 ? trimLog(next) : next;
+}
+
+function trimLog(logs: LogEntry[]): LogEntry[] {
+  const hasMarker = logs[0]?.dropped !== undefined;
+  let dropped = hasMarker ? logs[0].dropped! : 0;
+  const body = hasMarker ? logs.slice(1) : logs;
+  let excess = body.length - LOG_RETAIN;
+  // First pass: drop the oldest ordinary lines.
+  let kept: LogEntry[] = [];
+  for (const e of body) {
+    if (excess > 0 && e.type !== 'error' && e.kind !== 'progress') {
+      excess -= 1;
+      dropped += 1;
+    } else {
+      kept.push(e);
+    }
+  }
+  // Still over (a log of almost nothing but errors or progress): the cap
+  // holds anyway, oldest first.
+  if (excess > 0) {
+    kept = kept.slice(excess);
+    dropped += excess;
+  }
+  const marker: LogEntry = {
+    timestamp: kept[0]?.timestamp ?? Date.now(),
+    message: `${dropped} earlier log lines were dropped`,
+    type: 'info',
+    dropped,
+  };
+  return [marker, ...kept];
 }
 
 interface UndoSnapshot {
@@ -5655,7 +5713,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
   addLog: (entry) =>
     set({
       tabs: updateTab(get().tabs, get().activeTabId, (tab) => ({
-        logs: [...tab.logs, { ...entry, timestamp: Date.now() }],
+        logs: appendLog(tab.logs, { ...entry, timestamp: Date.now() }),
       })),
     }),
 
@@ -5748,7 +5806,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
   addTabLog: (tabId, entry) =>
     set({
       tabs: updateTab(get().tabs, tabId, (tab) => ({
-        logs: [...tab.logs, { ...entry, timestamp: Date.now() }],
+        logs: appendLog(tab.logs, { ...entry, timestamp: Date.now() }),
       })),
     }),
 
