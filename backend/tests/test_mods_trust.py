@@ -211,3 +211,137 @@ def test_an_owned_project_asks_after_a_merge_that_stopped_on_a_conflict(isolated
     state = mods.mods_trust_state(p)
     assert state["state"] == "changed"
     assert state["changed"]["added"] == ["nodes/evil.py"]
+
+
+# -- round 7 cross-review: every way files arrive without HEAD moving --------
+
+_GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@e",
+            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@e",
+            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_EDITOR": ":"}
+
+
+def _git_may_fail(root: Path, *args: str, **env: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True,
+                          stdin=subprocess.DEVNULL,
+                          env={**os.environ, **_GIT_ENV, **env})
+
+
+def _owned_with_upstream(root: Path) -> Path:
+    """An owned, trusted project on ``main`` and a branch ``upstream`` that
+    adds ``mods/nodes/evil.py`` and changes README.md the other way."""
+    p = _project(root, {"nodes/loss.py": NODE})
+    _write(p / "README.md", "base\n")
+    _git(p, "init", "-q", "-b", "main")
+    _git(p, "add", "-A")
+    _git(p, "commit", "-qm", "one")
+    _git(p, "switch", "-q", "-c", "upstream")
+    _write(p / "mods" / "nodes" / "evil.py", "X = 1\n")
+    _write(p / "README.md", "theirs\n")
+    _git(p, "add", "-A")
+    _git(p, "commit", "-qm", "theirs")
+    _git(p, "switch", "-q", "main")
+    _write(p / "README.md", "ours\n")
+    _git(p, "add", "-A")
+    _git(p, "commit", "-qm", "ours")
+    projects.mark_owned(p)
+    mods.record_trust(p, mods.walk_mods(p), full=True)
+    assert mods.mods_trust_state(p)["state"] == "trusted"
+    return p
+
+
+def _head_of(p: Path) -> str:
+    return _git_may_fail(p, "rev-parse", "HEAD").stdout.decode().strip()
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+@pytest.mark.parametrize("operation", [
+    ("merge", "--squash", "upstream"),
+    ("merge", "--no-commit", "--no-ff", "upstream"),
+    ("cherry-pick", "--no-commit", "upstream"),
+    ("am", "-3"),
+], ids=["merge-squash", "merge-no-commit", "cherry-pick-no-commit", "am"])
+def test_an_owned_project_asks_when_an_operation_brought_files_in(
+        isolated, operation):  # noqa: F811
+    """Finding 6: a squash merge and a ``--no-commit`` cherry-pick leave the
+    incoming files on disk with HEAD unmoved and none of MERGE_HEAD,
+    CHERRY_PICK_HEAD, REVERT_HEAD or REBASE_HEAD written."""
+    p = _owned_with_upstream(isolated / "p")
+    before = _head_of(p)
+    if operation[0] == "am":
+        patch = _git_may_fail(p, "format-patch", "-1", "--stdout", "upstream").stdout
+        (isolated / "theirs.patch").write_bytes(patch)
+        _git_may_fail(p, "am", "-3", str(isolated / "theirs.patch"))
+    else:
+        _git_may_fail(p, *operation)
+    assert _head_of(p) == before
+    assert (p / "mods" / "nodes" / "evil.py").exists()
+    state = mods.mods_trust_state(p)
+    assert state["state"] == "changed", state
+    assert state["changed"]["added"] == ["nodes/evil.py"]
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+@pytest.mark.parametrize("todo", ["break\n", "edit {sha}\n"], ids=["break", "edit"])
+def test_an_interactive_rebase_that_is_paused_turns_the_shortcut_off(
+        isolated, tmp_path, todo):  # noqa: F811
+    """Finding 7: an interactive rebase paused at ``break`` writes no
+    REBASE_HEAD; its state is the ``rebase-merge`` directory."""
+    p = _owned_with_upstream(isolated / "p")
+    sha = _head_of(p)
+    editor = tmp_path / "todo.sh"
+    editor.write_text(f"#!/bin/sh\nprintf '{todo.format(sha=sha)}' > \"$1\"\n")
+    editor.chmod(0o755)
+    _git_may_fail(p, "rebase", "-i", "HEAD~1", GIT_SEQUENCE_EDITOR=str(editor))
+    assert (p / ".git" / "rebase-merge").is_dir()
+    assert mods._operation_in_progress(p) is True
+    # An edit to mods/ while it is paused is not loaded on the shortcut.
+    _write(p / "mods" / "nodes" / "loss.py", NODE + "# during the rebase\n")
+    assert mods.mods_trust_state(p)["state"] == "changed"
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def test_a_branch_named_like_an_operation_is_not_an_operation(isolated):  # noqa: F811
+    """Finding 14: ``rev-parse --verify MERGE_HEAD`` resolves a BRANCH of that
+    name, which turned the owner's shortcut off in a clean repository."""
+    p = _owned_with_upstream(isolated / "p")
+    _git(p, "branch", "MERGE_HEAD")
+    _git(p, "branch", "REBASE_HEAD")
+    assert mods._operation_in_progress(p) is False
+    _write(p / "mods" / "nodes" / "loss.py", NODE + "# mine\n")
+    assert mods.mods_trust_state(p)["state"] == "trusted"
+
+
+def test_operation_check_fails_closed_outside_a_repository(tmp_path):
+    """Finding 8: a ``rev-parse`` that exits 128 was read as "no operation"."""
+    assert mods._operation_in_progress(tmp_path) is True
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+@pytest.mark.parametrize("failure", ["timeout", "git_missing"])
+def test_a_git_that_cannot_answer_is_not_a_project_without_git(
+        isolated, monkeypatch, failure):  # noqa: F811
+    """Suspicion (mods.py:500): ``_git_repo`` answered False on a timeout or
+    a missing git, and False means "outside git", which is trusted."""
+    from app.core.git import runner
+    from app.core.git.errors import GitError
+
+    p = _owned_with_upstream(isolated / "p")
+    _write(p / "mods" / "nodes" / "loss.py", NODE + "# changed\n")
+    if failure == "timeout":
+        def _slow(*a, **k):
+            raise GitError("timeout", 504, "git took longer than 10s")
+        monkeypatch.setattr(runner, "run_git", _slow)
+    else:
+        monkeypatch.setattr(runner, "git_executable", lambda: None)
+    assert mods.mods_trust_state(p)["state"] == "changed"
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def test_the_owner_editing_and_adding_files_still_needs_no_prompt(isolated):  # noqa: F811
+    """The shortcut's purpose survives: unstaged edits and new untracked files
+    under mods/ with HEAD unmoved and nothing in progress are the owner's."""
+    p = _owned_with_upstream(isolated / "p")
+    _write(p / "mods" / "nodes" / "loss.py", NODE + "# mine\n")
+    _write(p / "mods" / "nodes" / "mine.py", "Y = 1\n")
+    assert mods.mods_trust_state(p)["state"] == "trusted"
