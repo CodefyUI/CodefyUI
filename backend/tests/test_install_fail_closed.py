@@ -336,6 +336,32 @@ def test_update_still_tracks_main_on_the_build_path(
     assert updatable.calls == [*MAIN, ["install"]]
 
 
+@pytest.mark.parametrize("pnpm, force_build", [
+    pytest.param(False, "", id="release-path"),
+    pytest.param(True, "", id="pnpm-on-path"),
+    pytest.param(False, "1", id="force-build"),
+])
+@pytest.mark.parametrize("tag", ["1.0.0&calc", "--upload-pack=x", "1.0.0%PATH%", "-f",
+                                 "1.0.0 calc"])
+def test_update_refuses_an_invalid_explicit_tag_before_any_git_command(
+        updatable, monkeypatch, capsys, pnpm, force_build, tag):
+    """update() checks CODEFYUI_RELEASE_TAG itself, apart from
+    _resolve_release_tag(): no git command, no install, the served dist left
+    alone, whichever path the tag would otherwise have taken."""
+    monkeypatch.setenv("CODEFYUI_RELEASE_TAG", tag)
+    if force_build:
+        monkeypatch.setenv("CODEFYUI_FORCE_BUILD", force_build)
+    _pnpm_on_path(monkeypatch, present=pnpm)
+
+    with pytest.raises(SystemExit) as exc:
+        dev.update()
+
+    assert exc.value.code == 1
+    assert updatable.calls == [], updatable.calls
+    assert (updatable.dist / "index.html").exists()
+    assert repr(tag) in capsys.readouterr().err
+
+
 def test_update_resolves_a_literal_latest_on_the_release_path(updatable, monkeypatch):
     monkeypatch.setenv("CODEFYUI_RELEASE_TAG", "latest")
     _pnpm_on_path(monkeypatch, present=False)
