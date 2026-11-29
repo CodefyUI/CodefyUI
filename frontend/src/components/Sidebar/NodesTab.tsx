@@ -186,8 +186,11 @@ export function PresetItem({ preset }: PresetItemProps) {
   // stated a level nobody chose.
   const tags: unknown = preset.tags;
   const difficulty = (Array.isArray(tags) ? tags : []).find(isDifficulty);
-  const { t, tp } = useI18n();
+  const { t, tp, tpName } = useI18n();
   const description = tp(preset.preset_name, preset.description);
+  // The name the palette shows. `preset_name` stays the handle the drag
+  // payload, a saved graph and the Presets tab key on.
+  const shownName = tpName(preset.preset_name);
   const namesOnly = useUIStore((s) => s.paletteDensity === 'names');
 
   const handleDragStart = (event: React.DragEvent) => {
@@ -216,8 +219,13 @@ export function PresetItem({ preset }: PresetItemProps) {
     >
       <div className={styles.presetHeader}>
         <div className={styles.presetName}>
-          {preset.preset_name}
+          {shownName ?? preset.preset_name}
         </div>
+        {/* The English name, beside the Chinese one: it is the handle a saved
+            graph and the docs use. */}
+        {shownName && (
+          <span className={styles.presetNameEn} lang="en">{preset.preset_name}</span>
+        )}
         {difficulty !== undefined && (
           <span
             className={styles.presetDifficultyBadge}

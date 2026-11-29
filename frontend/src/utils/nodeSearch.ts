@@ -423,8 +423,11 @@ export function presetSearchTexts(preset: PresetDefinition): string[] {
   // The description the palette shows, so a Chinese query finds a preset by
   // it (#684). Empty when it is the English text, which is already listed.
   const translated = tp(preset.preset_name, '');
+  // The display name too, so 「訓練流程」 finds `Training Pipeline`.
+  const shownName = useI18n.getState().tpName(preset.preset_name);
   return [
     preset.description,
+    ...(shownName ? [shownName] : []),
     ...(translated ? [translated] : []),
     ...preset.tags,
     ...words.filter((word) => !preset.tags.includes(word)),

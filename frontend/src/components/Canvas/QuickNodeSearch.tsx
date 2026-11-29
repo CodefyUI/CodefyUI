@@ -33,7 +33,7 @@ export function QuickNodeSearch({ screenPos, flowPos, onClose }: QuickNodeSearch
   const pluginsById = usePluginStore(selectPluginsById);
   const addNode = useTabStore((s) => s.addNode);
   const addPresetNode = useTabStore((s) => s.addPresetNode);
-  const { t, tn, tp } = useI18n();
+  const { t, tn, tp, tpName } = useI18n();
 
   // Filter and rank results
   const results: SearchResult[] = (() => {
@@ -239,7 +239,12 @@ export function QuickNodeSearch({ screenPos, flowPos, onClose }: QuickNodeSearch
             >
               <span className={styles.dot} style={{ background: color }} />
               <div className={styles.itemContent}>
-                <span className={styles.itemName}>{name}</span>
+                <span className={styles.itemName}>
+                  {r.kind === 'preset' ? tpName(name) ?? name : name}
+                </span>
+                {r.kind === 'preset' && tpName(name) && (
+                  <span className={styles.itemAlias} lang="en">{name}</span>
+                )}
                 {r.kind === 'node' && r.alias && (
                   <span className={styles.itemAlias} data-testid="quick-match-alias">{r.alias}</span>
                 )}
