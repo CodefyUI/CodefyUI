@@ -908,17 +908,51 @@ async def health():
     return body
 
 
+def _bootstrap_is_cross_origin(request: Request) -> bool:
+    """Did a page on ANOTHER origin ask for the token?
+
+    The Host check stops DNS rebinding but not a page on a sibling origin
+    that CORS lets read responses: the default ``CORS_ORIGINS`` lists
+    ``localhost:3000/5173/5174`` for the Vite dev server, so any page on one
+    of those ports could ``fetch()`` the token and then drive every write.
+    The SPA calls this endpoint with a relative URL only, so same-origin is
+    the whole legitimate audience. ``Sec-Fetch-Site`` (sent by every current
+    browser, and passed through by the Vite proxy) decides; ``same-site`` is
+    refused because ports do not count toward a site. A browser that sends no
+    fetch metadata is judged by ``Origin`` against ``Host``; a request with
+    neither (curl, the CLI, tests) is not a browser and is served.
+    """
+    site = request.headers.get("sec-fetch-site")
+    if site is not None:
+        return site.strip().lower() not in ("same-origin", "none")
+    origin = request.headers.get("origin")
+    if origin is None:
+        return False
+    host = request.headers.get("host", "").strip().lower()
+    return urlparse(origin.strip()).netloc.lower() != host
+
+
 @app.get("/api/auth/bootstrap")
-async def auth_bootstrap():
+async def auth_bootstrap(request: Request):
     """Hand the session token to the frontend.
 
     Reachable only when the Host header is whitelisted (the ``host_guard``
-    middleware above rejects everything else). That stops DNS-rebinding and
-    arbitrary-Origin browsers from grabbing the token, while keeping the
-    legitimate same-origin / dev-Vite-proxy frontend working without any
-    user-visible bootstrap step.
+    middleware above rejects everything else), which stops DNS rebinding, and
+    only to a same-origin caller (:func:`_bootstrap_is_cross_origin`), which
+    stops a page on a CORS-allowed sibling origin. ``no-store`` keeps the
+    token out of every cache.
     """
-    return {"token": session_token()}
+    no_store = {"Cache-Control": "no-store"}
+    if _bootstrap_is_cross_origin(request):
+        logger.warning("refused cross-origin session bootstrap from "
+                       "Origin=%r Sec-Fetch-Site=%r",
+                       request.headers.get("origin"),
+                       request.headers.get("sec-fetch-site"))
+        return JSONResponse(
+            status_code=403, headers=no_store,
+            content={"detail": "the session token is only served to "
+                               "same-origin requests"})
+    return JSONResponse({"token": session_token()}, headers=no_store)
 
 
 @app.post("/api/nodes/reload")
