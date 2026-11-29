@@ -272,7 +272,7 @@ describe('WorkersPanel', () => {
     expect(card('regular').queryByText('One-shot run')).toBeNull();
     act(() => useI18n.setState({ locale: 'zh-TW' }));
     expect(card('took').getByText('單次')).toBeInTheDocument();
-    expect(card('idle').getByText('未接 run 就結束')).toBeInTheDocument();
+    expect(card('idle').getByText('未接任何執行就結束')).toBeInTheDocument();
   });
 
   it('groups the instances of a shared credential under it (#845)', async () => {

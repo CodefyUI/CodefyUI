@@ -421,6 +421,6 @@ describe('StudiesPanel: a halted study', () => {
     await openPanel('s1');
     expect(screen.getByRole('status')).toHaveTextContent('已暫停：budget.max_runs 已用完');
     expect(screen.getByRole('button', { name: '以此預算繼續' })).toBeInTheDocument();
-    expect(screen.getByText('已暫停（預算）')).toBeInTheDocument();
+    expect(screen.getByText('已暫停（預算用完）')).toBeInTheDocument();
   });
 });
