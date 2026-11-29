@@ -40,7 +40,7 @@
           "example": "Others/One-Backward-Pass",
           "title": {"en": "Where a gradient goes", "zh-TW": "梯度流向哪裡"},
           "objectives": [
-            {"en": "Turn on Capture gradients (Settings > Training Behavior), run one backward pass and read the gradient of an embedding table in the Inspector's Backward tab.", "zh-TW": "開啟「擷取梯度」（設定 > 訓練行為），執行一次反向傳播，在檢視器的 Backward 分頁讀出嵌入表的梯度。"},
+            {"en": "Turn on Capture gradients (Settings > Training Behavior), run one backward pass and read the gradient of an embedding table in the Inspector's Backward tab.", "zh-TW": "開啟「擷取梯度」（設定 > 訓練行為），執行一次反向傳播，在檢視器的「反向」分頁讀出嵌入表的梯度。"},
             {"en": "See that only the rows that were looked up receive a gradient.", "zh-TW": "看到只有被查詢到的列才會收到梯度。"},
             {"en": "See that a row looked up twice collects the sum of both contributions.", "zh-TW": "看到被查詢兩次的列，會累加兩次的貢獻。"}
           ],
