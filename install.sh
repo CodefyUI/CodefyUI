@@ -241,7 +241,8 @@ if [[ -d "$INSTALL_DIR/.git" ]]; then
   git -C "$INSTALL_DIR" fetch --tags --depth 1 origin
   if [[ -n "$PINNED_TAG" ]]; then
     git -C "$INSTALL_DIR" fetch --depth 1 origin "refs/tags/${PINNED_TAG}:refs/tags/${PINNED_TAG}" 2>/dev/null || true
-    git -C "$INSTALL_DIR" checkout -f "$PINNED_TAG"
+    # refs/tags/：只寫 tag 名稱時，同名的本機分支會優先被 checkout。
+    git -C "$INSTALL_DIR" checkout -f "refs/tags/${PINNED_TAG}" --
     ok "已更新並鎖定至 $PINNED_TAG"
   else
     git -C "$INSTALL_DIR" pull --ff-only
@@ -250,6 +251,9 @@ if [[ -d "$INSTALL_DIR/.git" ]]; then
 else
   if [[ -n "$PINNED_TAG" ]]; then
     git clone --depth 1 --branch "$PINNED_TAG" "$REPO" "$INSTALL_DIR"
+    # --branch 遇到同名的分支與 tag 時取分支；再明確切到 tag 本身。
+    git -C "$INSTALL_DIR" fetch --depth 1 origin "refs/tags/${PINNED_TAG}:refs/tags/${PINNED_TAG}" 2>/dev/null || true
+    git -C "$INSTALL_DIR" checkout -q -f "refs/tags/${PINNED_TAG}" --
     ok "Clone 完成（${PINNED_TAG}）"
   else
     git clone --depth 1 "$REPO" "$INSTALL_DIR"

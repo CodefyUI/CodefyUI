@@ -264,6 +264,12 @@ MAIN = [["git", "fetch", "origin", "main", "--depth", "1"],
         ["git", "checkout", "-B", "main", "FETCH_HEAD"]]
 
 
+def _checkout(tag: str) -> list[str]:
+    """The tag itself: a bare name would take a local branch of that name
+    first, or create one tracking origin/<name> when no such tag exists."""
+    return ["git", "checkout", "-f", f"refs/tags/{tag}", "--"]
+
+
 @pytest.mark.parametrize("lang", ["zh", "en"])
 def test_update_refuses_when_the_release_cannot_be_found(updatable, monkeypatch, capsys, lang):
     """No git, no install, the served dist left alone -- and a message an
@@ -290,7 +296,7 @@ def test_update_pins_the_tag_the_release_page_names(updatable, monkeypatch):
 
     dev.update()
 
-    assert ["git", "checkout", "-f", "2.8.8"] in updatable.calls
+    assert _checkout("2.8.8") in updatable.calls
     assert not any(cmd in updatable.calls for cmd in MAIN)
     assert updatable.seen_tag == ["2.8.8"]
 
@@ -311,7 +317,7 @@ def test_update_checks_out_an_explicit_tag_over_the_build_path(
 
     dev.update()
 
-    assert ["git", "checkout", "-f", "2.8.7"] in updatable.calls
+    assert _checkout("2.8.7") in updatable.calls
     assert not any(cmd in updatable.calls for cmd in MAIN)
     assert updatable.calls[-1] == ["install"]
     assert updatable.seen_tag == ["2.8.7"]
@@ -371,7 +377,7 @@ def test_update_resolves_a_literal_latest_on_the_release_path(updatable, monkeyp
     dev.update()
 
     assert github.requests == [("GET", API_URL)]
-    assert ["git", "checkout", "-f", "2.8.8"] in updatable.calls
+    assert _checkout("2.8.8") in updatable.calls
 
 
 # ── the shell installers: what the text must (not) say ───────────────────────
@@ -617,3 +623,83 @@ def test_install_ps1_tag_decision(name, tmp_path):
     proc = subprocess.run([ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                            "-File", str(script)], capture_output=True, timeout=120, env=env)
     _assert_outcome(case, proc)
+
+
+# ── the checkout itself: the tag, never a branch of the same name ────────────
+#
+# `git checkout -f <name>` takes a local branch called <name> over the tag,
+# and `git clone --branch <name>` takes the remote branch over the tag. Both
+# installers now end on refs/tags/<tag>. The bash block runs for real against
+# a local repository where a branch and a tag share the name 3.5.0.
+
+
+def _git(*args: str, cwd=None) -> None:
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+           "GIT_CONFIG_NOSYSTEM": "1"}
+    subprocess.run(["git", "-c", "init.defaultBranch=main", "-c", "advice.detachedHead=false",
+                    *args], cwd=cwd, env=env, check=True, capture_output=True, timeout=120)
+
+
+def _subject(repo) -> str:
+    return subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%s"],
+                          capture_output=True, text=True, check=True, timeout=60).stdout.strip()
+
+
+@pytest.fixture
+def tag_and_branch_named_alike(tmp_path):
+    if shutil.which("git") is None:
+        pytest.skip("no git here")
+    origin = tmp_path / "origin"
+    _git("init", "-q", str(origin))
+    _git("commit", "-q", "--allow-empty", "-m", "tagged", cwd=origin)
+    _git("tag", "-a", "3.5.0", "-m", "3.5.0", cwd=origin)
+    _git("checkout", "-q", "-b", "3.5.0", cwd=origin)
+    _git("commit", "-q", "--allow-empty", "-m", "branch", cwd=origin)
+    _git("checkout", "-q", "main", cwd=origin)
+    _git("commit", "-q", "--allow-empty", "-m", "main", cwd=origin)
+    return origin
+
+
+def _sh_checkout_harness(text: str, repo_url: str, install_dir: str) -> str:
+    text = text.replace("\r\n", "\n")
+    return "\n".join([
+        "set -euo pipefail",
+        "RED='' GREEN='' YELLOW='' BLUE='' BOLD='' NC=''",
+        _cut_helpers(text, ("step", "ok", "warn", "die"), r"^{}\(\) +\{{[^\n]*\n"),
+        f"REPO={shlex.quote(repo_url)}",
+        f"INSTALL_DIR={shlex.quote(install_dir)}",
+        "PINNED_TAG=3.5.0",
+        _cut(text, r'^if \[\[ -d "\$INSTALL_DIR/\.git" \]\]; then\n.*?^fi\n', "the clone/update block"),
+    ]) + "\n"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX paths in a bash harness")
+@pytest.mark.parametrize("existing", [False, True], ids=["fresh-clone", "existing-clone"])
+def test_install_sh_checks_out_the_tag_not_a_branch_of_the_same_name(
+        tag_and_branch_named_alike, tmp_path, existing):
+    bash = _working("bash", "-c", "exit 0")
+    if bash is None:
+        pytest.skip("no working bash here")
+    origin = tag_and_branch_named_alike
+    install_dir = tmp_path / "install"
+    if existing:
+        # An earlier install, with a local branch that shares the tag's name.
+        _git("clone", "-q", origin.as_uri(), str(install_dir))
+        _git("branch", "-q", "3.5.0", "origin/3.5.0", cwd=install_dir)
+    proc = subprocess.run(
+        [bash, "-s"], capture_output=True, timeout=300,
+        input=_sh_checkout_harness(_read("install.sh"), origin.as_uri(), str(install_dir)).encode())
+    assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+    assert _subject(install_dir) == "tagged"
+
+
+def test_install_ps1_checks_out_the_tag_ref():
+    """Not run here (the bash test above runs the same steps); the text has
+    to name refs/tags/ in both places, and the clone has to be followed by it."""
+    text = _read("install.ps1")
+    assert text.count('checkout -f "refs/tags/$PinnedTag"') == 1
+    assert text.count('checkout -q -f "refs/tags/$PinnedTag"') == 1
+    assert "checkout -f $PinnedTag" not in text
+    clone = text.index("git clone --depth 1 --branch $PinnedTag")
+    assert clone < text.index('checkout -q -f "refs/tags/$PinnedTag"')

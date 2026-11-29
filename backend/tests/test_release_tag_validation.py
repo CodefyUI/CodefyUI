@@ -2,7 +2,7 @@
 
 On Windows ``dev.run`` hands the command to cmd.exe (``shell=True`` with
 ``subprocess.list2cmdline``, which quotes spaces but not ``&``, ``|``, ``^``
-or ``%``), and ``update`` runs ``git checkout -f <tag>`` through it. The tag
+or ``%``), and ``update`` runs ``git checkout -f refs/tags/<tag>`` through it. The tag
 comes from the GitHub API's ``tag_name``, from the release page's redirect
 (percent-decoded), or from ``CODEFYUI_RELEASE_TAG``; ``&`` is legal in a git
 ref, so a tag such as ``1.0.0&calc`` would start a second command. A tag
