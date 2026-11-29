@@ -836,7 +836,7 @@ describe('LayersEditorModal', () => {
     act(() => {
       lastFlowProps.onNodeClick({}, { id: 'conv1' });
     });
-    expect(screen.getByText(/就是 depthwise 卷積/)).toBeTruthy();
+    expect(screen.getByText(/就是逐通道（depthwise）卷積/)).toBeTruthy();
   });
 
   // #688: the causal toggle and the PositionalEncoding layer reach the saved

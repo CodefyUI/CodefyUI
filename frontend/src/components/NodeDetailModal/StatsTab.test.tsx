@@ -445,7 +445,7 @@ describe('StatsTab', () => {
     act(() => useI18n.setState({ locale: 'zh-TW' }));
 
     expect(screen.getAllByText(
-      '這個連接埠沒有擷取到資料 — 請在設定中開啟「錄製節點輸出」後重新執行',
+      '這個連接埠沒有擷取到資料。請在設定中開啟「錄製節點輸出」後重新執行',
     )).toHaveLength(2);
     expect(screen.queryByText(/Nothing captured for this port/)).toBeNull();
     // A locale switch refetches nothing, so the line has to translate itself.

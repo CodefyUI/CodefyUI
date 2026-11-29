@@ -216,11 +216,11 @@ describe('presetSearchTexts', () => {
   it('adds the word the badge shows for each difficulty tag, in the UI language', () => {
     useI18n.setState({ locale: 'zh-TW' });
     const texts = presetSearchTexts(tagged('rnn', 'intermediate'));
-    expect(texts).toEqual(['a small convolutional classifier', 'rnn', 'intermediate', '中級']);
-    expect(matchTier('LeNet', texts, '中級')).toBe(MatchTier.Text);
+    expect(texts).toEqual(['a small convolutional classifier', 'rnn', 'intermediate', '中階']);
+    expect(matchTier('LeNet', texts, '中階')).toBe(MatchTier.Text);
     // English still matches in the Chinese UI.
     expect(matchTier('LeNet', texts, 'intermediate')).toBe(MatchTier.Text);
-    expect(matchTier('LeNet', presetSearchTexts(tagged('beginner')), '中級')).toBeNull();
+    expect(matchTier('LeNet', presetSearchTexts(tagged('beginner')), '中階')).toBeNull();
   });
 
   // #684: the palette shows a shipped preset's description in the UI

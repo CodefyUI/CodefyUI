@@ -953,7 +953,7 @@ describe('NodesTab — presets group', () => {
     ['en', 'intermediate', 'intermediate'],
     ['en', 'advanced', 'advanced'],
     ['zh-TW', 'beginner', '入門'],
-    ['zh-TW', 'intermediate', '中級'],
+    ['zh-TW', 'intermediate', '中階'],
     ['zh-TW', 'advanced', '進階'],
   ])('in %s, a preset tagged %s shows the badge "%s"', (locale, tag, label) => {
     useI18n.setState({ locale });
@@ -990,7 +990,7 @@ describe('NodesTab — presets group', () => {
     });
     render(<NodesTab />);
     // By role: the placeholder is translated.
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '中級' } });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '中階' } });
     expect(screen.queryByText('LSTM Sequence')).toBeNull();
 
     act(() => useI18n.setState({ locale: 'zh-TW' }));

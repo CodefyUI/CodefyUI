@@ -195,6 +195,6 @@ describe('ChartView', () => {
   it('localizes its own strings', () => {
     useI18n.setState({ locale: 'zh-TW' });
     render(<ChartView chart={{ kind: 'sankey' }} />);
-    expect(screen.getByText(/需要更新版的編輯器/)).toBeInTheDocument();
+    expect(screen.getByText(/需要較新版的編輯器/)).toBeInTheDocument();
   });
 });

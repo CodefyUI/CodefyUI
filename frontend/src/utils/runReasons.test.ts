@@ -129,7 +129,7 @@ describe('queueReasonText: Wave D codes (#788, #790, #794)', () => {
       need: '6.0 GiB', context: '0.8 GiB',
       reasons: [card('does_not_fit', { device: 'cuda:0', worker: 'box', free: '4.0 GiB', runs: ['r1'] }),
         card('other', {}, 'plain text')],
-    })).toBe('等待記憶體：需要 6.0 GiB（另加 0.8 GiB CUDA context），box 的 cuda:0 可用 4.0 GiB（run r1）；plain text');
+    })).toBe('等待記憶體：需要 6.0 GiB（另加 0.8 GiB CUDA context），box 的 cuda:0 可用 4.0 GiB（執行 r1）；plain text');
   });
 
   it("keeps the server's sentence for a memory wait it cannot word", () => {
@@ -165,7 +165,7 @@ describe('queueReasonText: Wave D codes (#788, #790, #794)', () => {
     expect(reason('worker_draining', { worker: 'box', raised: 'odd' })).toBe('server sentence');
     useI18n.setState({ locale: 'zh-TW' });
     expect(reason('worker_draining', { worker: 'box', raised: { from: '1.0 GiB', to: '2.4 GiB', run: 'r1' } })).toBe(
-      'worker box 排空中；記憶體預算已從接受的估計值 1.0 GiB 調高到 2.4 GiB：同一張圖較早的 run（r1）峰值超過估計值');
+      'worker box 排空中；記憶體預算已從接受的估計值 1.0 GiB 調高到 2.4 GiB：同一張圖較早的執行（r1）峰值超過估計值');
   });
 });
 
@@ -175,19 +175,19 @@ describe('workerMessageText', () => {
       'after reconnecting it did not report this run as still running'));
     expect(workerMessageText(message, coded, t)).toBe(message);
     useI18n.setState({ locale: 'zh-TW' });
-    expect(workerMessageText(message, coded, t)).toBe('worker box 已離開：重新連線後沒有回報這個 run 仍在執行');
+    expect(workerMessageText(message, coded, t)).toBe('worker box 已離開：重新連線後沒有回報這個執行仍在進行');
     expect(workerMessageText('english', {
       code: 'worker_disconnected',
       params: { worker: 'box', seconds: 300, reason: reasonOf('no_heartbeat', 'no heartbeat for 31 s', { seconds: 31 }) },
-    }, t)).toBe('worker box 已斷線（31 秒沒有心跳）；run 仍在該機器上執行，最多等待 300 秒讓它重新連線');
+    }, t)).toBe('worker box 已斷線（31 秒沒有心跳）；該執行仍在那台機器上進行，最多等待 300 秒讓它重新連線');
     expect(workerMessageText('english', { code: 'worker_reconnected', params: { worker: 'box' } }, t))
-      .toBe('worker box 已重新連線；run 繼續執行');
+      .toBe('worker box 已重新連線；執行會繼續');
     expect(workerMessageText('english', { code: 'worker_not_connected', params: { worker: 'box' } }, t))
       .toBe('worker box 未連線');
     expect(workerMessageText('english', { code: 'worker_unreachable', params: { worker: 'box', error: 'socket closed' } }, t))
       .toBe('無法連到 worker box：socket closed');
     expect(workerMessageText('english', { code: 'worker_transfer_failed', params: { worker: 'box', error: 'too big' } }, t))
-      .toBe('無法把這個 run 的輸入檔案傳送到 worker box：too big');
+      .toBe('無法把這個執行的輸入檔案傳送到 worker box：too big');
     expect(workerMessageText('english', { code: 'worker_removed', params: { worker: 'box' } }, t))
       .toBe('worker box 已被移除');
   });
@@ -197,10 +197,10 @@ describe('workerMessageText', () => {
     const cases: Array<[ReturnType<typeof reasonOf>, string]> = [
       [reasonOf('connection_closed', 'the connection closed'), '連線已關閉'],
       [reasonOf('no_heartbeat', 'no heartbeat for 31 s', { seconds: 31 }), '31 秒沒有心跳'],
-      [reasonOf('agent_lost_run', 'the reconnected agent does not have it'), '重新連線的 agent 上沒有這個 run'],
+      [reasonOf('agent_lost_run', 'the reconnected agent does not have it'), '重新連線的 agent 上沒有這個執行'],
       [reasonOf('no_reconnect', 'worker box did not reconnect within 300 s', { worker: 'box', seconds: 300 }),
         'worker box 未在 300 秒內重新連線'],
-      [reasonOf('shutting_down', 'the control plane is shutting down'), '控制面正在關閉'],
+      [reasonOf('shutting_down', 'the control plane is shutting down'), '伺服器正在關閉'],
       [reasonOf('removed', 'the worker was removed', { revoked: false }), '這個 worker 已被移除'],
       [reasonOf('removed', 'the worker was removed and its credential revoked', { revoked: true }),
         '這個 worker 已被移除，憑證已撤銷'],
@@ -226,19 +226,19 @@ describe('workerMessageText', () => {
   it('words the adoption, shutdown and S3 messages (#791, #793)', () => {
     useI18n.setState({ locale: 'zh-TW' });
     expect(workerMessageText('english', { code: 'worker_adopted', params: { worker: 'box', seconds: 300 } }, t))
-      .toBe('本伺服器在 run 於 worker box 上執行時重新啟動；run 仍在該機器上執行，最多等待 300 秒讓 worker 重新連線');
+      .toBe('本伺服器重新啟動時，有執行正在 worker box 上進行；該執行仍在那台機器上進行，最多等待 300 秒讓 worker 重新連線');
     expect(workerMessageText('english', { code: 'worker_adopted', params: { worker: 'box' } }, t)).toBe('english');
     expect(workerMessageText('english', { code: 'worker_lost_after_restart', params: { worker: 'box' } }, t))
-      .toBe('本伺服器已重新啟動，而 worker box 上已沒有這個 run');
+      .toBe('本伺服器已重新啟動，而 worker box 上已沒有這個執行');
     expect(workerMessageText('english', { code: 'worker_s3_transfer_failed', params: { worker: 'box', error: 'denied' } }, t))
-      .toBe('無法把這個 run 的輸入檔案傳送到 S3 bucket：denied');
+      .toBe('無法把這個執行的輸入檔案傳送到 S3 bucket：denied');
     expect(workerMessageText('english', { code: 'worker_s3_transfer_failed', params: { worker: 'box' } }, t))
       .toBe('english');
     expect(workerMessageText('english', { code: 'worker_storage_fallback', params: { worker: 'box' } }, t))
-      .toBe('worker box 無法使用 S3 bucket（它的 agent 沒有 boto3）；這個 run 的檔案改經由本伺服器傳送');
+      .toBe('worker box 無法使用 S3 bucket（它的 agent 沒有 boto3）；這個執行的檔案改經由本伺服器傳送');
     const cases: Array<[ReturnType<typeof reasonOf>, string]> = [
       [reasonOf('no_reconnect_after_restart', 'it did not reconnect', { seconds: 300 }),
-        '本伺服器重新啟動後，它未在 300 秒內帶著這個 run 重新連線'],
+        '本伺服器重新啟動後，它未在 300 秒內帶著這個執行重新連線'],
       [reasonOf('no_reconnect_after_restart', 'it did not reconnect'), 'it did not reconnect'],
       [reasonOf('shutdown_not_connected', 'shutting down', { worker: 'box' }), '本伺服器正在關閉，而 worker box 未連線'],
       [reasonOf('shutdown_not_connected', 'shutting down'), 'shutting down'],
@@ -299,15 +299,15 @@ describe('workerMessageText: device_fallback (#839)', () => {
 
   it('words them in zh-TW', () => {
     useI18n.setState({ locale: 'zh-TW' });
-    expect(workerMessageText('x', run, t)).toBe('run 要求的裝置 cuda 本伺服器沒有；改在 cpu 上執行。');
+    expect(workerMessageText('x', run, t)).toBe('這次執行要求的裝置 cuda，本伺服器沒有；改在 cpu 上執行。');
     expect(workerMessageText('x', node, t))
       .toBe('節點 train（TrainingLoop）設定為裝置 cuda:0，這個 worker 上沒有這個裝置；執行時會改用 cpu。');
     expect(workerMessageText('x', inRun([['cuda:0', 'cuda:1'], ['cuda:1', 'cuda:3']]), t))
-      .toBe('節點 train（TrainingLoop）設定為裝置 cuda:1；這個 run 有 2 張卡（cuda:0 即 worker 的 cuda:1、cuda:1 即 worker 的 cuda:3），因此執行時會改用 cuda:0。');
+      .toBe('節點 train（TrainingLoop）設定為裝置 cuda:1；這個執行有 2 張卡（cuda:0 即 worker 的 cuda:1、cuda:1 即 worker 的 cuda:3），因此執行時會改用 cuda:0。');
     expect(workerMessageText('x', inRun([['cuda:0', 'cuda:1']]), t))
-      .toBe('節點 train（TrainingLoop）設定為裝置 cuda:1；這個 run 有 1 張卡（cuda:0 即 worker 的 cuda:1），因此執行時會改用 cuda:0。');
+      .toBe('節點 train（TrainingLoop）設定為裝置 cuda:1；這個執行有 1 張卡（cuda:0 即 worker 的 cuda:1），因此執行時會改用 cuda:0。');
     expect(workerMessageText('x', inRun([]), t))
-      .toBe('節點 train（TrainingLoop）設定為裝置 cuda:1；這個 run 沒有 CUDA 卡，因此執行時會改用 cuda:0。');
+      .toBe('節點 train（TrainingLoop）設定為裝置 cuda:1；這個執行沒有 CUDA 卡，因此執行時會改用 cuda:0。');
   });
 
   it('keeps the server sentence for parameters it cannot read', () => {
