@@ -64,14 +64,15 @@ async def list_media_files():
 
     files = []
     for f in sorted(media_dir.rglob("*")):
-        # A symlink that leads out of the folder is listed by nothing: the
+        # A file that resolves out of the folder is listed by nothing: the
         # serve route refuses it, and its size is a fact about a file
-        # outside.
+        # outside. Resolved for every file, not only a symlink: a link may
+        # be a parent folder, and a Windows junction is no symlink to
+        # ``is_symlink`` before Python 3.12 while ``rglob`` walks into it.
         if f.is_file() and f.suffix.lower() in _MEDIA_TYPES \
                 and not is_incoming(f) \
-                and (not f.is_symlink()
-                     or resolve_under(media_dir, f.relative_to(media_dir)
-                                      .as_posix()) is not None):
+                and resolve_under(media_dir, f.relative_to(media_dir)
+                                  .as_posix()) is not None:
             files.append({
                 "filename": f.relative_to(media_dir).as_posix(),
                 "size": f.stat().st_size,

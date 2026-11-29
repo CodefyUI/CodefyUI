@@ -152,3 +152,33 @@ async def test_windows_shaped_and_encoded_names_never_escape(test_client,
     resp = await test_client.get(f"/api/media/{name}")
     assert resp.status_code in (400, 404)
     assert resp.content != b"secret"
+
+
+@pytest.mark.asyncio
+async def test_a_folder_link_that_is_not_a_symlink_is_not_listed_through(
+        test_client, media_dir, tmp_path, monkeypatch):
+    """A Windows junction reads as no symlink to ``is_symlink`` (before
+    Python 3.12), so ``rglob`` walks into it and the file below is no
+    symlink either. Simulated here: a folder symlink, ``rglob`` walking
+    into links and ``is_symlink`` answering False, as for a junction. Not
+    run on native NTFS."""
+    from pathlib import Path
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.mp4").write_bytes(b"secret")
+    _symlink_or_skip(media_dir / "junction", outside, directory=True)
+    import os
+
+    def rglob_into_links(self, pattern):
+        # What rglob does with a junction: walks into it.
+        assert pattern == "*"
+        for top, dirs, files in os.walk(self, followlinks=True):
+            for name in dirs + files:
+                yield Path(top) / name
+
+    monkeypatch.setattr(Path, "rglob", rglob_into_links)
+    monkeypatch.setattr(Path, "is_symlink", lambda self: False)
+    listed = {f["filename"] for f in
+              (await test_client.get("/api/media")).json()}
+    assert "junction/secret.mp4" not in listed
