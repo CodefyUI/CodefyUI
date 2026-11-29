@@ -1624,6 +1624,16 @@ const zhTW: NodeTranslations = {
       equation: '下標式，例如 ij,jk->ik（每個已連接的輸入一組）',
     },
   },
+  Tensordot: {
+    description: '對兩個張量指定的維度做乘積加總',
+    details: '包裝 torch.tensordot。dims = N 時，a 的最後 N 維與 b 的前 N 維縮併，結果為 a 剩下的維度接上 b 剩下的維度。' +
+      '設定 dims_a 與 dims_b（長度相同的清單）時改為縮併指定的維度，每一對大小必須相同。兩個矩陣取 dims = 1 就是矩陣乘法。',
+    params: {
+      dims: 'a 的最後幾維與 b 的前幾維相接（設定 dims_a 時忽略）',
+      dims_a: '要縮併的 a 的維度，例如 1,2',
+      dims_b: '要縮併的 b 的維度，數量同 dims_a，例如 0,1',
+    },
+  },
   Norm: {
     description: '向量的長度（或矩陣的大小），算成一個數',
     details: '向量模式包裝 torch.linalg.vector_norm，矩陣模式包裝 torch.linalg.matrix_norm。向量範數會移除 dim 指定的維度（keepdim 時保留為大小 1），dim 留空表示所有元素。' +
@@ -1663,6 +1673,16 @@ const zhTW: NodeTranslations = {
       '在 tensor 輸出 $\\log|\\det A|$、在 sign 輸出正負號（-1、0 或 1），在行列式本身會溢位或下溢時仍保持有限。未開啟 log 時，sign 是 det 的正負號。',
     params: {
       log: '改輸出 log|det|（透過 slogdet）而非 det',
+    },
+  },
+  MatrixRank: {
+    description: '矩陣中線性獨立的列或行數',
+    details: '包裝 torch.linalg.matrix_rank，輸入 (..., m, n)，得到整數張量 (...)。秩是大於容許值的奇異值個數；' +
+      'atol 與 rtol 都留 0 時使用 torch 的預設值（機器精度乘最大奇異值再乘 max(m, n)）。不可微分。輸入在 MPS 上時改在 CPU 計算。',
+    params: {
+      atol: '奇異值的絕對容許值（0 = torch 預設）',
+      rtol: '相對於最大奇異值的容許值（0 = torch 預設）',
+      hermitian: '輸入是對稱矩陣（較快，改用特徵值）',
     },
   },
   Solve: {
@@ -1712,6 +1732,25 @@ const zhTW: NodeTranslations = {
       p: 'p-範數距離的階數（2 = 歐氏距離，1 = 曼哈頓距離）',
     },
   },
+  PairwiseDistance: {
+    description: '兩個張量中對應向量的 p-範數距離',
+    details: '包裝 torch.nn.functional.pairwise_distance：沿最後一維計算 $\\|a_i - b_i + \\epsilon\\|_p$，並移除該維度（keepdim 時保留為大小 1）；其他維度會廣播。' +
+      '要算一組每一列到另一組每一列的距離請用 Cdist。',
+    params: {
+      p: '範數的階數（2 = 歐氏距離，1 = 曼哈頓距離）',
+      eps: '加到差值上的小數，避免範數為零',
+      keepdim: '是否把向量維度保留為大小 1',
+    },
+  },
+  PairedCosineSimilarity: {
+    description: '兩個張量中對應向量的餘弦相似度',
+    details: '包裝 torch.nn.functional.cosine_similarity：沿 dim 比較 a[i] 與 b[i]，$\\frac{a \\cdot b}{\\max(\\|a\\| \\|b\\|, \\epsilon)}$，並移除該維度；其他維度會廣播。' +
+      '要讓每個查詢對每個鍵計算相似度（檢索、top-k）請改用 LLM 類別的 CosineSimilarity 節點。',
+    params: {
+      dim: '存放每個向量的維度',
+      eps: '範數乘積的下限，讓零向量得到 0 而不是 NaN',
+    },
+  },
   LpNormalize: {
     description: '沿某個維度把向量縮放成單位長度',
     details: '包裝 torch.nn.functional.normalize：沿 dim 計算 $x / \\max(\\|x\\|_p, \\epsilon)$，形狀不變。p = 2 得到單位長度的列，常用於餘弦相似度之前。' +
@@ -1720,6 +1759,30 @@ const zhTW: NodeTranslations = {
       p: '範數的階數（2 = 歐氏長度）',
       dim: '存放每個向量的維度',
       eps: '範數的下限，讓全為零的向量維持為零而不是 NaN',
+    },
+  },
+  Interpolate: {
+    description: '把空間維度縮放到指定大小或倍率',
+    details: '包裝 torch.nn.functional.interpolate。輸入為 (N, C, L)、(N, C, H, W) 或 (N, C, D, H, W)，只縮放前兩維之後的維度。' +
+      'size（每個空間維度一個整數，或一個整數套用全部）與 scale_factor 擇一。linear、bilinear、bicubic、trilinear 分別需要 3、4、4、5 維輸入；' +
+      'align_corners 只對這些模式有效。Upsample 是擴散模型用的固定倍率版本。',
+    params: {
+      size: '輸出的空間大小，例如 64,64（留空則用 scale_factor）',
+      scale_factor: '每個空間維度的倍率（size 留空時使用）',
+      mode: '重新取樣的方法',
+      align_corners: '讓輸入與輸出的角落像素對齊（僅線性類模式）',
+    },
+  },
+  FFT: {
+    description: '沿一個維度做離散傅立葉轉換',
+    details: '包裝 torch.fft.fft、ifft、rfft 或 irfft，沿 dim 計算。複數值分在不同埠：輸入為 tensor（實部）加上選用的 imag 埠，' +
+      '輸出為 real、imag 與 magnitude（絕對值），全部是實數張量。n 個實數取樣做 rfft 得到 n // 2 + 1 個頻率；irfft 把它們轉回 n 個實數取樣（n 留空則為 2 * (m - 1)）。' +
+      'n 會先把輸入補零或截斷。norm：backward 在反轉換乘 1/n，ortho 兩個方向都乘 1/sqrt(n)，forward 在正轉換乘 1/n。',
+    params: {
+      op: 'fft / ifft：複數到複數；rfft：實數到半頻譜；irfft：半頻譜到實數',
+      dim: '要轉換的維度',
+      n: '訊號長度：把輸入補零或截斷到 n（留空 = 不變；irfft 時為輸出長度）',
+      norm: '1/n 的縮放放在哪個方向',
     },
   },
   Mean: {

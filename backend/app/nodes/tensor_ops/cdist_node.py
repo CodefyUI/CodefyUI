@@ -15,7 +15,7 @@ class CdistNode(BaseNode):
     )
     KEYWORDS: tuple[str, ...] = (
         "torch.cdist", "cdist", "pairwise distance", "distance matrix", "euclidean distance", "manhattan",
-        "nn.PairwiseDistance", "F.pairwise_distance", "nearest neighbour", "距離矩陣", "歐氏距離",
+        "nearest neighbour", "距離矩陣", "歐氏距離",
     )
 
     @classmethod

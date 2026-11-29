@@ -67,3 +67,24 @@ def test_singular_matrix_fails_the_run_with_the_node_message():
     with pytest.raises(Exception, match="Inverse: the matrix is singular"):
         asyncio.run(execute_graph(nodes, edges, context=ExecutionContext(device="cpu"),
                                   error_mode="fail_fast"))
+
+
+def test_fft_outputs_are_real_and_json_safe_through_the_engine():
+    """FFT splits complex results over ports because a complex tensor is not JSON-safe.
+
+    ``serialize_output`` of a complex tensor yields Python ``complex`` values
+    that ``json.dumps`` refuses (pinned below), and ``compute_port_stats``
+    reports no statistics for it; every FFT port is a real tensor instead.
+    """
+    import json
+
+    from app.core.port_stats import compute_port_stats
+
+    result = _run("FFT", {"op": "rfft"}, {"shape": "2,16", "fill": "randn"})
+    for port in ("real", "imag", "magnitude"):
+        assert not result[port].is_complex()
+        json.dumps(api_contract.serialize_output(result[port]))
+        stats = compute_port_stats(result[port])
+        assert stats["mean"] is not None and stats["histogram"] is not None
+    with pytest.raises(TypeError):
+        json.dumps(api_contract.serialize_output(torch.fft.fft(torch.randn(4))))

@@ -481,3 +481,183 @@ def test_diagonal_build(shape, offset):
 def test_diagonal_extract_needs_matrix():
     with pytest.raises(ValueError, match="Diagonal: extract needs a matrix.*mode to build"):
         DiagonalNode().execute({"tensor": torch.ones(3)}, {})
+
+
+# ---- interpolate --------------------------------------------------------------
+
+import torch.nn.functional as F  # noqa: E402
+
+from app.nodes.tensor_ops.interpolate_node import InterpolateNode  # noqa: E402
+
+
+@pytest.mark.parametrize("shape,params,kwargs", [
+    ((1, 2, 4, 4), {"scale_factor": 2.0, "mode": "nearest"}, {"scale_factor": 2.0, "mode": "nearest"}),
+    ((2, 3, 5, 7), {"size": "8,9", "mode": "bilinear", "align_corners": True},
+     {"size": (8, 9), "mode": "bilinear", "align_corners": True}),
+    ((1, 1, 6, 6), {"size": "3", "mode": "area"}, {"size": 3, "mode": "area"}),
+    ((1, 2, 4, 4), {"scale_factor": 1.5, "mode": "bicubic"}, {"scale_factor": 1.5, "mode": "bicubic", "align_corners": False}),
+    ((2, 3, 10), {"size": "4", "mode": "linear"}, {"size": 4, "mode": "linear", "align_corners": False}),
+])
+def test_interpolate_matches_torch(shape, params, kwargs):
+    x = torch.randn(*shape, requires_grad=True)
+    out = InterpolateNode().execute({"tensor": x}, params)["tensor"]
+    assert torch.allclose(out, F.interpolate(x, **kwargs))
+    out.sum().backward()
+    assert x.grad is not None
+
+
+@pytest.mark.parametrize("shape,params,msg", [
+    ((4, 4), {}, "tensor must be"),
+    ((1, 1, 4, 4), {"mode": "trilinear"}, "needs a 5-D input"),
+    ((1, 1, 4, 4), {"size": "2,3,4"}, "size must be 1 or 2 positive"),
+    ((1, 1, 4, 4), {"scale_factor": 0}, "scale_factor must be greater than 0"),
+])
+def test_interpolate_errors(shape, params, msg):
+    with pytest.raises(ValueError, match=f"Interpolate: .*{msg}"):
+        InterpolateNode().execute({"tensor": torch.ones(*shape)}, params)
+
+
+# ---- paired cosine similarity / pairwise distance -------------------------------
+
+from app.nodes.tensor_ops.paired_cosine_similarity_node import PairedCosineSimilarityNode  # noqa: E402
+from app.nodes.tensor_ops.pairwise_distance_node import PairwiseDistanceNode  # noqa: E402
+
+
+@pytest.mark.parametrize("sa,sb,dim", [((4, 8), (4, 8), -1), ((2, 5, 3), (1, 5, 3), 1), ((6,), (6,), 0)])
+def test_paired_cosine_matches_torch(sa, sb, dim):
+    a = torch.randn(*sa, requires_grad=True)
+    b = torch.randn(*sb)
+    out = PairedCosineSimilarityNode().execute({"tensor_a": a, "tensor_b": b}, {"dim": dim})["tensor"]
+    assert torch.allclose(out, F.cosine_similarity(a, b, dim=dim))
+    out.sum().backward()
+    assert a.grad is not None
+
+
+def test_paired_cosine_zero_vector_is_zero():
+    out = PairedCosineSimilarityNode().execute({"tensor_a": torch.zeros(2, 3), "tensor_b": torch.ones(2, 3)}, {})
+    assert torch.equal(out["tensor"], torch.zeros(2))
+
+
+def test_paired_cosine_mismatch():
+    with pytest.raises(ValueError, match=r"PairedCosineSimilarity: tensor_a \(2, 3\) and tensor_b \(2, 4\) do not broadcast"):
+        PairedCosineSimilarityNode().execute({"tensor_a": torch.ones(2, 3), "tensor_b": torch.ones(2, 4)}, {})
+
+
+@pytest.mark.parametrize("sa,sb,p,keepdim", [((4, 8), (4, 8), 2.0, False), ((2, 5, 3), (5, 3), 1.0, True)])
+def test_pairwise_distance_matches_torch(sa, sb, p, keepdim):
+    a = torch.randn(*sa, requires_grad=True)
+    b = torch.randn(*sb)
+    out = PairwiseDistanceNode().execute({"tensor_a": a, "tensor_b": b}, {"p": p, "keepdim": keepdim})["tensor"]
+    assert torch.allclose(out, F.pairwise_distance(a, b, p=p, keepdim=keepdim))
+    out.sum().backward()
+    assert a.grad is not None
+
+
+def test_pairwise_distance_mismatch():
+    with pytest.raises(ValueError, match="PairwiseDistance: .*same vector length"):
+        PairwiseDistanceNode().execute({"tensor_a": torch.ones(2, 3), "tensor_b": torch.ones(2, 4)}, {})
+
+
+# ---- matrix rank / tensordot --------------------------------------------------
+
+from app.nodes.tensor_ops.matrix_rank_node import MatrixRankNode  # noqa: E402
+from app.nodes.tensor_ops.tensordot_node import TensordotNode  # noqa: E402
+
+
+@pytest.mark.parametrize("a", [
+    torch.randn(5, 3), torch.randn(2, 4, 4), torch.tensor([[1.0, 2.0], [2.0, 4.0]]), torch.zeros(3, 3),
+])
+def test_matrix_rank_matches_torch(a):
+    out = MatrixRankNode().execute({"tensor": a}, {})["tensor"]
+    assert torch.equal(out, torch.linalg.matrix_rank(a))
+
+
+def test_matrix_rank_tolerance_and_hermitian():
+    a = torch.diag(torch.tensor([1.0, 1e-3, 0.0]))
+    assert MatrixRankNode().execute({"tensor": a}, {})["tensor"].item() == 2
+    assert MatrixRankNode().execute({"tensor": a}, {"atol": 1e-2})["tensor"].item() == 1
+    assert MatrixRankNode().execute({"tensor": a}, {"hermitian": True})["tensor"].item() == 2
+    with pytest.raises(ValueError, match="MatrixRank: hermitian needs a square matrix"):
+        MatrixRankNode().execute({"tensor": torch.ones(2, 3)}, {"hermitian": True})
+
+
+@pytest.mark.parametrize("sa,sb,params,dims", [
+    ((3, 4), (4, 5), {}, 1),
+    ((2, 3, 4), (3, 4, 5), {"dims": 2}, 2),
+    ((3, 4, 5), (5, 4, 2), {"dims_a": "1,2", "dims_b": "1,0"}, ([1, 2], [1, 0])),
+    ((3,), (4,), {"dims": 0}, 0),
+])
+def test_tensordot_matches_torch(sa, sb, params, dims):
+    a = torch.randn(*sa, requires_grad=True)
+    b = torch.randn(*sb)
+    out = TensordotNode().execute({"tensor_a": a, "tensor_b": b}, params)["tensor"]
+    assert torch.allclose(out, torch.tensordot(a, b, dims=dims), atol=1e-6)
+    out.sum().backward()
+    assert a.grad is not None
+
+
+@pytest.mark.parametrize("params,msg", [
+    ({"dims": 1}, r"dims=1 needs the last 1 dims of tensor_a \(3, 4\)"),
+    ({"dims_a": "1"}, "must list the same number"),
+    ({"dims_a": "1", "dims_b": "0"}, r"dim 1 of tensor_a \(3, 4\) has size 4 but dim 0"),
+    ({"dims_a": "5", "dims_b": "0"}, "dims_a has 5, out of range"),
+])
+def test_tensordot_errors(params, msg):
+    with pytest.raises(ValueError, match=f"Tensordot: .*{msg}"):
+        TensordotNode().execute({"tensor_a": torch.ones(3, 4), "tensor_b": torch.ones(5, 2)}, params)
+
+
+# ---- fft ---------------------------------------------------------------------
+
+from app.nodes.tensor_ops.fft_node import FFTNode  # noqa: E402
+
+
+@pytest.mark.parametrize("op", ["fft", "ifft", "rfft"])
+@pytest.mark.parametrize("shape,dim,norm,n", [((16,), -1, "backward", ""), ((3, 10), 0, "ortho", "4"), ((2, 5, 8), 1, "forward", "")])
+def test_fft_matches_torch(op, shape, dim, norm, n):
+    x = torch.randn(*shape, requires_grad=True)
+    res = FFTNode().execute({"tensor": x}, {"op": op, "dim": dim, "norm": norm, "n": n})
+    ref = getattr(torch.fft, op)(x, n=int(n) if n else None, dim=dim, norm=norm)
+    assert torch.allclose(res["real"], ref.real, atol=1e-5)
+    assert torch.allclose(res["imag"], ref.imag, atol=1e-5)
+    assert torch.allclose(res["magnitude"], ref.abs(), atol=1e-5)
+    assert not any(t.is_complex() for t in res.values())
+    res["magnitude"].sum().backward()
+    assert x.grad is not None
+
+
+def test_fft_round_trip_with_imag_port():
+    x = torch.randn(4, 12)
+    spec = FFTNode().execute({"tensor": x}, {"op": "fft"})
+    back = FFTNode().execute({"tensor": spec["real"], "imag": spec["imag"]}, {"op": "ifft"})
+    assert torch.allclose(back["real"], x, atol=1e-5)
+    assert torch.allclose(back["imag"], torch.zeros_like(x), atol=1e-5)
+
+
+@pytest.mark.parametrize("length", [10, 11])
+def test_rfft_irfft_round_trip(length):
+    x = torch.randn(3, length, dtype=torch.float64)
+    half = FFTNode().execute({"tensor": x}, {"op": "rfft"})
+    assert half["real"].shape == (3, length // 2 + 1)
+    back = FFTNode().execute({"tensor": half["real"], "imag": half["imag"]}, {"op": "irfft", "n": str(length)})
+    assert torch.allclose(back["real"], x)
+    assert torch.equal(back["imag"], torch.zeros_like(x))
+
+
+def test_fft_accepts_complex_tensor():
+    z = torch.randn(8, dtype=torch.complex64)
+    res = FFTNode().execute({"tensor": z}, {})
+    assert torch.allclose(res["real"], torch.fft.fft(z).real, atol=1e-5)
+
+
+@pytest.mark.parametrize("inputs,params,msg", [
+    ({"tensor": torch.ones(4)}, {"op": "dct"}, "op must be one of"),
+    ({"tensor": torch.ones(4)}, {"norm": "x"}, "norm must be one of"),
+    ({"tensor": torch.ones(4)}, {"dim": 2}, "dim 2 is out of range"),
+    ({"tensor": torch.ones(4), "imag": torch.ones(5)}, {}, r"imag \(5,\) must have the same shape"),
+    ({"tensor": torch.ones(4), "imag": torch.ones(4)}, {"op": "rfft"}, "rfft takes a real signal"),
+    ({"tensor": torch.ones(4)}, {"n": "0"}, "n"),
+])
+def test_fft_errors(inputs, params, msg):
+    with pytest.raises(ValueError, match=f"FFT: .*{msg}"):
+        FFTNode().execute(inputs, params)
