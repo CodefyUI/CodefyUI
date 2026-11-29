@@ -1279,6 +1279,195 @@ const zhTW: NodeTranslations = {
       dim: '要插入的維度位置',
     },
   },
+  Transpose: {
+    description: '交換張量的兩個維度',
+    details:
+      '包裝 `torch.transpose(tensor, dim0, dim1)`。形狀規則：`dim0` 與 `dim1` 的大小互換，' +
+      '例如 (B, T, C) 搭配 -2、-1 會得到 (B, C, T)。要一次重排兩個以上的維度，請改用 Permute。',
+    params: {
+      dim0: '要交換的第一個維度',
+      dim1: '要交換的第二個維度',
+    },
+  },
+  Slice: {
+    description: '切出張量的一部分，寫法如 x[:, 1:3]',
+    details:
+      'Python / torch 的基本索引（`x[...]`）。`slices` 從第 0 維開始，每一維寫一項並以逗號分隔：' +
+      '`start:stop:step`（任何部分都可省略）、`:` 或 `all` 表示保留整維、單一索引如 `0` 或 `-1`' +
+      '（會移除該維，等同 `x[:, 0]`），以及 `...` 代表所有沒列出的維度。負數的 start / stop 從尾端算起，' +
+      '沒列出的維度保持完整。輸出形狀：每個被切的維度變成 `len(range(start, stop, step))`；' +
+      '結果是與輸入共用記憶體的視圖（view）。',
+    params: {
+      slices: '每一維一項，例如 \':, 1:3\' 或 \'..., -1\'（start:stop:step）',
+    },
+  },
+  Select: {
+    description: '沿某一維取出單一索引並移除該維（x[:, 0]）',
+    details:
+      '包裝 `torch.select(tensor, dim, index)`。形狀規則：`dim` 這一維會被移除，' +
+      '所以 (B, T, C) 搭配 dim=1 會得到 (B, C)。負數的 `dim` 與 `index` 從尾端算起，' +
+      '因此 dim=1、index=-1 就是最後一個時間步。想保留該維，請用 Slice 寫 `i:i+1`。',
+    params: {
+      dim: '要從哪一維取（負數從尾端算起）',
+      index: '沿該維的索引（-1 表示最後一個）',
+    },
+  },
+  IndexSelect: {
+    description: '依給定順序沿某一維挑出多個索引',
+    details:
+      '包裝 `torch.index_select(tensor, dim, index)`。索引來自 `index` 埠（一維整數張量），' +
+      '沒有連線時則讀 `indices` 參數，例如 `0,2,2`。形狀規則：第 `dim` 維變成 `len(index)`，' +
+      '其他維度不變。索引可以重複；負數索引從尾端算起。',
+    params: {
+      dim: '沿著哪一維挑選',
+      indices: '以逗號分隔的整數索引，沒有連接索引張量時使用',
+    },
+  },
+  Gather: {
+    description: '依索引張量沿某一維取出元素',
+    details:
+      '包裝 `torch.gather(tensor, dim, index)`：dim=1 時 `out[i][j] = tensor[i][index[i][j]]`。' +
+      '形狀規則：輸出的形狀與 index 相同；index 的維度數與輸入相同，且在其他維度上不能比輸入大。' +
+      '常見用法：取出每個目標類別的對數機率，`logp.gather(1, target.unsqueeze(1))`。',
+    params: {
+      dim: '沿著哪一維收集',
+    },
+  },
+  Scatter: {
+    description: '把 src 的值寫入副本中 index 指定的位置',
+    details:
+      '包裝 `torch.scatter(tensor, dim, index, src)`（reduce 為 `none`）與 `torch.scatter_add`' +
+      '（reduce 為 `add`），是 Gather 的反向操作：dim=1 時 `out[i][index[i][j]] = src[i][j]`（或 `+=`）。' +
+      '輸入本身不會被修改。形狀規則：輸出與輸入同形狀；index 與 src 的維度數相同，且 index 不大於 src。' +
+      '使用 `none` 而索引重複時，哪一筆寫入會留下並不確定；要把它們加總請用 `add`。',
+    params: {
+      dim: '沿著哪一維寫入',
+      reduce: 'none 直接覆寫，add 加到原有的值上',
+    },
+  },
+  Flip: {
+    description: '沿指定維度反轉元素順序',
+    details:
+      '包裝 `torch.flip(tensor, dims)`。形狀不變。對影像 (C, H, W) 而言，`dims=-1` 是水平翻轉，' +
+      '`-2` 是垂直翻轉。與 numpy 不同，torch 會複製資料，而不是回傳視圖。',
+    params: {
+      dims: '要反轉的維度，以逗號分隔（例如 \'-1\' 或 \'0,1\'）',
+    },
+  },
+  Roll: {
+    description: '沿維度平移元素，超出尾端的會繞回開頭',
+    details:
+      '包裝 `torch.roll(tensor, shifts, dims)`。形狀不變；被推出尾端的元素會出現在開頭。' +
+      '`shifts` 與 `dims` 是等長的逗號分隔清單（每一維一個位移量）。`dims` 留空時，' +
+      '會把張量攤平後平移，再還原形狀。',
+    params: {
+      shifts: '每一維的位移量，以逗號分隔（負數往左移）',
+      dims: '要平移的維度，以逗號分隔；留空則平移攤平後的張量',
+    },
+  },
+  Expand: {
+    description: '不複製資料，把大小為 1 的維度廣播成更大的尺寸',
+    details:
+      '包裝 `tensor.expand(*sizes)`。只有大小為 1 的維度能放大；`-1` 表示維持原大小。' +
+      '`sizes` 可以比張量的維度多，多出的維度會加在最前面。結果是視圖，寫入它並不安全；' +
+      '要真正複製資料，或要平鋪大小不是 1 的維度，請改用 Repeat。',
+    params: {
+      sizes: '每一維的目標大小，以逗號分隔；-1 表示維持原大小',
+    },
+  },
+  Repeat: {
+    description: '沿每一維重複張量，把它平鋪開來',
+    details:
+      '包裝 `tensor.repeat(*repeats)`（與 `torch.tile` 相同，但 `repeats` 必須涵蓋每一維）。' +
+      '形狀規則：第 i 維變成 `size[i] * repeats[i]`；多出的前置項目會新增維度。資料會被複製。' +
+      '若要 `repeat_interleave`（每個元素原地重複），不是這個節點。',
+    params: {
+      repeats: '每一維重複的次數，以逗號分隔',
+    },
+  },
+  Pad: {
+    description: '在張量最後幾個維度的周圍加上填充',
+    details:
+      '包裝 `torch.nn.functional.pad(tensor, pad, mode, value)`。`pad` 從「最後一維」開始成對列出：' +
+      '`1,1` 讓最後一維左右各補 1，`1,1,2,2` 再讓前一維各補 2。形狀規則：每個被填充的維度增加 left + right。' +
+      '`constant` 填入 `value`；`reflect` 以邊緣為鏡面反射（不重複邊緣），每個填充量都必須小於該維大小；' +
+      '`replicate` 重複邊緣值；`circular` 繞回另一端。三種非 constant 模式最多填充最後 3 維，' +
+      '且張量必須是浮點數、前面還要多一到兩維（批次 / 通道）。',
+    params: {
+      pad: '從最後一維開始的 (左, 右) 填充量，例如 \'1,1,2,2\'',
+      mode: '填充方式',
+      value: 'constant 模式的填充值',
+    },
+  },
+  Tril: {
+    description: '保留矩陣的下三角，其餘歸零',
+    details:
+      '包裝 `torch.tril(tensor, diagonal)`，作用在最後兩維；形狀不變。所選對角線上方的元素變成 0。' +
+      '全 1 矩陣取 `tril` 就是解碼器的因果遮罩（1 表示該 token 可以注意的位置）。',
+    params: {
+      diagonal: '0 為主對角線；正數往上移，負數往下移',
+    },
+  },
+  Triu: {
+    description: '保留矩陣的上三角，其餘歸零',
+    details:
+      '包裝 `torch.triu(tensor, diagonal)`，作用在最後兩維；形狀不變。所選對角線下方的元素變成 0。' +
+      '全 1 矩陣以 diagonal=1 取 `triu`，標出的正是因果遮罩要擋住的未來位置。',
+    params: {
+      diagonal: '0 為主對角線；正數往上移，負數往下移',
+    },
+  },
+  Cast: {
+    description: '把張量轉成另一種資料型別，例如 int64 或 bool',
+    details:
+      '包裝 `tensor.to(dtype)`。形狀不變。浮點數轉整數會向零截斷；轉成 `bool` 時任何非零值都是 True。' +
+      '梯度只會在浮點型別之間傳遞：轉成整數或 bool 後就與計算圖斷開。',
+    params: {
+      dtype: '目標資料型別',
+    },
+  },
+  MoveDim: {
+    description: '把某一維移到新位置',
+    details:
+      '包裝 `torch.movedim(tensor, source, destination)`。例如影像 (H, W, C) 搭配 source=-1、destination=0 ' +
+      '會變成 (C, H, W)。其他維度保持原本的相對順序；要指定完整順序請改用 Permute。',
+    params: {
+      source: '要移動的維度',
+      destination: '移動後的位置',
+    },
+  },
+  Unflatten: {
+    description: '把一個維度拆成多個，例如 784 拆成 28,28',
+    details:
+      '包裝 `torch.unflatten(tensor, dim, sizes)`，是 Flatten 的反向操作。`sizes` 的乘積必須等於 `dim` 的大小；' +
+      '可以有一項寫 -1 讓它自動推算。例如 (B, 784) 搭配 dim=1、sizes=1,28,28 會得到 (B, 1, 28, 28)。' +
+      '常見用法：拆出注意力頭，(B, T, C) 變成 (B, T, heads, C/heads)。',
+    params: {
+      dim: '要拆開的維度',
+      sizes: '新的各維大小，以逗號分隔；可有一項為 -1',
+    },
+  },
+  Sort: {
+    description: '沿某一維排序，並給出每個值原本的位置',
+    details:
+      '包裝 `torch.sort(tensor, dim, descending, stable=True)`。兩個輸出都與輸入同形狀：`values` 沿 `dim` 排好序，' +
+      '`indices`（int64）是每個值原本的位置，也就是 `torch.argsort`。相等的值保持原本的順序。',
+    params: {
+      dim: '沿著哪一維排序',
+      descending: '由大到小',
+    },
+  },
+  TopK: {
+    description: '沿某一維取出最大（或最小）的 k 個值',
+    details:
+      '包裝 `torch.topk(tensor, k, dim, largest, sorted=True)`。形狀規則：第 `dim` 維變成 `k`，其他維度不變。' +
+      '`indices`（int64）是沿 `dim` 的位置，可以直接接到 Gather。常見用法：top-5 準確率、top-k 取樣。',
+    params: {
+      k: '要保留幾個值',
+      dim: '沿著哪一維搜尋',
+      largest: '取最大值（關閉則取最小值）',
+    },
+  },
   Add: {
     description: '兩個張量逐元素相加，支援廣播',
     params: {
