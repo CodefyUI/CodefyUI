@@ -1704,7 +1704,7 @@ const zhTW: NodeTranslations = {
       '包裝 `tensor.to(device)`。`auto` 表示本次執行所用的裝置（圖的裝置設定）；`cpu`、`cuda` 或 `mps` 則固定指定。' +
       '若選了這台機器沒有的裝置，會直接報錯並列出可用的裝置，而不是默默退回 CPU。數值、形狀與梯度都會一併保留。',
     params: {
-      device: '目標裝置（auto：本次執行的裝置）',
+      device: '此節點的裝置。auto 跟隨這次執行的裝置。送到 worker 且拿到多個裝置的執行，會依列出的順序把它們看成 cuda:0..N-1，所以可以用這個位置把節點固定在其中任一個。',
     },
   },
   Unique: {
