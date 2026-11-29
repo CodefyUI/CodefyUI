@@ -5,7 +5,7 @@ import re
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 from uuid import uuid4
 
 # Windows reads MIME types from the registry, which other installers (VS, IIS,
@@ -940,8 +940,39 @@ def _bootstrap_is_cross_origin(request: Request) -> bool:
     origin = request.headers.get("origin")
     if origin is None:
         return False
-    host = request.headers.get("host", "").strip().lower()
-    return urlparse(origin.strip()).netloc.lower() != host
+    # The whole origin -- scheme, host and port -- not the host alone: an
+    # https page is another origin than the http server on the same
+    # host:port. A malformed Origin (``http://[``) is refused, never a 500.
+    try:
+        parts = urlsplit(origin.strip())
+    except ValueError:
+        return True
+    if parts.path or parts.query or parts.fragment or parts.username \
+            or parts.password:
+        return True
+    theirs = _origin_key(parts.scheme.lower(), parts.netloc)
+    ours = _origin_key(request.url.scheme.lower(),
+                       request.headers.get("host", "").strip())
+    return theirs is None or theirs != ours
+
+
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _origin_key(scheme: str, netloc: str) -> tuple[str, str, int] | None:
+    """``(scheme, host, port)`` with the scheme's default port filled in,
+    or None when *netloc* is not a host[:port] of an http(s) origin."""
+    if scheme not in _DEFAULT_PORTS or not netloc:
+        return None
+    try:
+        parts = urlsplit(f"{scheme}://{netloc}")
+        port = parts.port
+    except ValueError:
+        return None
+    if not parts.hostname or parts.username or parts.password \
+            or parts.path or parts.query or parts.fragment:
+        return None
+    return scheme, parts.hostname.lower(), port or _DEFAULT_PORTS[scheme]
 
 
 @app.get("/api/auth/bootstrap")
