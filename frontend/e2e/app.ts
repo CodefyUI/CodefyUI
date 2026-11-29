@@ -169,7 +169,7 @@ export const workspaceTabs = (page: Page): Locator =>
 
 /** Frame the canvas, so a node is not under the panels a selection opens. */
 export async function fitView(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Fit View' }).click();
+  await page.getByRole('button', { name: 'Fit the graph to the view' }).click();
 }
 
 /** Click a node's title bar: selects it without touching a field. */
