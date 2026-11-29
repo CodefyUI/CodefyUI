@@ -501,27 +501,35 @@ def test_the_cap_sits_inside_both_guards_and_outside_cors():
     400 "There was an error parsing the body" instead of 413. Moving it out
     reddens 17 tests, but every one of those failures reads as a puzzle; this
     one names the rule.
+
+    Outside the guards only pure-ASGI layers that rewrite a finished response
+    are allowed (the browser-hardening headers, gzip for non-loopback
+    clients), so a refusal from a guard passes through them too. They are
+    named, not imported: each lives on its own branch of the same round.
     """
     from starlette.middleware.base import BaseHTTPMiddleware
     from starlette.middleware.cors import CORSMiddleware
 
     from app.core.body_limit import BodySizeLimitMiddleware
-    from app.core.security_headers import SecurityHeadersMiddleware
     from app.main import app
 
     layers = [
         (m.cls, getattr(m.kwargs.get("dispatch"), "__name__", None))
         for m in app.user_middleware
     ]
-    assert layers == [
-        # Pure ASGI, only touches response headers; outermost so refusals
-        # from the guards carry the headers too.
-        (SecurityHeadersMiddleware, None),
+    assert layers[-4:] == [
         (BaseHTTPMiddleware, "host_guard"),
         (BaseHTTPMiddleware, "auth_guard"),
         (BodySizeLimitMiddleware, None),
         (CORSMiddleware, None),
     ], layers
+    outer = [cls.__name__ for cls, _ in layers[:-4]]
+    assert set(outer) <= {"JsonGZipMiddleware", "SecurityHeadersMiddleware"}, layers
+    assert len(outer) == len(set(outer)), layers
+    assert not any(issubclass(cls, BaseHTTPMiddleware) for cls, _ in layers[:-4]), layers
+    # Compression is the last thing done to a response, headers included.
+    if "JsonGZipMiddleware" in outer:
+        assert outer[0] == "JsonGZipMiddleware", layers
 
 
 async def test_a_disallowed_host_still_wins_over_an_oversized_body(
