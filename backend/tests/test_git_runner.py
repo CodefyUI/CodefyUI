@@ -150,6 +150,11 @@ def fake_git(monkeypatch):
     """
     monkeypatch.setattr(runner, "git_executable", lambda: _GIT)
     monkeypatch.setattr(runner, "_ssh_command_configured", lambda cwd=None: True)
+    # A status or diff first asks git which filter drivers the config
+    # defines (``filter_neutralizers``) -- another git call that would
+    # consume the fake ``Popen``. Its own tests run it for real
+    # (``test_git_repo_config_commands.py``).
+    monkeypatch.setattr(runner, "filter_neutralizers", lambda git, cwd: ())
 
 
 def _run(monkeypatch, proc: _FakeProc, args=("status", "--porcelain=v2"),
@@ -185,6 +190,7 @@ def test_argv_is_the_fixed_prefix_then_the_callers_arguments(
         "-c", "core.quotepath=false",
         "-c", "core.askPass=",
         "-c", "color.ui=never",
+        "-c", "core.fsmonitor=false",
         "add", "-A", "--", "src/a.txt", "b.txt",
     ]
 
@@ -212,6 +218,7 @@ def test_dropping_literal_pathspecs_drops_only_that_one(
         "-c", "core.quotepath=false",
         "-c", "core.askPass=",
         "-c", "color.ui=never",
+        "-c", "core.fsmonitor=false",
         "stash", "push",
     ]
     assert runner.LITERAL_PATHSPECS not in seen["argv"]
@@ -513,6 +520,7 @@ def test_a_command_probes_the_repository_it_is_about(monkeypatch, tmp_path):
     because ``run_git`` says which project this command is about.
     """
     monkeypatch.setattr(runner, "git_executable", lambda: _GIT)
+    monkeypatch.setattr(runner, "filter_neutralizers", lambda git, cwd: ())
     seen: list[list[str]] = []
 
     def _popen(argv, **kwargs):

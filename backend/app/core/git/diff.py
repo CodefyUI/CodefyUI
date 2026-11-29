@@ -32,6 +32,11 @@ After that the shape of both functions is the same three questions:
 ``diff.external`` -- or an inherited ``GIT_EXTERNAL_DIFF`` -- makes a diff
 request run that program on the server, which is a command line the user
 never typed and this process would then wait for.
+``--no-textconv`` is beside it for the same reason: ``diff.<x>.textconv``
+in the repository's config plus ``diff=x`` in ``.gitattributes`` is a
+program run on each file's contents, and ``--no-ext-diff`` does not stop
+it. Filter drivers are emptied for diffs by the runner
+(``runner.filter_neutralizers``).
 """
 
 from __future__ import annotations
@@ -229,12 +234,12 @@ def _plan(root: Path, path: str, scope: str, sha: str | None) -> _Plan:
         if scope == "worktree":
             if path in {entry.path for entry in status.untracked}:
                 return _Plan(["diff", "--no-index", "--no-color",
-                              "--no-ext-diff", "--", DEV_NULL, path],
+                              "--no-ext-diff", "--no-textconv", "--", DEV_NULL, path],
                              "index", "worktree", None, "worktree")
-            return _Plan(["diff", "--no-color", "--no-ext-diff", "-M", "--",
+            return _Plan(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "-M", "--",
                           path],
                          "index", "worktree", "index", "worktree")
-        return _Plan(["diff", "--cached", "--no-color", "--no-ext-diff", "-M",
+        return _Plan(["diff", "--cached", "--no-color", "--no-ext-diff", "--no-textconv", "-M",
                       "--", path],
                      "HEAD", "index", "HEAD", "index")
 
@@ -248,7 +253,7 @@ def _plan(root: Path, path: str, scope: str, sha: str | None) -> _Plan:
     # root commit has no parent and is diffed against the empty tree.
     commit, parent, trees = commit_trees(root, sha)
     _require_one_blob(root, path, commit, parent)
-    return _Plan(["diff-tree", "-M", "-p", "--no-color", "--no-ext-diff",
+    return _Plan(["diff-tree", "-M", "-p", "--no-color", "--no-ext-diff", "--no-textconv",
                   "--no-commit-id", *trees, "--", path],
                  f"{commit}^" if parent is not None else None,
                  commit, parent, commit)
