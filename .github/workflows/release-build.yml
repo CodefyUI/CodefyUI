@@ -27,6 +27,9 @@ concurrency:
   group: release-build-${{ github.event.release.tag_name || github.ref_name || inputs.tag }}
   cancel-in-progress: true
 
+# Nothing by default; the one job asks for exactly what it needs.
+permissions: {}
+
 jobs:
   build-frontend-dist:
     name: Build frontend-dist.tar.gz
@@ -307,13 +310,17 @@ jobs:
 
       - name: Build summary
         if: always()
+        # The tag goes in through env: spliced into the script with ${{ }},
+        # a tag such as 1.0.0$(...) would run as a command in this job.
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
         run: |
           {
             echo "### Release Build Summary"
             echo ""
             echo "| Field | Value |"
             echo "|-------|-------|"
-            echo "| Tag        | \`${{ steps.resolve.outputs.tag }}\` |"
+            echo "| Tag        | \`$TAG\` |"
             echo "| Commit SHA | \`${{ github.sha }}\` |"
             echo "| Event      | \`${{ github.event_name }}\` |"
             echo "| Asset size | ${{ steps.pack.outputs.size_human }} |"

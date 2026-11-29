@@ -16,6 +16,11 @@ on:
         required: false
         default: 'latest'
 
+# Read-only token: the jobs install from public URLs and upload logs as
+# workflow artifacts, which needs no repository permission.
+permissions:
+  contents: read
+
 jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   # Linux / macOS: run the real install.sh end-to-end (the one users pipe to bash)
@@ -36,11 +41,17 @@ jobs:
       - name: Resolve release tag
         id: tag
         shell: bash
+        # Through env, not ${{ }} in the script: a tag name may hold `$(...)`
+        # or a quote, and text spliced into the script would run as code.
+        env:
+          EVENT: ${{ github.event_name }}
+          REL_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
         run: |
-          if [[ "${{ github.event_name }}" == "release" ]]; then
-            echo "tag=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+          if [[ "$EVENT" == "release" ]]; then
+            printf 'tag=%s\n' "$REL_TAG" >> "$GITHUB_OUTPUT"
           else
-            echo "tag=${{ inputs.release_tag }}" >> "$GITHUB_OUTPUT"
+            printf 'tag=%s\n' "$INPUT_TAG" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Run install.sh (fresh-machine simulation, prefers prebuilt dist)
@@ -190,11 +201,16 @@ jobs:
       - name: Resolve release tag
         id: tag
         shell: pwsh
+        # Through env, not ${{ }} in the script (see the install-sh job).
+        env:
+          EVENT: ${{ github.event_name }}
+          REL_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
         run: |
-          if ('${{ github.event_name }}' -eq 'release') {
-            "tag=${{ github.event.release.tag_name }}" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
+          if ($env:EVENT -eq 'release') {
+            "tag=$($env:REL_TAG)" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
           } else {
-            "tag=${{ inputs.release_tag }}" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
+            "tag=$($env:INPUT_TAG)" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
           }
 
       - name: Run install.ps1 (fresh-machine simulation, prefers prebuilt dist)

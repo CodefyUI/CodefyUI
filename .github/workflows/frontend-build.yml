@@ -36,6 +36,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Read-only token: the job builds and tests, it writes nothing back.
+permissions:
+  contents: read
+
 jobs:
   build:
     name: pnpm build + tsc + test
