@@ -243,10 +243,12 @@ const GuideTourSlot = lazyModal(
 
 /**
  * Warm the HTTP cache with every lazy dialog a few seconds after the editor
- * has painted, in idle time, so the prefetch never competes with the first
- * load (an idle callback alone fires while the page still waits on its first
- * API calls). A failure is ignored here: the dialog's own import retries
- * when it opens.
+ * has painted, in main-thread idle time (or after the idle callback's 5 s
+ * timeout), so the prefetch usually stays clear of the first load. A
+ * heuristic, not a guarantee: an idle main thread does not mean an idle
+ * network, and a dialog opened before the prefetch lands still waits for its
+ * chunk (with nothing drawn until it arrives). A failure is ignored here: the
+ * dialog's own import retries when it opens.
  */
 const PREFETCH_DELAY_MS = 3000;
 
