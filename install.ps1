@@ -213,20 +213,18 @@ function Fetch-ReleaseDist {
 # 很快就用完，所以再看 release 頁面：它不受這個限制，會 302 到 .../releases/tag/<tag>。
 # 只接受版本號字元、不以 - 開頭（與 install.sh、scripts/dev.py 相同）；其他一律當作查不到。
 # Version characters only, no leading '-' (same rule as install.sh and dev.py).
-function Test-ReleaseTag([string]$Tag) {
-    return ($Tag -cmatch '^[A-Za-z0-9][A-Za-z0-9._+-]*$')
-}
-
 function Resolve-ReleaseTag {
+    # The pattern lives inside the function so the function stands alone.
+    $validTag = '^[A-Za-z0-9][A-Za-z0-9._+-]*$'
     if ($ReleaseTag -ne 'latest') {
-        if (Test-ReleaseTag $ReleaseTag) { return $ReleaseTag }
+        if ($ReleaseTag -cmatch $validTag) { return $ReleaseTag }
         return $null
     }
     try {
         $api = "https://api.github.com/repos/$ReleaseRepo/releases/latest"
         $resp = Invoke-RestMethod -UseBasicParsing -Uri $api -TimeoutSec 30 `
             -Headers @{ 'User-Agent' = 'CodefyUI-installer' }
-        if ($resp.tag_name -and (Test-ReleaseTag $resp.tag_name)) { return $resp.tag_name }
+        if ($resp.tag_name -and ([string]$resp.tag_name -cmatch $validTag)) { return $resp.tag_name }
     } catch { }
     try {
         $page = "https://github.com/$ReleaseRepo/releases/latest"
@@ -243,7 +241,7 @@ function Resolve-ReleaseTag {
         # 還沒有 release 時，頁面會轉到 release 列表，不是某個 tag。
         if ($final -match '/releases/tag/([^/?#]+)$') {
             $tag = [uri]::UnescapeDataString($Matches[1])
-            if (Test-ReleaseTag $tag) { return $tag }
+            if ($tag -cmatch $validTag) { return $tag }
         }
     } catch { }
     return $null
