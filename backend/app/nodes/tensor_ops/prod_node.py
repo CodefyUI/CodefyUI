@@ -38,6 +38,6 @@ class ProdNode(BaseNode):
         # torch.prod takes one dim at a time; reduce the highest first so the
         # remaining indices stay valid when keepdim is off.
         out = tensor
-        for d in sorted({x % tensor.dim() for x in dims}, reverse=True):
+        for d in sorted((x % tensor.dim() for x in dims), reverse=True):
             out = torch.prod(out, dim=d, keepdim=keepdim)
         return {"tensor": out}

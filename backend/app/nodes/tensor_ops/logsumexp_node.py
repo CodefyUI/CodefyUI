@@ -34,5 +34,5 @@ class LogSumExpNode(BaseNode):
         d = all_dims(tensor, dims)
         if not d:
             # A 0-d tensor: nothing to reduce over.
-            return {"tensor": torch.logsumexp(tensor)}
+            return {"tensor": torch.logsumexp(tensor, dim=(), keepdim=keepdim)}
         return {"tensor": torch.logsumexp(tensor, dim=d, keepdim=keepdim)}

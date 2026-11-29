@@ -37,11 +37,18 @@ def check_dims(tensor: Any, dims: tuple[int, ...] | None, *, node: str) -> None:
     if dims is None:
         return
     nd = max(tensor.dim(), 1)
+    seen: dict[int, int] = {}
     for d in dims:
         if not -nd <= d < nd:
             raise ValueError(
                 f"{node}: dim {d} is out of range for a tensor with {tensor.dim()} "
                 f"dimension(s) (shape {tuple(tensor.shape)}).")
+        if d % nd in seen:
+            # torch refuses a repeated dim; refuse it the same way for every
+            # node, including -1 and its positive twin.
+            raise ValueError(
+                f"{node}: dim {seen[d % nd]} and dim {d} name the same dimension; list each dim once.")
+        seen[d % nd] = d
 
 
 def all_dims(tensor: Any, dims: tuple[int, ...] | None) -> tuple[int, ...]:

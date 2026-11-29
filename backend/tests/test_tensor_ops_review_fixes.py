@@ -261,3 +261,63 @@ def test_compare_integer_tensor_with_a_number_matches_exact_python(op, value, dt
     py = {"eq": lambda x: x == value, "ne": lambda x: x != value, "gt": lambda x: x > value,
           "ge": lambda x: x >= value, "lt": lambda x: x < value, "le": lambda x: x <= value}[op]
     assert _compare(torch.tensor(values, dtype=dtype), op, value) == [py(v) for v in values]
+
+
+# ── Reductions ───────────────────────────────────────────────────────
+
+
+def _node(module: str, cls: str):
+    from importlib import import_module
+
+    return getattr(import_module(f"app.nodes.tensor_ops.{module}"), cls)()
+
+
+def test_logsumexp_of_a_scalar_is_the_scalar():
+    out = _node("logsumexp_node", "LogSumExpNode").execute({"tensor": torch.tensor(3.0)}, {"dim": ""})["tensor"]
+    assert out.item() == pytest.approx(3.0)
+
+
+@pytest.mark.parametrize("module,cls,value,index", [
+    ("max_node", "MaxNode", True, 1), ("min_node", "MinNode", False, 1),
+])
+def test_max_min_of_a_bool_tensor_with_a_blank_dim(module, cls, value, index):
+    x = torch.tensor([False, True]) if value else torch.tensor([True, False])
+    out = _node(module, cls).execute({"tensor": x}, {"dim": ""})
+    assert out["tensor"].item() is value
+    assert out["indices"].item() == index
+    scalar = _node(module, cls).execute({"tensor": torch.tensor(True)}, {"dim": ""})
+    assert scalar["tensor"].item() is True and scalar["indices"].item() == 0
+
+
+@pytest.mark.parametrize("module,cls", [("max_node", "MaxNode"), ("min_node", "MinNode")])
+def test_max_min_reduce_an_empty_tensor_over_a_non_empty_dim(module, cls):
+    out = _node(module, cls).execute({"tensor": torch.empty(0, 3)}, {"dim": "1"})
+    assert out["tensor"].shape == (0,) and out["indices"].shape == (0,)
+    out = _node(module, cls).execute({"tensor": torch.empty(0, 3, 4)}, {"dim": "1,2"})
+    assert out["tensor"].shape == (0,)
+    with pytest.raises(ValueError, match="size 0"):
+        _node(module, cls).execute({"tensor": torch.empty(0, 3)}, {"dim": "0"})
+    with pytest.raises(ValueError, match="empty"):
+        _node(module, cls).execute({"tensor": torch.empty(0, 3)}, {"dim": ""})
+
+
+@pytest.mark.parametrize("module,cls", [("all_node", "AllNode"), ("any_node", "AnyNode")])
+@pytest.mark.parametrize("dim", ["", "0"])
+def test_all_any_return_bool_for_uint8(module, cls, dim):
+    out = _node(module, cls).execute({"tensor": torch.tensor([1, 2], dtype=torch.uint8)}, {"dim": dim})["tensor"]
+    assert out.dtype == torch.bool and out.item() is True
+
+
+@pytest.mark.parametrize("module,cls", [
+    ("prod_node", "ProdNode"), ("sum_node", "SumNode"), ("max_node", "MaxNode"),
+    ("min_node", "MinNode"), ("std_node", "StdNode"), ("logsumexp_node", "LogSumExpNode"),
+])
+def test_reductions_refuse_a_repeated_dim_the_same_way(module, cls):
+    with pytest.raises(ValueError, match="same dimension"):
+        _node(module, cls).execute({"tensor": torch.full((2, 3), 2.0)}, {"dim": "1,-1"})
+
+
+@pytest.mark.parametrize("module,cls", [("max_node", "MaxNode"), ("min_node", "MinNode"), ("prod_node", "ProdNode")])
+def test_scalar_reductions_refuse_0_and_minus_1_together(module, cls):
+    with pytest.raises(ValueError, match="same dimension"):
+        _node(module, cls).execute({"tensor": torch.tensor(2.0)}, {"dim": "0,-1"})
