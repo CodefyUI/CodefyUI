@@ -361,7 +361,7 @@ async def test_visible_when_supports_a_list_of_accepted_values(test_client):
     params = {p["name"]: p for p in node["params"]}
 
     assert params["betas"]["visible_when"] == {
-        "type": ["Adam", "AdamW", "NAdam", "RAdam"]}
+        "type": ["Adam", "AdamW", "Adamax", "NAdam", "RAdam"]}
     assert params["nesterov"]["visible_when"] == {"type": ["SGD"]}
 
 

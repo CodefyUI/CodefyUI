@@ -25,7 +25,7 @@ const zhTW: NodeTranslations = {
       '某一欄的目標值全部相同時 R² 為 NaN。三個數值也會記錄為 run metric mse、mae 與 r2，讓 sweep 可以依此排序。',
   },
   ClassificationMetrics: {
-    description: '比對預測標籤與真實標籤，輸出精確率、召回率、F1 與混淆矩陣',
+    description: '計算精確率、召回率、F1 與混淆矩陣',
     details:
       '數值與 sklearn.metrics 的 precision_recall_fscore_support 和 confusion_matrix 相同，直接計算。標籤和 Accuracy ' +
       '一樣轉成字串比對，類別是兩份清單中出現過的所有標籤，依排序排列。average 決定逐類分數如何合併：macro（各類別單純平均）、' +

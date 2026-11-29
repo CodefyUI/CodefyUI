@@ -33,7 +33,7 @@ def _sort_key(label: str) -> tuple[int, Any]:
 class ClassificationMetricsNode(BaseNode):
     NODE_NAME = "ClassificationMetrics"
     CATEGORY = "Classical"
-    DESCRIPTION = "Predictions vs true labels: precision, recall, F1 and a confusion matrix"
+    DESCRIPTION = "Precision, recall, F1 and a confusion matrix"
     DETAILS = (
         "The numbers of sklearn.metrics.precision_recall_fscore_support and "
         "confusion_matrix, computed directly. Labels are compared as strings, as "
