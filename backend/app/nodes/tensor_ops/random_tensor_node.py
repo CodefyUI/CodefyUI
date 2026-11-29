@@ -11,7 +11,8 @@ class RandomTensorNode(BaseNode):
     CATEGORY = "Tensor Operations"
     DESCRIPTION = "Random tensor: uniform, normal, or random integers"
     DETAILS = (
-        "`rand` wraps `torch.rand` (uniform in [low, high)), `randn` wraps "
+        "`rand` wraps `torch.rand` (uniform in [low, high); when high - low is tiny "
+        "next to low, float32 rounding can give exactly high), `randn` wraps "
         "`torch.randn` (normal), `randint` wraps "
         "`torch.randint(low, high)` (int64, `high` excluded). For `randn` the values "
         "are `mean + std * randn` with mean = `low` and std = `high`. Draws come "

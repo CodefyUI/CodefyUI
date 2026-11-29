@@ -14,7 +14,7 @@ class PowerNode(BaseNode):
         "the broadcast shape. An integer base with a fractional or negative exponent is "
         "computed in float32, since torch refuses a negative integer power of an integer."
     )
-    KEYWORDS = ("torch.pow", "torch.float_power", "pow", "power", "exponent", "**", "square", "次方", "冪")
+    KEYWORDS = ("torch.pow", "pow", "power", "exponent", "**", "square", "次方", "冪")
 
     @classmethod
     def define_inputs(cls) -> list[PortDefinition]:

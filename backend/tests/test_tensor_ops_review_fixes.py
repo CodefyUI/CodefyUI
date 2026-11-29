@@ -448,3 +448,36 @@ def test_parse_int_list_refuses_malformed_sequences(text):
 
     with pytest.raises(ValueError, match="p"):
         parse_int_list(text, node="X", param="p")
+
+
+# ── Text that matches behaviour ──────────────────────────────────────
+
+
+def test_linspace_is_float32_whatever_the_default_dtype():
+    before = torch.get_default_dtype()
+    torch.set_default_dtype(torch.float64)
+    try:
+        out = _node("linspace_node", "LinspaceNode").execute({}, {"start": 0, "end": 1, "steps": 3})["tensor"]
+    finally:
+        torch.set_default_dtype(before)
+    assert out.dtype == torch.float32
+
+
+def test_abs_and_clamp_dtype_rules_match_their_details():
+    abs_out = _node("abs_node", "AbsNode").execute({"tensor": torch.tensor([3 + 4j], dtype=torch.complex64)}, {})["tensor"]
+    assert abs_out.dtype == torch.float32 and abs_out.item() == 5.0
+    clamp = _node("clamp_node", "ClampNode")
+    both = {"use_min": True, "use_max": True}
+    assert clamp.execute({"tensor": torch.tensor([1, 5])}, {**both, "min": 0.0, "max": 3.0})["tensor"].dtype == torch.int64
+    assert clamp.execute({"tensor": torch.tensor([1, 5])}, {**both, "min": 0.5, "max": 3.5})["tensor"].dtype == torch.float32
+    assert clamp.execute({"tensor": torch.tensor([True])}, {**both, "min": 0.0, "max": 1.0})["tensor"].dtype == torch.int64
+    assert "complex64 becomes float32" in type(_node("abs_node", "AbsNode")).DETAILS
+    assert "int64 when the bounds" in type(clamp).DETAILS
+
+
+def test_search_aliases_do_not_name_a_different_torch_function():
+    from app.nodes.tensor_ops.power_node import PowerNode
+    from app.nodes.tensor_ops.remainder_node import RemainderNode
+
+    assert "torch.fmod" not in RemainderNode.KEYWORDS
+    assert "torch.float_power" not in PowerNode.KEYWORDS

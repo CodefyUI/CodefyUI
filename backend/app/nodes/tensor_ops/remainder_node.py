@@ -9,7 +9,7 @@ class RemainderNode(BaseNode):
     CATEGORY = "Tensor Operations"
     DESCRIPTION = "Element-wise remainder of a divided by b (Python's %)"
     DETAILS = "Wraps `torch.remainder(a, b)`: the result has the sign of b, like Python's `%` (use `torch.fmod` in a PythonScript node for C-style sign). The two shapes broadcast as in torch. Integer inputs give an integer result; an integer divided by zero raises."
-    KEYWORDS = ("torch.remainder", "remainder", "mod", "modulo", "%", "torch.fmod", "餘數", "取餘")
+    KEYWORDS = ("torch.remainder", "remainder", "mod", "modulo", "%", "餘數", "取餘")
 
     @classmethod
     def define_inputs(cls) -> list[PortDefinition]:

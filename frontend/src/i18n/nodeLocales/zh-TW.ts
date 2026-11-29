@@ -1656,7 +1656,7 @@ const zhTW: NodeTranslations = {
   RandomTensor: {
     description: '隨機張量：均勻分布、常態分布或隨機整數',
     details:
-      '`rand` 包裝 `torch.rand`（在 [low, high) 之間均勻分布），`randn` 包裝 `torch.randn`（常態分布），' +
+      '`rand` 包裝 `torch.rand`（在 [low, high) 之間均勻分布；high - low 比 low 小很多時，float32 捨入可能剛好得到 high），`randn` 包裝 `torch.randn`（常態分布），' +
       '`randint` 包裝 `torch.randint(low, high)`（int64，不含 `high`）。`randn` 的值是 `mean + std * randn`，' +
       '其中 mean = `low`、std = `high`。亂數取自 torch 的全域產生器，與 TensorCreate 相同，' +
       '因此在圖的設定中指定 seed 後，每次執行都會得到相同的數字。',
@@ -2118,7 +2118,7 @@ const zhTW: NodeTranslations = {
   },
   Abs: {
     description: '每個元素的絕對值',
-    details: '包裝 torch.abs：輸出形狀與型別與輸入相同（整數維持整數；布林轉成 float32）。',
+    details: '包裝 torch.abs：輸出形狀與輸入相同。整數維持整數，浮點數維持原型別；布林轉成 float32，複數則得到實數的大小（complex64 變成 float32，|3+4j| = 5）。',
     inputs: {
       tensor: '輸入張量',
     },
@@ -2128,7 +2128,7 @@ const zhTW: NodeTranslations = {
   },
   Clamp: {
     description: '把每個元素限制在 [min, max] 範圍內',
-    details: '包裝 torch.clamp(tensor, min, max)。上下界都可以不設：關掉 use_min 或 use_max 就不限制那一側（只開 use_min 且 min=0 就像 ReLU）。輸出形狀與型別與輸入相同。min 大於 max 時所有元素都會變成 max，與 torch 相同。',
+    details: '包裝 torch.clamp(tensor, min, max)。上下界都可以不設：關掉 use_min 或 use_max 就不限制那一側（只開 use_min 且 min=0 就像 ReLU）。輸出形狀與輸入相同。浮點張量維持原型別；整數或布林張量在上下界都是整數時輸出 int64，有小數的上下界則輸出 float32。min 大於 max 時所有元素都會變成 max，與 torch 相同。',
     params: {
       use_min: '套用下界',
       min: '下界',
@@ -2244,11 +2244,11 @@ const zhTW: NodeTranslations = {
   },
   Std: {
     description: '沿一或多個維度計算標準差',
-    details: '包裝 torch.std(tensor, dim, correction, keepdim)。離均差平方和除以 N - correction：correction 為 1（預設）是不偏的樣本標準差，0 是母體標準差（TensorStats 報的是母體）。指定的維度會被移除（keepdim 時保留成長度 1）；dim 留空則縮減所有元素。整數與布林輸入轉成 float32。每個切片的元素數不到 correction + 1 時直接報錯，而不是回傳 NaN。',
+    details: '包裝 torch.std(tensor, dim, correction, keepdim)。離均差平方和除以 N - correction：correction 為 1（預設）是套用 Bessel 校正的樣本標準差（它的平方，也就是變異數，是不偏的；標準差本身不是），0 是母體標準差（TensorStats 報的是母體）。指定的維度會被移除（keepdim 時保留成長度 1）；dim 留空則縮減所有元素。整數與布林輸入轉成 float32。每個切片的元素數不到 correction + 1 時直接報錯，而不是回傳 NaN。',
     params: {
       dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則縮減所有元素',
       keepdim: '是否保留被縮減的維度',
-      correction: '除以 N - correction：1 為不偏（樣本），0 為母體',
+      correction: '除以 N - correction：1 為樣本（Bessel 校正），0 為母體',
     },
     inputs: {
       tensor: '輸入張量',
