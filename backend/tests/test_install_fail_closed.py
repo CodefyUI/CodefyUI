@@ -401,6 +401,12 @@ _CASES = {
     "explicit-tag-beats-force-build": _Case(None, None, "2.8.7", True, "pinned:2.8.7",
                                             offline=True),
     "force-build-tracks-main": _Case(None, None, "latest", True, "main", offline=True),
+    # Version characters only, no leading '-' (the rule dev.py applies too):
+    # a tag with & or | would be a second command wherever it meets cmd.exe,
+    # and one with a leading '-' is a git option.
+    "api-tag-with-shell-characters": _Case("2.8.8&calc", None, "latest", False, "refused"),
+    "explicit-tag-option": _Case(None, None, "--upload-pack=x", False, "refused",
+                                 offline=True),
 }
 
 _PS_CASES = {

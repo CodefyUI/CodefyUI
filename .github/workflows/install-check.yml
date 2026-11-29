@@ -16,6 +16,11 @@ on:
         required: false
         default: 'latest'
 
+# Read-only token: the jobs install from public URLs and upload logs as
+# workflow artifacts, which needs no repository permission.
+permissions:
+  contents: read
+
 jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   # Linux / macOS: run the real install.sh end-to-end (the one users pipe to bash)
@@ -29,16 +34,24 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Resolve release tag
         id: tag
         shell: bash
+        # Through env, not ${{ }} in the script: a tag name may hold `$(...)`
+        # or a quote, and text spliced into the script would run as code.
+        env:
+          EVENT: ${{ github.event_name }}
+          REL_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
         run: |
-          if [[ "${{ github.event_name }}" == "release" ]]; then
-            echo "tag=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+          if [[ "$EVENT" == "release" ]]; then
+            printf 'tag=%s\n' "$REL_TAG" >> "$GITHUB_OUTPUT"
           else
-            echo "tag=${{ inputs.release_tag }}" >> "$GITHUB_OUTPUT"
+            printf 'tag=%s\n' "$INPUT_TAG" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Run install.sh (fresh-machine simulation, prefers prebuilt dist)
@@ -168,7 +181,7 @@ jobs:
 
       - name: Upload backend log on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-log-${{ matrix.os }}
           path: ${{ runner.temp }}/backend.log
@@ -181,16 +194,23 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Resolve release tag
         id: tag
         shell: pwsh
+        # Through env, not ${{ }} in the script (see the install-sh job).
+        env:
+          EVENT: ${{ github.event_name }}
+          REL_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
         run: |
-          if ('${{ github.event_name }}' -eq 'release') {
-            "tag=${{ github.event.release.tag_name }}" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
+          if ($env:EVENT -eq 'release') {
+            "tag=$($env:REL_TAG)" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
           } else {
-            "tag=${{ inputs.release_tag }}" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
+            "tag=$($env:INPUT_TAG)" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
           }
 
       - name: Run install.ps1 (fresh-machine simulation, prefers prebuilt dist)
@@ -321,7 +341,7 @@ jobs:
 
       - name: Upload backend log on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-log-windows
           path: ${{ runner.temp }}/backend.log
@@ -337,7 +357,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Run install.sh with CODEFYUI_FORCE_BUILD=1
         shell: bash

@@ -211,13 +211,20 @@ function Fetch-ReleaseDist {
 # 解析要安裝的 release tag（把 "latest" 解析成具體版號）；兩種查法都失敗才回傳 $null。
 # 先問 GitHub API；API 對未登入的 IP 每小時只給 60 次，同一個 NAT 後面的整間教室
 # 很快就用完，所以再看 release 頁面：它不受這個限制，會 302 到 .../releases/tag/<tag>。
+# 只接受版本號字元、不以 - 開頭（與 install.sh、scripts/dev.py 相同）；其他一律當作查不到。
+# Version characters only, no leading '-' (same rule as install.sh and dev.py).
 function Resolve-ReleaseTag {
-    if ($ReleaseTag -ne 'latest') { return $ReleaseTag }
+    # The pattern lives inside the function so the function stands alone.
+    $validTag = '^[A-Za-z0-9][A-Za-z0-9._+-]*$'
+    if ($ReleaseTag -ne 'latest') {
+        if ($ReleaseTag -cmatch $validTag) { return $ReleaseTag }
+        return $null
+    }
     try {
         $api = "https://api.github.com/repos/$ReleaseRepo/releases/latest"
         $resp = Invoke-RestMethod -UseBasicParsing -Uri $api -TimeoutSec 30 `
             -Headers @{ 'User-Agent' = 'CodefyUI-installer' }
-        if ($resp.tag_name) { return $resp.tag_name }
+        if ($resp.tag_name -and ([string]$resp.tag_name -cmatch $validTag)) { return $resp.tag_name }
     } catch { }
     try {
         $page = "https://github.com/$ReleaseRepo/releases/latest"
@@ -233,7 +240,8 @@ function Resolve-ReleaseTag {
         }
         # 還沒有 release 時，頁面會轉到 release 列表，不是某個 tag。
         if ($final -match '/releases/tag/([^/?#]+)$') {
-            return [uri]::UnescapeDataString($Matches[1])
+            $tag = [uri]::UnescapeDataString($Matches[1])
+            if ($tag -cmatch $validTag) { return $tag }
         }
     } catch { }
     return $null
@@ -267,7 +275,9 @@ Ok (git --version)
 Step "uv"
 if (-not (Test-Cmd uv)) {
     Warn "Not installed, running standalone installer..."
-    Invoke-WebRequest -UseBasicParsing -Uri 'https://astral.sh/uv/install.ps1' | Invoke-Expression
+    # Versioned installer: pins uv instead of whatever astral.sh serves today.
+    # Keep this version in step with install.sh, scripts/dev.py and CI.
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://astral.sh/uv/0.13.8/install.ps1' | Invoke-Expression
     Refresh-Path
     if (-not (Test-Cmd uv)) { Die "uv not found on PATH after install. Open a new shell and re-run." }
 }

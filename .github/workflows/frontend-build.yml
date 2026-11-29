@@ -36,22 +36,28 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Read-only token: the job builds and tests, it writes nothing back.
+permissions:
+  contents: read
+
 jobs:
   build:
     name: pnpm build + tsc + test
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           # Pinned to the major matching frontend/pnpm-lock.yaml's
           # `lockfileVersion: '9.0'`. `latest` would silently jump to a new
           # major and break `pnpm install --frozen-lockfile`.
           version: 9
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '24'
           cache: 'pnpm'
@@ -96,11 +102,15 @@ jobs:
 
       - name: Summarize
         if: always()
+        env:
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          EVENT: ${{ github.event_name }}
         run: |
           {
             echo "### Frontend build summary"
             echo ""
-            echo "- Commit: \`${{ github.sha }}\`"
-            echo "- Ref:    \`${{ github.ref }}\`"
-            echo "- Event:  \`${{ github.event_name }}\`"
+            echo "- Commit: \`$SHA\`"
+            echo "- Ref:    \`$REF\`"
+            echo "- Event:  \`$EVENT\`"
           } >> "$GITHUB_STEP_SUMMARY"
