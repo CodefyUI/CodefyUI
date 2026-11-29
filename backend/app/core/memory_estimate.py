@@ -658,10 +658,11 @@ def _first_layers(spec: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
 _SEQUENCE_LAYERS = frozenset({
     "LSTM", "GRU", "RNN", "TransformerEncoder", "TransformerDecoder",
     "MultiHeadAttention", "PositionalEncoding", "Embedding", "Conv1d",
+    "MaxPool1d", "AvgPool1d", "AdaptiveAvgPool1d", "ConvTranspose1d",
 })
 #: Layer types whose params say what input they take.
 _SHAPED_LAYERS = frozenset({
-    "Linear", "Conv1d", "Conv2d", "ConvTranspose2d", "BatchNorm2d",
+    "Linear", "Conv1d", "ConvTranspose1d", "Conv2d", "ConvTranspose2d", "BatchNorm2d",
     "BatchNorm1d", "InstanceNorm2d", "GroupNorm", "LayerNorm", "Embedding",
     "LSTM", "GRU", "RNN", "TransformerEncoder", "TransformerDecoder",
     "MultiHeadAttention", "PositionalEncoding",
@@ -706,7 +707,7 @@ def _layer_inputs(layer: Mapping[str, Any], sides: list[int],
     if kind == "Linear":
         width = get("in_features") or 1
         return flat(width) + sequence(lambda t: ("float", (t, width)))
-    if kind == "Conv1d":
+    if kind in ("Conv1d", "ConvTranspose1d"):
         channels = get("in_channels") or 1
         return sequence(lambda t: ("float", (channels, t)))
     if kind in ("Conv2d", "ConvTranspose2d", "BatchNorm2d", "InstanceNorm2d",
