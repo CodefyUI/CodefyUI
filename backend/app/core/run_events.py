@@ -126,7 +126,7 @@ NON_METRIC_EVENTS = frozenset({"batch"})
 
 def error_fields(
     status: str, result: dict[str, Any] | None,
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """``error`` and, when the engine named the class, ``error_type``.
 
     Only on an error frame. ``error_type`` is copied out rather than left in
@@ -142,6 +142,11 @@ def error_fields(
     error_type = result.get("error_type")
     if isinstance(error_type, str) and error_type:
         fields["error_type"] = error_type
+    # The plain-language hint (core/error_hints.py): ``{"id", "values"}``.
+    # Additive; absent whenever the failure matched no rule.
+    hint = result.get("hint")
+    if isinstance(hint, dict) and isinstance(hint.get("id"), str):
+        fields["hint"] = hint
     return fields
 
 
@@ -529,7 +534,9 @@ def cap_event_payload(payload: Any, *, cap_bytes: int) -> Any:
         # mapping on it (``errorMessages.ts``). Without it here the marker
         # is the one shape that leaves the UI scanning a traceback that is
         # no longer in the payload.
-        for key in ("node_id", "status", "run_id", "reason", "error_type"):
+        # ``hint`` likewise: an id and a few numbers, never the bulk.
+        for key in ("node_id", "status", "run_id", "reason", "error_type",
+                    "hint"):
             if key in payload:
                 marker[key] = payload[key]
     return marker

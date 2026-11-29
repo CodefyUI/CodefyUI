@@ -27,6 +27,7 @@ from .error_handling import (
     memory_digest,
     release_cached_memory,
 )
+from .error_hints import classify_error, describe_inputs
 from .execution_context import (
     INTERRUPTED_KEY,
     ArtifactSignal,
@@ -3512,10 +3513,16 @@ async def execute_graph(
         # "KeyError:" prefix that this payload could not produce, so every rule in it
         # was unreachable. Send the type as its own field instead of asking the client
         # to recover it from the message shape.
-        error_detail: dict[str, str] = {
+        error_detail: dict[str, Any] = {
             "error": str(last_error),
             "error_type": type(last_error).__name__,
         }
+        # A plain-language explanation for the failures a beginner meets
+        # first (error_hints.py): an id and a few values, never wording.
+        # Additive -- a client that does not know the field ignores it.
+        hint = _error_hint(last_error, node_cls, node_type, params, inputs)
+        if hint is not None:
+            error_detail["hint"] = hint
         if settings.DEBUG and last_traceback:
             error_detail["traceback"] = last_traceback
         if error_mode == "fail_fast":
@@ -3525,6 +3532,18 @@ async def execute_graph(
             # continue or retry-exhausted
             node_errors[node_id] = str(last_error)
             await _emit_preset_aware(node_id, "error", error_detail)
+
+    def _error_hint(exc: BaseException, node_cls: Any, node_type: str,
+                    params: dict[str, Any], inputs: dict[str, Any]) -> dict | None:
+        try:
+            ports = [p.name for p in node_cls.define_inputs_dynamic(params)]
+        except Exception:  # noqa: BLE001 - a hint is never worth an exception
+            ports = None
+        return classify_error(
+            exc, node_type=node_type, params=params,
+            input_meta=describe_inputs(inputs), input_ports=ports,
+            provided_inputs=list(inputs),
+        )
 
     def _input_values(node_id: str) -> Iterable[Any]:
         """The values *node_id* is about to receive, as gathered above."""
