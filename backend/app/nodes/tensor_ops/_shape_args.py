@@ -27,6 +27,24 @@ def parse_int_list(raw: Any, *, node: str, param: str, allow_empty: bool = False
     return values
 
 
+#: The most one node may allocate for a tensor whose size a param sets
+#: (a shape, a repeat count, a class count, a pad amount). A typo such as
+#: an extra zero would otherwise ask the allocator for tens of gigabytes,
+#: which either fails slowly or makes the whole machine swap.
+MAX_NEW_BYTES = 4 * 1024**3
+
+
+def check_new_size(numel: int, element_size: int, *, node: str, what: str) -> None:
+    """Refuse a new tensor of *numel* elements above :data:`MAX_NEW_BYTES`."""
+    nbytes = numel * element_size
+    if nbytes > MAX_NEW_BYTES:
+        raise ValueError(
+            f"{node}: {what} would create {numel:,} values ({nbytes / 1024**3:,.1f} GB); "
+            f"one node may create at most {MAX_NEW_BYTES // 1024**3} GB. Check the numbers "
+            f"for a typo, or make the tensor smaller."
+        )
+
+
 def check_dim(tensor: Any, dim: int, *, node: str, param: str = "dim") -> int:
     """*dim* normalised to ``0..ndim-1``; negative counts from the end."""
     ndim = max(tensor.dim(), 1)

@@ -35,7 +35,7 @@ class OneHotNode(BaseNode):
         import torch.nn.functional as F
 
         from ...core.param_values import int_param
-        from ._shape_args import index_tensor
+        from ._shape_args import check_new_size, index_tensor
 
         index = index_tensor({"tensor": inputs["tensor"]}, {}, node="OneHot", port="tensor")
         n = int_param(params, "num_classes", node="OneHot", default=10, min_value=-1)
@@ -50,4 +50,8 @@ class OneHotNode(BaseNode):
                 )
         elif n == -1:
             raise ValueError("OneHot: num_classes=-1 cannot be inferred from an empty tensor; set it.")
+        classes = n if n != -1 else int(index.max()) + 1
+        # F.one_hot builds an int64 tensor before the float32 copy.
+        check_new_size(index.numel() * classes, 8 + 4, node="OneHot",
+                       what=f"{index.numel():,} indices x {classes:,} classes")
         return {"tensor": F.one_hot(index, n).to(torch.float32)}

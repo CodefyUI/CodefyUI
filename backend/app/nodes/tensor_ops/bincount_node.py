@@ -30,7 +30,7 @@ class BincountNode(BaseNode):
 
     def execute(self, inputs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
         from ...core.param_values import int_param
-        from ._shape_args import index_tensor
+        from ._shape_args import check_new_size, index_tensor
 
         index = index_tensor({"tensor": inputs["tensor"]}, {}, node="Bincount", port="tensor")
         if index.dim() != 1:
@@ -38,4 +38,6 @@ class BincountNode(BaseNode):
         if index.numel() and int(index.min()) < 0:
             raise ValueError(f"Bincount: values must be 0 or more, got min {int(index.min())}.")
         minlength = int_param(params, "minlength", node="Bincount", default=0, min_value=0)
+        length = max(int(index.max()) + 1 if index.numel() else 0, minlength)
+        check_new_size(length, 8, node="Bincount", what=f"an output of length {length:,} (largest value + 1, or minlength)")
         return {"tensor": index.bincount(minlength=minlength)}

@@ -2,7 +2,7 @@ from typing import Any
 
 from ...core.node_base import BaseNode, DataType, ParamDefinition, ParamType, PortDefinition
 from ...core.param_values import float_param
-from ._shape_args import parse_int_list
+from ._shape_args import check_new_size, parse_int_list
 
 _MODES = ["constant", "reflect", "replicate", "circular"]
 
@@ -43,6 +43,8 @@ class PadNode(BaseNode):
         ]
 
     def execute(self, inputs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+        import math
+
         import torch.nn.functional as F
 
         tensor = inputs["tensor"]
@@ -56,6 +58,11 @@ class PadNode(BaseNode):
         n = len(pad) // 2
         if n > tensor.dim():
             raise ValueError(f"Pad: pad covers {n} dims but the tensor has only {tensor.dim()} {tuple(tensor.shape)}.")
+        out_shape = list(tensor.shape)
+        for i in range(n):
+            out_shape[-1 - i] += pad[2 * i] + pad[2 * i + 1]
+        check_new_size(math.prod(max(d, 0) for d in out_shape), tensor.element_size(),
+                       node="Pad", what=f"pad {raw!r} on shape {tuple(tensor.shape)}")
         if mode == "constant":
             value = float_param(params, "value", node="Pad", default=0.0)
             return {"tensor": F.pad(tensor, pad, mode="constant", value=value)}

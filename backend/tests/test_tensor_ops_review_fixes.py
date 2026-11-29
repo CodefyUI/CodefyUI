@@ -117,3 +117,52 @@ def test_remainder_min_int_by_minus_one_is_zero_in_a_subprocess():
     )
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
     assert proc.stdout.strip() == "[0, 0, 1]", proc.stdout
+
+
+# ── Allocation guards: one param must not ask for tens of gigabytes ──
+# Every case below is refused from the sizes alone, before any allocation.
+
+
+def test_random_tensor_refuses_a_shape_of_many_gigabytes():
+    from app.nodes.tensor_ops.random_tensor_node import RandomTensorNode
+
+    with pytest.raises(ValueError, match="GB"):
+        RandomTensorNode().execute({}, {"shape": "100000,100000", "distribution": "rand"})
+
+
+def test_one_hot_refuses_a_class_count_of_many_gigabytes():
+    from app.nodes.tensor_ops.one_hot_node import OneHotNode
+
+    with pytest.raises(ValueError, match="GB"):
+        OneHotNode().execute({"tensor": torch.zeros(1000, dtype=torch.long)}, {"num_classes": 10**9})
+    with pytest.raises(ValueError, match="GB"):
+        OneHotNode().execute({"tensor": torch.tensor([0, 10**9])}, {"num_classes": -1})
+
+
+def test_bincount_refuses_a_huge_largest_value():
+    from app.nodes.tensor_ops.bincount_node import BincountNode
+
+    with pytest.raises(ValueError, match="GB"):
+        BincountNode().execute({"tensor": torch.tensor([0, 10**12])}, {"minlength": 0})
+    with pytest.raises(ValueError, match="GB"):
+        BincountNode().execute({"tensor": torch.tensor([0, 1])}, {"minlength": 10**12})
+
+
+def test_repeat_and_pad_refuse_many_gigabytes():
+    from app.nodes.tensor_ops.pad_node import PadNode
+    from app.nodes.tensor_ops.repeat_node import RepeatNode
+
+    with pytest.raises(ValueError, match="GB"):
+        RepeatNode().execute({"tensor": torch.zeros(10, 10)}, {"repeats": "100000,100000"})
+    with pytest.raises(ValueError, match="GB"):
+        PadNode().execute({"tensor": torch.zeros(1000, 10)}, {"pad": "0,10000000", "mode": "constant"})
+
+
+def test_allocation_guards_leave_ordinary_sizes_alone():
+    from app.nodes.tensor_ops.bincount_node import BincountNode
+    from app.nodes.tensor_ops.one_hot_node import OneHotNode
+    from app.nodes.tensor_ops.repeat_node import RepeatNode
+
+    assert OneHotNode().execute({"tensor": torch.tensor([0, 2])}, {"num_classes": -1})["tensor"].shape == (2, 3)
+    assert BincountNode().execute({"tensor": torch.tensor([1, 1])}, {"minlength": 4})["tensor"].tolist() == [0, 2, 0, 0]
+    assert RepeatNode().execute({"tensor": torch.ones(2, 3)}, {"repeats": "2,1"})["tensor"].shape == (4, 3)

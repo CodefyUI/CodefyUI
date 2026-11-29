@@ -1,7 +1,8 @@
+import math
 from typing import Any
 
 from ...core.node_base import BaseNode, DataType, ParamDefinition, ParamType, PortDefinition
-from ._shape_args import parse_int_list
+from ._shape_args import check_new_size, parse_int_list
 
 
 class RepeatNode(BaseNode):
@@ -41,4 +42,6 @@ class RepeatNode(BaseNode):
                 f"Repeat: repeats {raw!r} has {len(repeats)} entries but the tensor has "
                 f"{tensor.dim()} dims {tuple(tensor.shape)}; give one per dim (1 keeps a dim)."
             )
+        check_new_size(tensor.numel() * math.prod(repeats), tensor.element_size(),
+                       node="Repeat", what=f"repeats {raw!r} on shape {tuple(tensor.shape)}")
         return {"tensor": tensor.repeat(*repeats)}
