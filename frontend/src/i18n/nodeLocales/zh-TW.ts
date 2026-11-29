@@ -1385,6 +1385,47 @@ const zhTW: NodeTranslations = {
       repeats: '每一維重複的次數，以逗號分隔',
     },
   },
+  Pad: {
+    description: '在張量最後幾個維度的周圍加上填充',
+    details:
+      '包裝 `torch.nn.functional.pad(tensor, pad, mode, value)`。`pad` 從「最後一維」開始成對列出：' +
+      '`1,1` 讓最後一維左右各補 1，`1,1,2,2` 再讓前一維各補 2。形狀規則：每個被填充的維度增加 left + right。' +
+      '`constant` 填入 `value`；`reflect` 以邊緣為鏡面反射（不重複邊緣），每個填充量都必須小於該維大小；' +
+      '`replicate` 重複邊緣值；`circular` 繞回另一端。三種非 constant 模式最多填充最後 3 維，' +
+      '且張量必須是浮點數、前面還要多一到兩維（批次 / 通道）。',
+    params: {
+      pad: '從最後一維開始的 (左, 右) 填充量，例如 \'1,1,2,2\'',
+      mode: '填充方式',
+      value: 'constant 模式的填充值',
+    },
+  },
+  Tril: {
+    description: '保留矩陣的下三角，其餘歸零',
+    details:
+      '包裝 `torch.tril(tensor, diagonal)`，作用在最後兩維；形狀不變。所選對角線上方的元素變成 0。' +
+      '全 1 矩陣取 `tril` 就是解碼器的因果遮罩（1 表示該 token 可以注意的位置）。',
+    params: {
+      diagonal: '0 為主對角線；正數往上移，負數往下移',
+    },
+  },
+  Triu: {
+    description: '保留矩陣的上三角，其餘歸零',
+    details:
+      '包裝 `torch.triu(tensor, diagonal)`，作用在最後兩維；形狀不變。所選對角線下方的元素變成 0。' +
+      '全 1 矩陣以 diagonal=1 取 `triu`，標出的正是因果遮罩要擋住的未來位置。',
+    params: {
+      diagonal: '0 為主對角線；正數往上移，負數往下移',
+    },
+  },
+  Cast: {
+    description: '把張量轉成另一種資料型別，例如 int64 或 bool',
+    details:
+      '包裝 `tensor.to(dtype)`。形狀不變。浮點數轉整數會向零截斷；轉成 `bool` 時任何非零值都是 True。' +
+      '梯度只會在浮點型別之間傳遞：轉成整數或 bool 後就與計算圖斷開。',
+    params: {
+      dtype: '目標資料型別',
+    },
+  },
   Add: {
     description: '兩個張量逐元素相加，支援廣播',
     params: {
