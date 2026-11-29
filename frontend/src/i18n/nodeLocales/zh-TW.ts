@@ -1303,6 +1303,110 @@ const zhTW: NodeTranslations = {
     description: '兩個張量的批次矩陣乘法',
     details: '行為同 torch.matmul：最後兩維做矩陣相乘，前面的維度會以批次方式廣播。兩個一維輸入則得到內積。',
   },
+  Dot: {
+    description: '兩個向量的內積（點積）',
+    details: '包裝 torch.dot：兩個長度相同的一維張量得到零維張量 $\\sum_i a_i b_i$。矩陣或批次請用 MatMul。',
+  },
+  Outer: {
+    description: '兩個向量的外積：每個 a_i 乘上每個 b_j',
+    details: '包裝 torch.outer：長度 N 與長度 M 的一維張量得到 N x M 矩陣，第 [i, j] 項為 $a_i b_j$。',
+  },
+  Cross: {
+    description: '沿某個維度計算三維向量的叉積',
+    details: '包裝 torch.linalg.cross：兩個輸入在指定維度的大小都必須是 3，其他維度會廣播。結果同時垂直於兩個輸入。',
+    params: {
+      dim: '存放向量、大小為 3 的維度',
+    },
+  },
+  Kron: {
+    description: '克羅內克積：由 a_ij 乘上 b 組成的區塊矩陣',
+    details: '包裝 torch.kron：形狀 (m, n) 與 (p, q) 的矩陣得到 (m*p, n*q)，第 [i, j] 個區塊是 $a_{ij} B$。維度數不同時會在前面補 1。',
+  },
+  Norm: {
+    description: '向量的長度（或矩陣的大小），算成一個數',
+    details: '向量模式包裝 torch.linalg.vector_norm，矩陣模式包裝 torch.linalg.matrix_norm。向量範數會移除 dim 指定的維度（keepdim 時保留為大小 1），dim 留空表示所有元素。' +
+      '矩陣範數縮減最後兩維，或 dim 指定的兩維。fro 與 nuc 只用於矩陣，0（非零元素個數）只用於向量。全為零的向量其 2-範數的梯度是 0，不會是 NaN。',
+    params: {
+      kind: 'vector：對 dim 上的元素取範數；matrix：對二維切片取範數',
+      ord: '範數的階數（custom 時使用 custom_ord）',
+      custom_ord: 'ord 選 custom 時，向量 p-範數的 p',
+      dim: '要縮減的維度（逗號分隔）；留空則為全部（向量）或最後兩維（矩陣）',
+      keepdim: '是否把縮減的維度保留為大小 1',
+    },
+  },
+  Inverse: {
+    description: '方陣（或批次）的反矩陣或偽逆矩陣',
+    details: 'inverse 模式包裝 torch.linalg.inv：輸入為 (..., n, n) 且必須可逆，奇異矩陣會停止執行並給出說明。' +
+      'pseudo 模式包裝 torch.linalg.pinv：任意 (..., m, n) 得到 (..., n, m)，奇異矩陣也可以。要解 A x = B 請改用 Solve，比乘上反矩陣更快也更精確。',
+    params: {
+      mode: 'inverse：可逆方陣的反矩陣；pseudo：Moore-Penrose 偽逆矩陣',
+    },
+  },
+  Determinant: {
+    description: '方陣（或批次）的行列式，可改取對數',
+    details: '包裝 torch.linalg.det，輸入 (..., n, n)，輸出形狀為 (...)。開啟 log 時改用 torch.linalg.slogdet，' +
+      '在 tensor 輸出 $\\log|\\det A|$、在 sign 輸出正負號（-1、0 或 1），在行列式本身會溢位或下溢時仍保持有限。未開啟 log 時，sign 是 det 的正負號。',
+    params: {
+      log: '改輸出 log|det|（透過 slogdet）而非 det',
+    },
+  },
+  Solve: {
+    description: '解線性方程組 A x = B，求 x',
+    details: 'exact 模式包裝 torch.linalg.solve：A 為可逆的 (..., n, n)，B 為 (..., n, k) 或 (..., n)，x 的形狀同 B，批次維度會廣播；A 奇異時停止執行並給出說明。' +
+      'least_squares 模式包裝 torch.linalg.lstsq：A 為 (..., m, n)，B 為 (..., m, k)，x (..., n, k) 使 $\\|Ax - B\\|$ 最小，也適用於過定與欠定的方程組。',
+    params: {
+      mode: 'exact：可逆方陣 A；least_squares：任意 A，使殘差最小',
+    },
+  },
+  SVD: {
+    description: '奇異值分解 A = U diag(S) Vh',
+    details: '包裝 torch.linalg.svd，輸入 (..., m, n)，k = min(m, n)。精簡形式（full_matrices 關閉）：U (..., m, k)、S (..., k) 由大到小、Vh (..., k, n)。' +
+      '完整形式：U (..., m, m)、Vh (..., n, n)。每個奇異向量只確定到正負號，比較時請比較重建結果而非各因子。輸入在 MPS 上時改在 CPU 計算。',
+    params: {
+      full_matrices: '回傳方形的 U 與 Vh，而非精簡形式',
+    },
+  },
+  QR: {
+    description: 'QR 分解 A = Q R，R 為上三角',
+    details: '包裝 torch.linalg.qr，輸入 (..., m, n)，k = min(m, n)。reduced：Q (..., m, k)、R (..., k, n)；complete：Q (..., m, m)、R (..., m, n)。' +
+      'Q 的各行只確定到正負號。m > n 時 complete 模式沒有梯度。輸入在 MPS 上時改在 CPU 計算。',
+    params: {
+      mode: 'reduced：精簡的 Q；complete：方形的 Q',
+    },
+  },
+  Cholesky: {
+    description: 'Cholesky 分解因子 L，A = L L^T',
+    details: '包裝 torch.linalg.cholesky，輸入 (..., n, n)，輸出同形狀的下三角矩陣（開啟 upper 時為上三角，A = U^T U）。只讀取 A 的下三角。' +
+      '矩陣不是正定時會停止執行並給出說明。輸入在 MPS 上時改在 CPU 計算。',
+    params: {
+      upper: '改回傳上三角因子 U 而非 L',
+    },
+  },
+  Eigh: {
+    description: '對稱矩陣的特徵值與特徵向量',
+    details: '包裝 torch.linalg.eigh，輸入為對稱（Hermitian）矩陣 (..., n, n)：特徵值 (..., n) 由小到大，特徵向量 (..., n, n) 每一行（column）是一個特徵向量，' +
+      '因此 A = V diag(w) V^T。只讀取 uplo 指定的三角。特徵向量只確定到正負號。輸入在 MPS 上時改在 CPU 計算。',
+    params: {
+      uplo: '讀取輸入的哪個三角：L（下）或 U（上）',
+    },
+  },
+  Cdist: {
+    description: '兩組向量之間逐列的距離矩陣',
+    details: '包裝 torch.cdist：x1 (..., P, D) 與 x2 (..., R, D) 得到 (..., P, R)，第 [i, j] 項為 p-範數距離 $\\|x1_i - x2_j\\|_p$。批次維度會廣播。p = 2 為歐氏距離，1 為曼哈頓距離。',
+    params: {
+      p: 'p-範數距離的階數（2 = 歐氏距離，1 = 曼哈頓距離）',
+    },
+  },
+  LpNormalize: {
+    description: '沿某個維度把向量縮放成單位長度',
+    details: '包裝 torch.nn.functional.normalize：沿 dim 計算 $x / \\max(\\|x\\|_p, \\epsilon)$，形狀不變。p = 2 得到單位長度的列，常用於餘弦相似度之前。' +
+      '這不是資料集的 Normalize 節點（那個是減去平均再除以標準差）。',
+    params: {
+      p: '範數的階數（2 = 歐氏長度）',
+      dim: '存放每個向量的維度',
+      eps: '範數的下限，讓全為零的向量維持為零而不是 NaN',
+    },
+  },
   Mean: {
     description: '沿一或多個維度取平均',
     params: {
