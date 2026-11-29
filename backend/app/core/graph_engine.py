@@ -2372,6 +2372,18 @@ def _lazy_seed_backends_absent(torch: Any) -> bool:
         return False
 
 
+def _fast_torch_seed(torch: Any, value: int) -> None:
+    """The MPS and CPU half of ``torch.manual_seed``, through private names.
+
+    Its own function so a test can make exactly this part fail, the way a
+    torch release that moved one of these names would, while the public
+    ``torch.manual_seed`` the fallback uses keeps working.
+    """
+    if not torch.mps._is_in_bad_fork():
+        torch.mps.manual_seed(value)
+    torch.default_generator.manual_seed(value)
+
+
 def _seed_node_rngs(seed: int) -> None:
     """``seeding.seed_rngs`` for the per-node seed, without the dead queueing.
 
@@ -2396,9 +2408,7 @@ def _seed_node_rngs(seed: int) -> None:
     except Exception:  # pragma: no cover - numpy always present in practice
         logger.debug("numpy seeding skipped", exc_info=True)
     try:
-        if not torch.mps._is_in_bad_fork():
-            torch.mps.manual_seed(value)
-        torch.default_generator.manual_seed(value)
+        _fast_torch_seed(torch, value)
     except Exception:
         # These mirror torch.manual_seed through names torch does not
         # promise to keep. If a torch release moves one, seed the supported
