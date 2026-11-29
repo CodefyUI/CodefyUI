@@ -84,6 +84,8 @@ def _build_layer(cfg: dict) -> "torch.nn.Module":
         "Dropout2d": nn.Dropout2d,
         "Linear": nn.Linear,
         "Flatten": nn.Flatten,
+        "Identity": nn.Identity,
+        "PixelShuffle": nn.PixelShuffle,
         "Embedding": nn.Embedding,
     }
 

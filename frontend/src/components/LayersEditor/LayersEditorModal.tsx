@@ -235,6 +235,14 @@ const LAYER_DEFS: LayerDef[] = [
     params: [],
   },
   {
+    type: 'Identity', category: 'Utility',
+    params: [],
+  },
+  {
+    type: 'PixelShuffle', category: 'Utility',
+    params: [p_int('upscale_factor', 2, 'Height and width grow by this factor')],
+  },
+  {
     type: 'SelectIndex', category: 'Utility',
     params: [p_int('dim', 1, 'Dimension to select along', 0), p_int('index', -1, 'Index to keep (-1 = last)', null)],
   },

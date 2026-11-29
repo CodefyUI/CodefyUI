@@ -182,6 +182,24 @@ const zhTW: NodeTranslations = {
       p: '元素被歸零的機率',
     },
   },
+  Dropout2d: {
+    description: '隨機把整個通道歸零，其餘按比例放大',
+    details:
+      '底層是 nn.Dropout2d（空間 Dropout）：(N, C, H, W) 或 (C, H, W) 輸入的每個通道以機率 p 整個歸零，' +
+      '留下的通道乘上 $1/(1-p)$。單獨當節點用時每次都以訓練模式重建；放進 SequentialModel 則跟隨模型的訓練／評估狀態。',
+    params: {
+      p: '通道被歸零的機率',
+    },
+  },
+  PixelShuffle: {
+    description: '把通道轉成像素，放大 r 倍',
+    details:
+      '底層是 nn.PixelShuffle（子像素卷積上採樣）：(*, C*r*r, H, W) 變成 (*, C, H*r, W*r)，r 是 upscale_factor。' +
+      '通道數必須能被 r*r 整除。這一步不學參數，前面通常接一個輸出 C*r*r 通道的 Conv2d。',
+    params: {
+      upscale_factor: '高與寬放大的倍數 r',
+    },
+  },
   Activation: {
     description: '套用選定的非線性函數，形狀不變',
     details:
@@ -1526,6 +1544,12 @@ const zhTW: NodeTranslations = {
     },
   },
 
+  Identity: {
+    description: '原封不動地輸出輸入',
+    details:
+      '底層是 nn.Identity：輸出就是輸入，形狀與數值都不變。可當作佔位層，例如在 SequentialModel 中不改接線就關掉一個區塊。',
+    params: {},
+  },
   Flatten: {
     description: '從 start_dim 起把張量的維度展平',
     details: '底層是 nn.Flatten，從 start_dim 到最後一維全部合併成一維。',

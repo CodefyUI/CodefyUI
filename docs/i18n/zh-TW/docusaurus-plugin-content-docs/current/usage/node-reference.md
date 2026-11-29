@@ -14,7 +14,7 @@ CodefyUI 內建 **159 個節點**，涵蓋 **16 大類別**。已安裝的 [外�
 
 | 類別 | 節點 | 數量 |
 |----------|-------|------:|
-| **CNN** | Conv2d、Conv1d、Conv3d、Conv2dExplicit、ConvTranspose2d、ConvTranspose1d、MaxPool2d、AvgPool2d、AdaptiveAvgPool2d、AdaptiveMaxPool2d、MaxPool1d、MaxPool3d、AvgPool1d、AdaptiveAvgPool1d、BatchNorm2d、Dropout、Activation | 10 |
+| **CNN** | Conv2d、Conv1d、Conv3d、Conv2dExplicit、ConvTranspose2d、ConvTranspose1d、MaxPool2d、AvgPool2d、AdaptiveAvgPool2d、AdaptiveMaxPool2d、MaxPool1d、MaxPool3d、AvgPool1d、AdaptiveAvgPool1d、BatchNorm2d、Dropout、Dropout2d、PixelShuffle、Activation | 10 |
 | **RNN** | LSTM、GRU、RNN、RNNCell | 3 |
 | **Transformer** | MultiHeadAttention、TransformerEncoder、TransformerDecoder、MoELayer | 4 |
 | **RL** | DQN、PPO、EnvWrapper、RewardModel、KLDivergence、PolicyRollout、PPOClipObjective、GroupRelativeAdvantage、Discount、GridWorldEnv、PreferenceDataset、BradleyTerryLoss、BradleyTerryTrain、RLTrainingLoop | 14 |
@@ -23,7 +23,7 @@ CodefyUI 內建 **159 個節點**，涵蓋 **16 大類別**。已安裝的 [外�
 | **訓練 (Training)** | Optimizer、Loss、TrainingLoop、EvaluateModel、LRScheduler、SequentialModel、BackwardOnce、FreezeParameters | 8 |
 | **IO** | ImageReader、ImageWriter、ImageBatchReader、FileReader、CheckpointSaver、CheckpointLoader、ModelLoader、ModelSaver、Inference、GraphInput、GraphOutput、VideoLoad、VideoWrite | 13 |
 | **控制 (Control)** | Start | 1 |
-| **工具 (Utility)** | Print、Reshape、Concat、Flatten、Linear、Visualize、Embedding、PythonScript、ScatterPlot2D、DecisionBoundary | 10 |
+| **工具 (Utility)** | Print、Reshape、Concat、Flatten、Identity、Linear、Visualize、Embedding、PythonScript、ScatterPlot2D、DecisionBoundary | 10 |
 | **正規化 (Normalization)** | BatchNorm1d、LayerNorm、GroupNorm、InstanceNorm2d | 4 |
 | **張量運算 (Tensor Operations)** | Add、MatMul、Mean、Multiply、ScalarMultiply、Permute、Softmax、Argmax、Split、Squeeze、Stack、TensorCreate、Unsqueeze、MaskedFill、TensorStats | 15 |
 | **LLM** | LLMChat、Tokenizer、WordVector、TextEmbedding、EmbeddingScatter、CosineSimilarity、AttentionMask、AttentionHeatmap、PositionalEncoding、CausalLMModel、LMCrossEntropyLoss、LMTokenizer、TextCorpusDataset、LMTokenizedDataset、DataMixDataset、PerplexityEvaluate、TextGenerate、DocumentLoader、TextChunker、VectorStore、Retriever、PromptBuilder、HFTextGenerate | 23 |
