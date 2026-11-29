@@ -107,13 +107,25 @@ function startsAtWord(name: string, query: string): boolean {
   return false;
 }
 
-/** Whether every character of `query` appears in `text`, in order. */
-function isSubsequence(query: string, text: string): boolean {
-  let i = 0;
-  for (let j = 0; j < text.length && i < query.length; j++) {
-    if (text[j] === query[i]) i++;
-  }
-  return i === query.length;
+/**
+ * Whether `query` splits into pieces that each start a word of the name, in
+ * order, skipping words between them: `bn2d` is b(atch) n(orm) 2 d, `ttsplit`
+ * is t(rain) t(est) split. A plain subsequence would find "resnet" in
+ * RegressionMetrics.
+ */
+function isWordSubsequence(query: string, words: readonly string[]): boolean {
+  const from = (qi: number, wi: number): boolean => {
+    if (qi === query.length) return true;
+    for (let w = wi; w < words.length; w++) {
+      const word = words[w];
+      for (let k = Math.min(word.length, query.length - qi); k >= 1; k--) {
+        if (word.startsWith(query.slice(qi, qi + k)) && from(qi + k, w + 1)) return true;
+      }
+      if (w === wi && qi === 0) return false; // the first piece starts the name
+    }
+    return false;
+  };
+  return from(0, 0);
 }
 
 /**
@@ -174,19 +186,22 @@ function aliasTier(alias: string, q: string): MatchTier | null {
   if (forms.includes(cq)) return MatchTier.AliasExact;
   if (forms.some((f) => f.startsWith(cq))) return MatchTier.AliasPrefix;
   if (startsAtWord(alias, cq)) return MatchTier.AliasWord;
-  if (a.includes(q) || forms[0].includes(cq)) return MatchTier.AliasSubstring;
+  // As typed only: the compacted alias would join its words, and "adm" would
+  // be found inside "look-ahead mask".
+  if (a.includes(q)) return MatchTier.AliasSubstring;
   return null;
 }
 
 /** Whether `q` is one or two typos (by its length) from a word of the name or an alias. */
 function isNearMiss(name: string, aliases: readonly string[], q: string): boolean {
-  const cq = compact(q);
+  // Unqualified: "torch.sub" is not one typo-pair from "torch.mul".
+  const cq = compact(unqualified(q));
   const limit = typoBudget(cq.length);
   if (!limit) return false;
   const bare = name.slice(name.lastIndexOf(':') + 1);
   const candidates = [compact(bare), ...wordsOf(bare)];
   for (const alias of aliases) {
-    candidates.push(compact(alias), compact(unqualified(alias)));
+    candidates.push(compact(unqualified(alias.toLowerCase())));
   }
   return candidates.some(
     (c) => c.length >= 3 && editDistance(cq, c, limit) <= limit,
@@ -221,8 +236,7 @@ function tokenMatch(
   }
   if (best && (best as TokenMatch).tier <= MatchTier.AliasSubstring) return best;
   const cq = compact(q);
-  const bare = compact(name.slice(name.lastIndexOf(':') + 1));
-  if (cq.length >= 2 && bare[0] === cq[0] && isSubsequence(cq, bare)) {
+  if (cq.length >= 2 && isWordSubsequence(cq, wordsOf(name.slice(name.lastIndexOf(':') + 1)))) {
     return { tier: MatchTier.Subsequence };
   }
   if (lowerTexts.some((text) => text.includes(q))) return { tier: MatchTier.Text };
@@ -343,8 +357,7 @@ export function closestNames(names: readonly string[], query: string, count = 3)
   names.forEach((name, index) => {
     const bare = name.slice(name.lastIndexOf(':') + 1);
     const forms = [compact(bare), ...wordsOf(bare)];
-    // A prefix of a longer name is as close as the prefix itself.
-    const d = Math.min(...forms.map((f) => editDistance(cq, f.slice(0, cq.length + limit), limit)));
+    const d = Math.min(...forms.map((f) => editDistance(cq, f, limit)));
     if (d <= limit) scored.push({ name, d, index });
   });
   scored.sort((a, b) => a.d - b.d || a.name.length - b.name.length || a.index - b.index);

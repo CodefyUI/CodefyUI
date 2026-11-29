@@ -114,6 +114,31 @@ describe('QuickNodeSearch', () => {
     expect(getByText('No matching nodes')).toBeInTheDocument();
   });
 
+  it('shows the alias a node matched through, muted after its name', () => {
+    setStore([def('Reshape', { keywords: ['view', 'torch.reshape'] }), def('Linear')], []);
+    const { getByPlaceholderText, getByTestId, queryByTestId, getByText } = render(
+      <QuickNodeSearch screenPos={SCREEN} flowPos={FLOW} onClose={() => {}} />,
+    );
+    fireEvent.change(getByPlaceholderText('Search nodes...'), { target: { value: 'view' } });
+    expect(getByText('Reshape')).toBeInTheDocument();
+    expect(getByTestId('quick-match-alias').textContent).toBe('view');
+    fireEvent.change(getByPlaceholderText('Search nodes...'), { target: { value: 'resh' } });
+    expect(queryByTestId('quick-match-alias')).toBeNull();
+  });
+
+  it('offers the closest names when nothing matches, and fills the query on click', () => {
+    setStore([def('MaxPool2d'), def('Conv2d')], []);
+    const { getByPlaceholderText, getByTestId } = render(
+      <QuickNodeSearch screenPos={SCREEN} flowPos={FLOW} onClose={() => {}} />,
+    );
+    const input = getByPlaceholderText('Search nodes...') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'maxpooool3d' } });
+    const box = getByTestId('quick-did-you-mean');
+    expect(box.textContent).toContain('Did you mean');
+    fireEvent.click(within(box).getByText('MaxPool2d'));
+    expect(input.value).toBe('MaxPool2d');
+  });
+
   it('lists nodes and presets, with a preset badge and category labels', () => {
     setStore([def('Conv2d', { category: 'CNN' })], [preset('MyBlock', { category: 'RNN' })]);
     const { container, getByText, getAllByText } = render(

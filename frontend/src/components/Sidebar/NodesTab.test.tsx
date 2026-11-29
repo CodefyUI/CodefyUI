@@ -233,6 +233,40 @@ describe('NodesTab', () => {
     expect(screen.queryByText('MaxPool')).toBeNull();
   });
 
+  it('shows the alias a node matched through, muted after its name', () => {
+    seedStore({
+      categorized: {
+        Utility: [{ ...def('Concat', 'Utility'), keywords: ['torch.cat', 'concatenate'] }, def('Linear', 'Utility')],
+      },
+    });
+    render(<NodesTab />);
+    fireEvent.change(screen.getByPlaceholderText('Search nodes...'), {
+      target: { value: 'torch.cat' },
+    });
+    expect(screen.getByText('Concat')).toBeTruthy();
+    expect(screen.getByTestId('node-match-alias').textContent?.trim()).toBe('torch.cat');
+    expect(screen.queryByText('Linear')).toBeNull();
+    // A name match needs no hint.
+    fireEvent.change(screen.getByPlaceholderText('Search nodes...'), {
+      target: { value: 'concat' },
+    });
+    expect(screen.queryByTestId('node-match-alias')).toBeNull();
+  });
+
+  it('offers the closest names when nothing matches, and fills the query on click', () => {
+    seedStore({
+      categorized: { CNN: [def('MaxPool2d', 'CNN'), def('Conv2d', 'CNN')] },
+    });
+    render(<NodesTab />);
+    const input = screen.getByPlaceholderText('Search nodes...') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'maxpooool3d' } });
+    const box = screen.getByTestId('palette-did-you-mean');
+    expect(box.textContent).toContain('Did you mean');
+    fireEvent.click(within(box).getByText('MaxPool2d'));
+    expect(input.value).toBe('MaxPool2d');
+    expect(screen.getByText('MaxPool2d')).toBeTruthy();
+  });
+
   it('filters nodes by description', () => {
     seedStore({
       categorized: { CNN: [def('Conv2d', 'CNN', 'a convolution layer')] },
