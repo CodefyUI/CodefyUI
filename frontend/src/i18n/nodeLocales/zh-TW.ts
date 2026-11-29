@@ -1497,8 +1497,9 @@ const zhTW: NodeTranslations = {
     details:
       '包裝 `torch.scatter(tensor, dim, index, src)`（reduce 為 `none`）與 `torch.scatter_add`' +
       '（reduce 為 `add`），是 Gather 的反向操作：dim=1 時 `out[i][index[i][j]] = src[i][j]`（或 `+=`）。' +
-      '輸入本身不會被修改。形狀規則：輸出與輸入同形狀；index 與 src 的維度數相同，且 index 不大於 src。' +
-      '使用 `none` 而索引重複時，哪一筆寫入會留下並不確定；要把它們加總請用 `add`。',
+      '輸入本身不會被修改。形狀規則：輸出與輸入同形狀；index 與 src 的維度數相同，且 index 不大於 src（只用到 src 中 index 涵蓋的部分）。' +
+      '使用 `none` 而索引重複時，哪一筆寫入會留下並不確定，所以 src 需要梯度時節點會拒絕；要把它們加總請用 `add`。' +
+      '浮點數的 src 不會寫進整數張量。',
     params: {
       dim: '沿著哪一維寫入',
       reduce: 'none 直接覆寫，add 加到原有的值上',

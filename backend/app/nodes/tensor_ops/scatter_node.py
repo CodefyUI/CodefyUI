@@ -15,8 +15,10 @@ class ScatterNode(BaseNode):
         "`torch.scatter_add` (reduce `add`), the inverse of Gather: for dim=1, "
         "`out[i][index[i][j]] = src[i][j]` (or `+=`). The input is not modified. "
         "Shape rule: the output has the tensor's shape; index and src have the "
-        "same number of dims, and index is no larger than src. With `none` and a "
-        "repeated index, which write wins is undefined; use `add` to sum them."
+        "same number of dims, and index is no larger than src (only the part of src "
+        "the index covers is used). With `none` and a repeated index, which write "
+        "wins is undefined, so the node refuses it when src needs a gradient; use "
+        "`add` to sum them. A float src is not written into an integer tensor."
     )
     KEYWORDS: tuple[str, ...] = (
         "torch.scatter", "scatter", "scatter_add", "scatter_", "index_put", "分散", "散佈",
@@ -42,6 +44,8 @@ class ScatterNode(BaseNode):
         ]
 
     def execute(self, inputs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+        import torch
+
         tensor = inputs["tensor"]
         src = inputs["src"]
         dim = check_dim(tensor, int_param(params, "dim", node="Scatter", default=1), node="Scatter")
@@ -55,8 +59,33 @@ class ScatterNode(BaseNode):
         reduce = str(params.get("reduce", "none"))
         if reduce not in ("none", "add"):
             raise ValueError(f"Scatter: reduce must be 'none' or 'add', got {reduce!r}.")
+        lossy = (src.is_complex() and not tensor.is_complex()) or (
+            (src.is_floating_point() or src.is_complex())
+            and not (tensor.is_floating_point() or tensor.is_complex()))
+        if lossy:
+            raise ValueError(
+                f"Scatter: src is {src.dtype} but the tensor is {tensor.dtype}; writing would "
+                f"cut off the fractional part and the gradient. Cast one of them first.")
+        # torch reads only src[:index.shape] in the forward pass, but its
+        # backward needs src shaped like index; slicing keeps the values and
+        # lets the gradient reach src.
+        src = src[tuple(slice(0, n) for n in index.shape)]
         src = src.to(device=tensor.device, dtype=tensor.dtype)
         index = index.to(tensor.device)
+        if reduce == "none" and src.requires_grad and torch.is_grad_enabled() and _has_duplicates(index, dim):
+            raise ValueError(
+                "Scatter: index writes two src values to the same position, and with reduce "
+                "'none' only one of them lands in the output, yet both would get a gradient. "
+                "Use reduce 'add', or make the indices along dim unique.")
         if reduce == "add":
             return {"tensor": tensor.scatter_add(dim, index, src)}
         return {"tensor": tensor.scatter(dim, index, src)}
+
+
+def _has_duplicates(index: Any, dim: int) -> bool:
+    """True when two entries of *index* along *dim* name the same position."""
+    if index.dim() == 0 or index.shape[dim] < 2:
+        return False
+    ordered = index.sort(dim=dim).values
+    n = ordered.shape[dim]
+    return bool((ordered.narrow(dim, 1, n - 1) == ordered.narrow(dim, 0, n - 1)).any())

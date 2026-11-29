@@ -166,3 +166,65 @@ def test_allocation_guards_leave_ordinary_sizes_alone():
     assert OneHotNode().execute({"tensor": torch.tensor([0, 2])}, {"num_classes": -1})["tensor"].shape == (2, 3)
     assert BincountNode().execute({"tensor": torch.tensor([1, 1])}, {"minlength": 4})["tensor"].tolist() == [0, 2, 0, 0]
     assert RepeatNode().execute({"tensor": torch.ones(2, 3)}, {"repeats": "2,1"})["tensor"].shape == (4, 3)
+
+
+# ── Scatter / Gather / Unflatten ─────────────────────────────────────
+
+
+@pytest.mark.parametrize("reduce", ["none", "add"])
+def test_scatter_with_src_larger_than_index_backpropagates(reduce):
+    from app.nodes.tensor_ops.scatter_node import ScatterNode
+
+    x = torch.zeros(2, 4, requires_grad=True)
+    src = torch.arange(6.0, requires_grad=True).reshape(2, 3)
+    src.retain_grad()
+    index = torch.tensor([[1, 0], [2, 3]])
+    out = ScatterNode().execute({"tensor": x, "src": src, "index": index}, {"dim": 1, "reduce": reduce})["tensor"]
+    assert out.tolist() == [[1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 3.0, 4.0]]
+    out.sum().backward()
+    assert src.grad.tolist() == [[1.0, 1.0, 0.0], [1.0, 1.0, 0.0]]
+
+
+def test_scatter_none_refuses_duplicate_indices_when_src_needs_a_gradient():
+    from app.nodes.tensor_ops.scatter_node import ScatterNode
+
+    args = {"tensor": torch.zeros(3), "index": torch.tensor([0, 0])}
+    with pytest.raises(ValueError, match="add"):
+        ScatterNode().execute({**args, "src": torch.tensor([5.0, 7.0], requires_grad=True)}, {"dim": 0, "reduce": "none"})
+    # Without a gradient, or with add, duplicates stay allowed.
+    ScatterNode().execute({**args, "src": torch.tensor([5.0, 7.0])}, {"dim": 0, "reduce": "none"})
+    out = ScatterNode().execute({**args, "src": torch.tensor([5.0, 7.0], requires_grad=True)},
+                                {"dim": 0, "reduce": "add"})["tensor"]
+    assert out.tolist() == [12.0, 0.0, 0.0]
+    # Distinct indices with a gradient are fine.
+    ScatterNode().execute({"tensor": torch.zeros(2, 3), "index": torch.tensor([[0, 1], [0, 1]]),
+                           "src": torch.ones(2, 2, requires_grad=True)}, {"dim": 1, "reduce": "none"})
+
+
+def test_scatter_refuses_a_float_src_into_an_integer_tensor():
+    from app.nodes.tensor_ops.scatter_node import ScatterNode
+
+    with pytest.raises(ValueError, match="Cast"):
+        ScatterNode().execute({"tensor": torch.zeros(2, dtype=torch.int64), "index": torch.tensor([1]),
+                               "src": torch.tensor([1.7], requires_grad=True)}, {"dim": 0, "reduce": "none"})
+    out = ScatterNode().execute({"tensor": torch.zeros(2), "index": torch.tensor([1]),
+                                 "src": torch.tensor([3])}, {"dim": 0, "reduce": "none"})["tensor"]
+    assert out.tolist() == [0.0, 3.0]
+
+
+def test_gather_and_scatter_accept_a_scalar_like_torch():
+    from app.nodes.tensor_ops.gather_node import GatherNode
+    from app.nodes.tensor_ops.scatter_node import ScatterNode
+
+    g = GatherNode().execute({"tensor": torch.tensor(3.0), "index": torch.tensor(0)}, {"dim": 0})["tensor"]
+    assert g.item() == 3.0
+    s = ScatterNode().execute({"tensor": torch.tensor(3.0), "index": torch.tensor(0), "src": torch.tensor(7.0)},
+                              {"dim": 0})["tensor"]
+    assert s.item() == 7.0
+
+
+def test_unflatten_refuses_a_scalar_with_a_message():
+    from app.nodes.tensor_ops.unflatten_node import UnflattenNode
+
+    with pytest.raises(ValueError, match="scalar"):
+        UnflattenNode().execute({"tensor": torch.tensor(3.0)}, {"dim": 0, "sizes": "1"})

@@ -18,7 +18,7 @@ def _check_index_shape(node: str, tensor: Any, index: Any, dim: int) -> None:
                 f"{node}: index size {index.shape[d]} on dim {d} is larger than the "
                 f"tensor's {tensor.shape[d]}; only dim {dim} may be larger."
             )
-    size = tensor.shape[dim]
+    size = tensor.shape[dim] if tensor.dim() else 1  # a 0-d tensor acts as one entry
     if index.numel() and (int(index.min()) < 0 or int(index.max()) >= size):
         raise ValueError(
             f"{node}: index values must be in 0..{size - 1} for dim {dim}; got min "
