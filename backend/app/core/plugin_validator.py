@@ -1075,6 +1075,28 @@ def validate_python_source(
                     node,
                 )
 
+        # ── Class patterns (``case object(__globals__=g):``) ─────────
+        #
+        # A keyword in a class pattern IS an attribute read -- ``match``
+        # calls ``getattr(subject, "__globals__")`` and binds the result --
+        # but it is a bare string in ``MatchClass.kwd_attrs``, not an
+        # ``ast.Attribute``, so the rules below never saw it. Through it
+        # ``case object(__globals__=g)`` on any pure-Python library function
+        # handed a script the host's real ``__builtins__`` and with it the
+        # real ``exec``. Every name here gets the same three verdicts an
+        # attribute gets.
+        elif isinstance(node, ast.MatchClass):
+            for attr in node.kwd_attrs:
+                if (attr in _FORBIDDEN_DUNDERS
+                        or attr in _FRAME_INTROSPECTION_ATTRS
+                        or attr in denied_attrs):
+                    raise fail(
+                        f"Matching on attribute {attr!r} is not allowed in "
+                        f"{filename}: a class pattern reads the attribute "
+                        f"just as '.{attr}' would",
+                        node,
+                    )
+
         # ── Attribute access (Foo.__class__, x.__bases__, etc.) ──────
         elif isinstance(node, ast.Attribute):
             if node.attr in _FORBIDDEN_DUNDERS:

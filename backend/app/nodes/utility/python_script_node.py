@@ -73,10 +73,13 @@ from ...core.node_base import (
     resolve_count_param,
 )
 from ...core.plugin_validator import PluginValidationError
+from ...core.plugin_validator import forbidden_dunders, frame_introspection_attrs
 from ...core.script_policy import (
     ESCAPE_HATCH_HINT,
     SCRIPT_FILENAME,
+    SCRIPT_PROXY_DENIED_ATTRS,
     TIER0_MODULES,
+    ScriptPolicyError,
     validate_script_source,
 )
 from ...core.script_proxy import module_proxy, tier0_module_namespace
@@ -138,6 +141,57 @@ _ALLOWED_BUILTINS: tuple[str, ...] = (
 )
 
 
+#: Attribute names the script's ``getattr``/``setattr``/``delattr``/
+#: ``hasattr`` refuse at run time -- the same set the AST gate refuses as a
+#: written ``.name``.
+_CLOSED_ATTRS: frozenset[str] = (
+    forbidden_dunders() | frame_introspection_attrs()
+    | frozenset(SCRIPT_PROXY_DENIED_ATTRS)
+)
+
+
+def _check_attr_name(func: str, name: Any) -> None:
+    if isinstance(name, str) and name in _CLOSED_ATTRS:
+        raise ScriptPolicyError(
+            f"{func}(..., {name!r}) is not allowed in {SCRIPT_FILENAME}: "
+            f"the attribute is closed{ESCAPE_HATCH_HINT}"
+        )
+
+
+def _script_getattr(obj: Any, name: str, *default: Any) -> Any:
+    _check_attr_name("getattr", name)
+    return getattr(obj, name, *default)
+
+
+def _script_setattr(obj: Any, name: str, value: Any) -> None:
+    _check_attr_name("setattr", name)
+    setattr(obj, name, value)
+
+
+def _script_delattr(obj: Any, name: str) -> None:
+    _check_attr_name("delattr", name)
+    delattr(obj, name)
+
+
+def _script_hasattr(obj: Any, name: str) -> bool:
+    _check_attr_name("hasattr", name)
+    return hasattr(obj, name)
+
+
+#: The attribute builtins a script gets instead of the real ones. The AST
+#: gate checks a getattr CALL with a literal name, but a script can bind the
+#: builtin to a local first (``g = getattr``) and call that with a computed
+#: name -- ``g(np.get_printoptions, '__glob' + 'als__')`` was the host's real
+#: ``__builtins__`` and the real ``exec``. These check the name when it is
+#: finally known, whatever the builtin was called by then.
+_GUARDED_ATTR_BUILTINS: dict[str, Any] = {
+    "getattr": _script_getattr,
+    "setattr": _script_setattr,
+    "delattr": _script_delattr,
+    "hasattr": _script_hasattr,
+}
+
+
 def _script_builtins_base() -> dict[str, Any]:
     """The allowlisted builtins plus the ``Exception`` hierarchy.
 
@@ -158,6 +212,7 @@ def _script_builtins_base() -> dict[str, Any]:
         for name, value in vars(builtins).items()
         if isinstance(value, type) and issubclass(value, Exception)
     })
+    namespace.update(_GUARDED_ATTR_BUILTINS)
     return namespace
 
 
