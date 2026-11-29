@@ -59,7 +59,7 @@ def test_lr_is_set_correctly():
     assert res["optimizer"].param_groups[0]["lr"] == 0.5
 
 
-@pytest.mark.parametrize("opt_type", ["Adam", "SGD", "AdamW", "RMSprop", "Adagrad", "RAdam", "NAdam", "ASGD"])
+@pytest.mark.parametrize("opt_type", ["Adam", "SGD", "AdamW", "RMSprop", "Adagrad", "RAdam", "NAdam", "ASGD", "Adamax", "Adadelta"])
 def test_all_supported_optimizers_create(opt_type):
     """Each listed optimizer should construct without error."""
     res = OptimizerNode().execute({"model": _model()}, {"type": opt_type, "lr": 0.001, "weight_decay": 0.0})
@@ -257,7 +257,7 @@ def test_a_hidden_leftover_comes_back_when_it_applies_again():
 
 @pytest.mark.parametrize("opt_type", ["Adam", "SGD", "AdamW", "RMSprop",
                                       "Adagrad", "RAdam", "NAdam", "Rprop",
-                                      "ASGD"])
+                                      "ASGD", "Adamax", "Adadelta"])
 def test_defaults_reproduce_the_pre_change_optimizer_exactly(opt_type):
     """The new params are no-ops until someone edits them.
 
@@ -417,6 +417,10 @@ _TORCH_OPTIMIZER_KWARGS = {
               "maximize", "step_sizes"},
     "ASGD": {"alpha", "capturable", "differentiable", "foreach", "lambd",
              "lr", "maximize", "t0", "weight_decay"},
+    "Adamax": {"betas", "capturable", "differentiable", "eps", "foreach",
+               "lr", "maximize", "weight_decay"},
+    "Adadelta": {"capturable", "differentiable", "eps", "foreach", "lr",
+                 "maximize", "rho", "weight_decay"},
 }
 
 
@@ -491,3 +495,32 @@ def test_a_non_numeric_lr_names_the_param():
     with pytest.raises(ValueError, match="Optimizer: lr"):
         OptimizerNode().execute(
             {"model": _model()}, {"type": "SGD", "lr": "fast"})
+
+
+@pytest.mark.parametrize("opt_type", ["Adamax", "Adadelta"])
+def test_added_optimizer_steps_like_raw_torch(opt_type):
+    """Round 7: the node's Adamax/Adadelta update equals torch's own."""
+    import torch
+    import torch.optim as optim
+
+    def run(build):
+        torch.manual_seed(0)
+        model = torch.nn.Linear(3, 2)
+        opt = build(model)
+        for _ in range(3):
+            opt.zero_grad()
+            model(torch.ones(4, 3)).pow(2).sum().backward()
+            opt.step()
+        return model.weight.detach().clone()
+
+    ours = run(lambda m: OptimizerNode().execute(
+        {"model": m}, {"type": opt_type, "lr": 0.1})["optimizer"])
+    ref = run(lambda m: getattr(optim, opt_type)(m.parameters(), lr=0.1))
+    assert torch.allclose(ours, ref)
+
+
+def test_adadelta_keeps_its_own_eps():
+    import torch
+    opt = OptimizerNode().execute(
+        {"model": torch.nn.Linear(2, 2)}, {"type": "Adadelta"})["optimizer"]
+    assert opt.param_groups[0]["eps"] == 1e-6

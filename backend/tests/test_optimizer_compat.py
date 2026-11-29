@@ -31,7 +31,7 @@ from app.nodes.training.optimizer_node import OptimizerNode
 # without the other shows up as a test failure.
 ALL_OPTIMIZER_TYPES = [
     "Adam", "SGD", "AdamW", "RMSprop", "Adagrad",
-    "RAdam", "NAdam", "Rprop", "ASGD",
+    "RAdam", "NAdam", "Rprop", "ASGD", "Adamax", "Adadelta",
 ]
 
 

@@ -24,6 +24,18 @@ const zhTW: NodeTranslations = {
       '有多個輸出時（預測值與目標值都是相同形狀的 [N, T]），R² 會逐欄計算後取平均，讓尺度不同的輸出權重相同；MSE 與 MAE 則對所有數值取平均。' +
       '某一欄的目標值全部相同時 R² 為 NaN。三個數值也會記錄為 run metric mse、mae 與 r2，讓 sweep 可以依此排序。',
   },
+  ClassificationMetrics: {
+    description: '比對預測標籤與真實標籤，輸出精確率、召回率、F1 與混淆矩陣',
+    details:
+      '數值與 sklearn.metrics 的 precision_recall_fscore_support 和 confusion_matrix 相同，直接計算。標籤和 Accuracy ' +
+      '一樣轉成字串比對，類別是兩份清單中出現過的所有標籤，依排序排列。average 決定逐類分數如何合併：macro（各類別單純平均）、' +
+      'weighted（依各類別真實數量加權平均）或 micro（由合併後的計數算出；單一標籤資料時等於正確率）。從未被預測的類別精確率為 0，' +
+      '同 sklearn 的 zero_division=0。confusion_matrix 是 [C, C] 張量：列是真實類別，行是預測類別。precision、recall 與 f1 ' +
+      '也會記錄為 run metric。',
+    params: {
+      average: '逐類分數合併成一個數值的方式',
+    },
+  },
   DecisionTreeClassifier: {
     description: '遞迴切分特徵，輸出學到的規則',
     details:
@@ -185,10 +197,13 @@ const zhTW: NodeTranslations = {
   Activation: {
     description: '套用選定的非線性函數，形狀不變',
     details:
-      '共十二種函數：relu、leaky_relu、elu、gelu、silu、mish、selu、prelu、sigmoid、tanh、' +
-      'hardswish、softmax。softmax 在最後一個維度上正規化；prelu 每次執行都會新建一個未訓練的斜率 0.25。',
+      '共二十種函數，各對應同名的 torch.nn.functional 呼叫：relu、leaky_relu、elu、gelu、silu、mish、' +
+      'selu、prelu、sigmoid、tanh、hardswish、softmax、log_softmax、softplus、softsign、hardtanh、' +
+      'hardsigmoid、relu6、logsigmoid、tanhshrink。形狀不變。softmax 與 log_softmax 沿 dim 正規化' +
+      '（預設最後一個維度）；prelu 每次執行都會新建一個未訓練的斜率 0.25；hardtanh 截到 [-1, 1]。',
     params: {
       function: '要套用的激活函數',
+      dim: 'softmax / log_softmax：總和為一的維度（-1 = 最後一維）',
     },
   },
   Conv1d: {
@@ -1031,11 +1046,12 @@ const zhTW: NodeTranslations = {
 
   // ── Training ──
   Optimizer: {
-    description: '把梯度變成權重更新：9 種演算法',
+    description: '把梯度變成權重更新：11 種演算法',
     details:
-      '共 9 種 torch 演算法。超參數只會在接受它的演算法下出現（momentum 屬於 SGD 與 RMSprop，betas 屬於 ' +
+      '共 11 種 torch.optim 演算法：Adam、SGD、AdamW、RMSprop、Adagrad、RAdam、NAdam、Rprop、ASGD、' +
+      'Adamax、Adadelta。超參數只會在接受它的演算法下出現（momentum 屬於 SGD 與 RMSprop，betas 屬於 ' +
       'Adam 家族，amsgrad 只有 Adam 與 AdamW）；weight_decay 設成非 0 卻選了沒有這個參數的演算法（如 ' +
-      'Rprop）會直接失敗，而不是悄悄忽略。',
+      'Rprop）會直接失敗，而不是悄悄忽略。不提供 LBFGS：它需要一個重新計算損失的 closure，TrainingLoop 的 step 不會傳入。',
     params: {
       type: '優化器演算法',
       lr: '學習率',
@@ -1049,10 +1065,13 @@ const zhTW: NodeTranslations = {
     },
   },
   Loss: {
-    description: '交叉熵、MSE、BCE 等 11 種損失函數',
+    description: '交叉熵、MSE、BCE 等 13 種損失函數',
     details:
-      '共 11 種 torch 損失函數。只有部分類型接受的選項（label_smoothing、類別權重、ignore_index、' +
-      'pos_weight）只會在適用的類型下出現。在 TrainingLoop 裡，CrossEntropyLoss 與 NLLLoss 遇到逐 token 的 ' +
+      '共 13 種 torch.nn 損失函數，都是兩個參數的 loss_fn(output, target)：CrossEntropyLoss、MSELoss、' +
+      'BCEWithLogitsLoss、L1Loss、SmoothL1Loss、NLLLoss、KLDivLoss、HuberLoss、BCELoss、' +
+      'MarginRankingLoss、CosineEmbeddingLoss、HingeEmbeddingLoss（目標為 +1/-1）與 PoissonNLLLoss' +
+      '（輸出視為對數速率）。只有部分類型接受的選項（label_smoothing、類別權重、ignore_index、' +
+      'pos_weight、delta）只會在適用的類型下出現。在 TrainingLoop 裡，CrossEntropyLoss 與 NLLLoss 遇到逐 token 的 ' +
       'logits [B, T, V] 搭配 [B, T] 類別目標時，會對每個 token 取平均，結果與 LMCrossEntropyLoss 相同：' +
       '輸出的前兩個維度與目標相符時，類別視為在最後一維。通道在前的輸出 [B, C, L] 搭配 [B, L] 目標，' +
       '則照 torch 的讀法處理。',
@@ -1063,6 +1082,7 @@ const zhTW: NodeTranslations = {
       weight: '各類別的權重，以逗號分隔，例如兩類不平衡時可用「1, 5」。留空表示每個類別權重相同。',
       ignore_index: '不計入損失、也不產生梯度的目標值，例如 padding 標籤',
       pos_weight: '正類別的權重，可以是單一數字或每個輸出各一個。留空表示不加權。',
+      delta: 'HuberLoss：誤差小於此值時取平方，大於時線性計算',
     },
   },
   TrainingLoop: {
@@ -1134,10 +1154,11 @@ const zhTW: NodeTranslations = {
     },
   },
   LRScheduler: {
-    description: '訓練中改變學習率：10 種排程',
+    description: '訓練中改變學習率：12 種排程',
     details:
-      '共 10 種排程，含 StepLR、CosineAnnealingLR、ReduceLROnPlateau、OneCycleLR 與 ' +
-      'warmup 系列。step_size、T_max、total_steps 的單位由 TrainingLoop 的 ' +
+      '共 12 種排程，含 torch.optim.lr_scheduler 的 StepLR、MultiStepLR、ExponentialLR、' +
+      'CosineAnnealingLR、CosineAnnealingWarmRestarts、ReduceLROnPlateau、OneCycleLR、LinearLR、' +
+      'PolynomialLR，以及用 SequentialLR 組成的 warmup 系列。step_size、T_max、total_steps 的單位由 TrainingLoop 的 ' +
       'scheduler_step 決定：預設是輪數，另一種是優化器步數。長度大於整段訓練時排程跑不完。',
     params: {
       type: '排程器類型',
@@ -1158,6 +1179,11 @@ const zhTW: NodeTranslations = {
       min_lr: 'ReduceLROnPlateau：學習率不會降到這個值以下。',
       max_lr: 'OneCycleLR 的最大學習率',
       pct_start: 'OneCycleLR：整個週期中把學習率升到 max_lr 所佔的比例，之後開始退火。',
+      total_iters:
+        'LinearLR / PolynomialLR：學習率到達最終值所需的排程器步數，之後維持不變。單位與 step_size 相同（TrainingLoop.scheduler_step）。',
+      start_factor: 'LinearLR：起始學習率佔優化器學習率的比例（須大於 0）。小於 end_factor 即為暖身。',
+      end_factor: 'LinearLR：最終學習率佔優化器學習率的比例。',
+      power: 'PolynomialLR：衰減曲線的指數；1 表示在 total_iters 內直線降到 0。',
       total_steps:
         'OneCycleLR：整個 one-cycle 排程的長度；warmup 家族也用這個值當總長（暖身斜坡 + 衰減）。單位跟著 TrainingLoop.scheduler_step 走（#308）：預設的 epoch 模式是 epoch 數，要填 TrainingLoop.epochs，不是 batch 數（OneCycleLR 官方文件講的 step 是 batch）；optimizer_step 模式下它就是那個步數，要填整次執行的步數預算：有設 max_steps 就是它，否則是 epochs × 每個 epoch 的批次數 ÷ accumulate_steps。預設值 1000 遠大於一般的 epoch 數，在 epoch 模式照著不改就只會走到週期的開頭：學習率稍微升上去，然後從來不會退火下來。',
       warmup_steps:

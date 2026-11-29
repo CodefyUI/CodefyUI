@@ -513,3 +513,64 @@ def test_validation_refuses_a_zero_length(params):
     name = next(k for k in params if k != "type")
     assert any(f"Parameter '{name}'" in e and "below minimum 1" in e
                for e in errors), errors
+
+
+# ── round 7: LinearLR and PolynomialLR ───────────────────────────────────
+
+
+def _r7_lrs(params, steps):
+    opt = _opt()
+    sched = LRSchedulerNode().execute({"optimizer": opt}, params)["scheduler"]
+    out = [opt.param_groups[0]["lr"]]
+    for _ in range(steps):
+        opt.step()
+        sched.step()
+        out.append(opt.param_groups[0]["lr"])
+    return out
+
+
+def _r7_torch_lrs(build, steps):
+    opt = _opt()
+    sched = build(opt)
+    out = [opt.param_groups[0]["lr"]]
+    for _ in range(steps):
+        opt.step()
+        sched.step()
+        out.append(opt.param_groups[0]["lr"])
+    return out
+
+
+@pytest.mark.parametrize("start,end,iters", [(0.1, 1.0, 4), (1.0, 0.2, 3)])
+def test_linear_lr_matches_torch(start, end, iters):
+    got = _r7_lrs({"type": "LinearLR", "start_factor": start, "end_factor": end,
+                "total_iters": iters}, 6)
+    ref = _r7_torch_lrs(lambda o: torch.optim.lr_scheduler.LinearLR(
+        o, start_factor=start, end_factor=end, total_iters=iters), 6)
+    assert got == pytest.approx(ref)
+
+
+@pytest.mark.parametrize("power,iters", [(1.0, 4), (2.0, 5)])
+def test_polynomial_lr_matches_torch(power, iters):
+    got = _r7_lrs({"type": "PolynomialLR", "power": power, "total_iters": iters}, 6)
+    ref = _r7_torch_lrs(lambda o: torch.optim.lr_scheduler.PolynomialLR(
+        o, total_iters=iters, power=power), 6)
+    assert got == pytest.approx(ref)
+    assert got[-1] == pytest.approx(0.0)
+
+
+def test_linear_lr_defaults_are_torchs():
+    got = _r7_lrs({"type": "LinearLR"}, 6)
+    ref = _r7_torch_lrs(lambda o: torch.optim.lr_scheduler.LinearLR(o), 6)
+    assert got == pytest.approx(ref)
+
+
+def test_linear_lr_rejects_a_zero_start_factor_by_name():
+    with pytest.raises(ValueError, match="start_factor"):
+        LRSchedulerNode().execute(
+            {"optimizer": _opt()}, {"type": "LinearLR", "start_factor": 0})
+
+
+def test_polynomial_lr_rejects_a_zero_total_iters_by_name():
+    with pytest.raises(ValueError, match="total_iters"):
+        LRSchedulerNode().execute(
+            {"optimizer": _opt()}, {"type": "PolynomialLR", "total_iters": 0})
