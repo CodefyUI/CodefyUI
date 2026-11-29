@@ -1194,6 +1194,7 @@ const zhTW: Record<TranslationKey, string> = {
   'attention.causalMasked': '斜紋格＝causal mask 阻擋',
   'attention.maskRunHint': '執行圖以查看 mask',
   'attention.tooLargeInline': '張量太大無法直接預覽',
+  'attention.viewInInspector': '到檢視器查看',
   'attention.viewFull': '查看完整',
   // 熱圖彈窗：關閉鈕與底部提示沿用 `scatter.*`，同一個控制項只有一種說法。
   'heatmap.loading': '載入張量中…',

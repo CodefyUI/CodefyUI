@@ -1321,6 +1321,7 @@ const en = {
   'attention.causalMasked': 'striped cells = causally masked',
   'attention.maskRunHint': 'Run the graph to see the mask',
   'attention.tooLargeInline': 'Tensor too large for inline preview',
+  'attention.viewInInspector': 'View it in the Inspector',
   'attention.viewFull': 'View full',
   // Heatmap modal. Its close button and footer hint come from the `scatter.*`
   // pair the sibling modal already uses -- one wording for one control.
