@@ -425,8 +425,11 @@ def _mods_staged_matches_head(project: Path) -> bool:
     try:
         if _git_head(project) is None:
             return True
-        proc = _git_read(project, ["diff", "--cached", "--quiet", "HEAD",
-                                   "--", "mods"], ok_codes=(0, 1))
+        # --no-ext-diff and --no-textconv as on every diff in git/diff.py:
+        # --quiet builds no patch on current git, but which options make a
+        # diff run diff.external has changed between releases.
+        proc = _git_read(project, ["diff", "--cached", "--quiet", "--no-ext-diff",
+                                   "--no-textconv", "HEAD", "--", "mods"], ok_codes=(0, 1))
     except GitError:
         return False
     return proc.returncode == 0
