@@ -610,6 +610,14 @@ def _uv_bootstrap_failed(why_zh: str, why_en: str) -> None:
     sys.exit(1)
 
 
+#: The uv release the bootstrap installs when none is found. The versioned
+#: installer pins it and carries the archives' sha256; the bare
+#: ``/uv/install.sh`` is whatever astral.sh serves that day. install.sh,
+#: install.ps1 and the CI workflows use the same version
+#: (tests/test_installer_pins.py keeps them in step).
+UV_BOOTSTRAP_VERSION = "0.13.8"
+
+
 def _ensure_uv() -> None:
     if shutil.which("uv"):
         os.environ.pop(_UV_BOOTSTRAP_ENV, None)
@@ -639,7 +647,8 @@ def _ensure_uv() -> None:
     try:
         if sys.platform == "win32":
             subprocess.run(
-                ["powershell", "-c", "irm https://astral.sh/uv/install.ps1 | iex"],
+                ["powershell", "-c",
+                 f"irm https://astral.sh/uv/{UV_BOOTSTRAP_VERSION}/install.ps1 | iex"],
                 check=True,
                 timeout=timeout or None,
             )
@@ -651,7 +660,7 @@ def _ensure_uv() -> None:
             max_time = f" --max-time {timeout}" if timeout else ""
             subprocess.run(
                 f"curl -LsSf --connect-timeout {connect}{max_time}"
-                " https://astral.sh/uv/install.sh | sh",
+                f" https://astral.sh/uv/{UV_BOOTSTRAP_VERSION}/install.sh | sh",
                 shell=True,
                 check=True,
                 timeout=timeout or None,

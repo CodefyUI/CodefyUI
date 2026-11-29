@@ -185,7 +185,10 @@ ok "$(git --version)"
 step "uv"
 if ! command -v uv &>/dev/null; then
   warn "未安裝，正在安裝..."
-  curl -LsSf https://astral.sh/uv/install.sh | sh
+  # The versioned installer pins uv and carries the sha256 of every archive
+  # it downloads; the bare /uv/install.sh is whatever astral.sh serves today.
+  # Keep this version in step with install.ps1, scripts/dev.py and CI.
+  curl -LsSf https://astral.sh/uv/0.13.8/install.sh | sh
   export PATH="$HOME/.local/bin:$PATH"
 fi
 ok "$(uv --version)"

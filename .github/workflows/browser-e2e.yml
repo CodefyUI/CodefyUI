@@ -48,7 +48,7 @@ jobs:
 
       - name: Install uv
         run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
+          curl -LsSf https://astral.sh/uv/0.13.8/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       # 3.11 because install.sh / install.ps1 pin it. The backend is installed

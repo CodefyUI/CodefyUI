@@ -267,7 +267,9 @@ Ok (git --version)
 Step "uv"
 if (-not (Test-Cmd uv)) {
     Warn "Not installed, running standalone installer..."
-    Invoke-WebRequest -UseBasicParsing -Uri 'https://astral.sh/uv/install.ps1' | Invoke-Expression
+    # Versioned installer: pins uv instead of whatever astral.sh serves today.
+    # Keep this version in step with install.sh, scripts/dev.py and CI.
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://astral.sh/uv/0.13.8/install.ps1' | Invoke-Expression
     Refresh-Path
     if (-not (Test-Cmd uv)) { Die "uv not found on PATH after install. Open a new shell and re-run." }
 }
