@@ -43,6 +43,10 @@ class WhereNode(BaseNode):
         try:
             return {"tensor": torch.where(cond, a, b)}
         except RuntimeError as exc:
+            # Only a shape mismatch becomes the broadcast message; a device
+            # mismatch or an allocation failure keeps torch's own words.
+            if "must match the size" not in str(exc) and "broadcast" not in str(exc):
+                raise
             raise ValueError(
                 f"Where: condition {tuple(cond.shape)}, tensor_a {tuple(a.shape)} and tensor_b "
                 f"{tuple(b.shape)} cannot be broadcast together.") from exc

@@ -2369,7 +2369,7 @@ const zhTW: NodeTranslations = {
   },
   NanToNum: {
     description: '把 NaN 與無限大換成一般數字',
-    details: '包裝 torch.nan_to_num(tensor, nan, posinf, neginf)。NaN 換成 nan；開啟對應開關時 +inf 與 -inf 換成 posinf 與 neginf，否則換成該型別的最大與最小有限值，與 torch 相同。輸出形狀與型別與輸入相同；未被替換的元素梯度照常流動。',
+    details: '包裝 torch.nan_to_num(tensor, nan, posinf, neginf)。NaN 換成 nan；開啟對應開關時 +inf 與 -inf 換成 posinf 與 neginf，否則換成該型別的最大與最小有限值，與 torch 相同。替換值必須在該型別的範圍內（float16 最大只到 65504）。輸出形狀與型別與輸入相同；未被替換的元素梯度照常流動。',
     params: {
       nan: '取代 NaN 的值',
       use_posinf: '以 posinf 取代 +inf（關閉時用型別的最大值）',

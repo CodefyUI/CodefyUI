@@ -388,3 +388,30 @@ def test_argmin_reads_keepdim_false_as_false_and_refuses_a_fractional_dim():
 def test_std_var_read_unbiased_false_as_population(module, cls):
     out = _node(module, cls).execute({"tensor": torch.tensor([1.0])}, {"dim": "", "unbiased": "false"})["tensor"]
     assert out.item() == 0.0
+
+
+# ── Where keeps non-broadcast errors; NanToNum output is finite ──────
+
+
+def test_where_does_not_call_a_device_mismatch_a_broadcast_failure():
+    node = _node("where_node", "WhereNode")
+    with pytest.raises(RuntimeError) as info:
+        node.execute({"condition": torch.tensor([True, False]), "tensor_a": torch.ones(2, device="meta"),
+                      "tensor_b": torch.zeros(2)}, {})
+    assert "broadcast" not in str(info.value)
+    with pytest.raises(ValueError, match="cannot be broadcast"):
+        node.execute({"condition": torch.tensor([True, False]), "tensor_a": torch.ones(3),
+                      "tensor_b": torch.zeros(2)}, {})
+
+
+def test_nan_to_num_refuses_a_replacement_the_dtype_cannot_hold():
+    node = _node("nan_to_num_node", "NanToNumNode")
+    x = torch.tensor([float("inf"), float("nan")], dtype=torch.float16)
+    with pytest.raises(ValueError, match="posinf"):
+        node.execute({"tensor": x}, {"use_posinf": True, "posinf": 1e9})
+    with pytest.raises(ValueError, match="nan="):
+        node.execute({"tensor": x}, {"nan": -1e9})
+    out = node.execute({"tensor": x}, {"use_posinf": True, "posinf": 1000.0})["tensor"]
+    assert torch.isfinite(out).all()
+    # float32 still takes 1e9.
+    assert node.execute({"tensor": x.float()}, {"use_posinf": True, "posinf": 1e9})["tensor"][0].item() == 1e9
