@@ -96,7 +96,8 @@ async def test_the_builtin_skills_are_listed_valid_with_no_issues(client, monkey
     assert resp.status_code == 200
     builtin = {s["name"]: s for s in resp.json() if s["source"] == "builtin"}
     assert set(builtin) == {"build-graph", "train-and-evaluate", "run-experiments",
-                            "author-project-node"}
+                            "author-project-node", "tutor", "explain-graph",
+                            "debug-with-me"}
     for skill in builtin.values():
         assert skill["valid"] is True, skill
         assert skill["issues"] == [], skill
@@ -387,7 +388,9 @@ _NOT_NODES = {"ANY", "TENSOR", "MODEL", "DATASET", "DATALOADER", "OPTIMIZER", "L
               # author-project-node: the Python API a node file uses, and the
               # example node it writes (project:ClipNorm, not a built-in).
               "BaseNode", "ParamType", "INT", "FLOAT", "BOOL", "SELECT", "CODE",
-              "SECRET", "ClipNorm", "PIL"}
+              "SECRET", "ClipNorm", "PIL",
+              # explain-graph / debug-with-me: Loss.type options, not nodes.
+              "MSELoss", "BCEWithLogitsLoss"}
 
 
 def _skill_texts():

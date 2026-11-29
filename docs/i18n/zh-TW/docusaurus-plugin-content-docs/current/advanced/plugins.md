@@ -41,7 +41,7 @@ cdui plugin uninstall deep                 # 會被記住：sync 不會再把它
 
 | 外掛 | 這是什麼 | 安裝 |
 |------|------------------|-----------|
-| `graph-copilot` | AI 對話助手：以對話建立與修改節點圖，執行你核准的隔離實驗與參數搜尋，並保留可攜的實驗紀錄。需要一個 LLM 供應者（Codex、Ollama、OpenAI 或 Anthropic）。 | `cdui plugin install graph-copilot` |
+| `graph-copilot` | Copilot，CodefyUI 的通用代理：遵循 Agent Skills 與 `AGENTS.md`，建立並驗證節點圖，在分頁中開啟圖與範例，經你核准後讀取並提交專案檔案，並執行你核准的隔離實驗、保留可攜的實驗紀錄。需要一個 LLM 供應者（OpenAI、ChatGPT Codex、OpenRouter、Anthropic，或 Ollama 這類本機 OpenAI 相容伺服器）。 | `cdui plugin install graph-copilot` |
 | `self-learning` | 把一個自由描述的機器學習問題變成逐步教材：先由 LLM 建出可運作的圖並驗證能執行，再由外掛擷取每一步的截圖，產出繁體中文 Markdown 教材、可列印頁面、圖表與一份起始練習。 | `cdui plugin install self-learning` |
 | `official-template` | 給外掛作者的可運作起始模板：兩個範例節點、一個預設組合、一張範例流程圖、一個資產檔、一套範例測試，以及一個 React 工具面板。安裝後可查看外掛能做什麼，也可 fork 後撰寫自己的外掛。 | `cdui plugin install official-template` |
 

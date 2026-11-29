@@ -54,6 +54,11 @@ CodefyUI 會在五個地方尋找。兩個技能同名時，使用下表中順�
 | `train-and-evaluate` | 訓練與評估模型：標準的 `TrainingLoop` 圖、seed、閱讀訓練分頁、checkpoint、語言模型與 PushWorld VLA，以及執行失敗時怎麼做（先讀錯誤、修圖，再請使用者核准重跑） |
 | `run-experiments` | 參數搜尋、消融與多 seed 比較：實驗設計、重複次數、怎麼解讀區間，以及證據支持不了的結論 |
 | `author-project-node` | 在開啟的專案的 `mods/nodes/` 寫一個節點：最小的 `BaseNode`、port 與參數、`project:<NODE_NAME>` 的命名，以及為什麼要等使用者同意信任專案的 mods 並重新載入節點之後才會出現 |
+| `tutor` | 教而不是代做：先了解學生已經會什麼、從張量與它的形狀來解說畫布上的圖、先給引導問題與小提示再給答案、一次只做一個實驗（改一個參數、預測、執行、比較）、用簡短問題確認理解，學生沒要求就不改圖 |
+| `explain-graph` | 忠實地導覽目前開啟的圖，深淺可調：依序說明資料流、每個節點的角色、每一步之後的形狀與它的來源、損失函數、優化器、量測的是什麼，以及常見的誤解 |
+| `debug-with-me` | 和學習者一起除錯失敗或訓練不佳的執行：讀實際的錯誤或指標、找出節點、用白話解釋原因、最小的修正、重跑確認，並附上初學者常見失敗的對照表 |
+
+要指定使用某個技能，在 Copilot 的訊息框輸入 `/` 再選它；見[用 CodefyUI 學習](/usage/learning-with-codefyui#ask-the-copilot-to-teach-not-do)。
 
 ## 安裝技能 {/* #installing-a-skill */}
 

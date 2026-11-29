@@ -82,6 +82,11 @@
   background: rgba(34, 211, 238, 0.22);
 }
 
+/* Beside "Browse all templates": the Learning Paths entry. */
+.learnButton {
+  margin-left: var(--sp-3);
+}
+
 /* An empty level inside a block, in place of the gallery (#622). A note, not
    a heading: the subtitle's size and tier, no hero line. It lets the pointer
    through like the root does, so the canvas under it still takes a pan, and a

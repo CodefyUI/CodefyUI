@@ -41,7 +41,7 @@ Three more official plugins live in their own repositories. They install by the 
 
 | Plugin | What it is | Install |
 |------|------------------|-----------|
-| `graph-copilot` | AI chat assistant that builds and edits node graphs by conversation, runs approved isolated experiments and parameter searches, and keeps portable evidence. Needs an LLM provider (Codex, Ollama, OpenAI or Anthropic). | `cdui plugin install graph-copilot` |
+| `graph-copilot` | Copilot, a general agent for CodefyUI: follows Agent Skills and `AGENTS.md`, builds and validates graphs, opens graphs and examples in tabs, reads and commits project files with approval, and runs approved isolated experiments with portable evidence. Needs an LLM provider (OpenAI, ChatGPT Codex, OpenRouter, Anthropic, or a local OpenAI-compatible server such as Ollama). | `cdui plugin install graph-copilot` |
 | `self-learning` | Turns a free-form machine-learning problem into a step-by-step lesson: an LLM builds a working graph and proves it runs, then the plugin screenshots each step and emits a Traditional-Chinese Markdown lesson, a printable page, the graph and a starter exercise. | `cdui plugin install self-learning` |
 | `official-template` | Working starter template for plugin authors: two example nodes, a preset, an example workflow, an asset file, a sample test suite and a React tool panel. Install it to see what a plugin can do, fork it to write your own. | `cdui plugin install official-template` |
 

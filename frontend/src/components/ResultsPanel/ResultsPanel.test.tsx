@@ -1051,3 +1051,49 @@ describe('ResultsPanel — collapsed until there is output', () => {
     expect(loadPanelState()).toEqual({ height: 160, collapsed: true, userSet: false });
   });
 });
+
+describe('ResultsPanel — plain-language error hints', () => {
+  const raw = 'Linear failed: mat1 and mat2 shapes cannot be multiplied (64x3136 and 1024x10)';
+
+  it('keeps the raw error and explains it underneath', () => {
+    seedLogs([makeLog({
+      message: raw, type: 'error', nodeId: 'lin1',
+      hint: { id: 'linear_in_features', values: { got: 3136, expected: 1024, param: 'in_features' } },
+    })]);
+    render(<ResultsPanel />);
+    expect(screen.getByText(raw)).toBeInTheDocument();
+    expect(screen.getByText(t('errorHint.meaningLabel'))).toBeInTheDocument();
+    expect(screen.getByTestId('error-hint').textContent).toContain('in_features to 3136');
+  });
+
+  it('shows only the raw error without a hint, or with an unknown one', () => {
+    seedLogs([
+      makeLog({ message: 'plain failure', type: 'error' }),
+      makeLog({ message: 'newer failure', type: 'error', hint: { id: 'not_in_this_build', values: {} } }),
+    ]);
+    render(<ResultsPanel />);
+    expect(screen.getByText('plain failure')).toBeInTheDocument();
+    expect(screen.getByText('newer failure')).toBeInTheDocument();
+    expect(screen.queryByTestId('error-hint')).toBeNull();
+  });
+
+  it('explains a node warning line (a NaN loss) under its raw text', () => {
+    const warning = '[TrainingLoop warning] The training loss became nan at epoch 2, batch 3';
+    seedLogs([makeLog({
+      message: warning, type: 'info', kind: 'text', nodeId: 'train',
+      hint: { id: 'loss_not_finite', values: { epoch: 2, step: 3, last_loss: '1.5e+08', lr: '50' } },
+    })]);
+    render(<ResultsPanel />);
+    expect(screen.getByText(warning)).toBeInTheDocument();
+    expect(screen.getByTestId('error-hint').textContent).toContain(
+      t('errorHint.loss_not_finite.try'));
+  });
+
+  it('draws no hint on a plain text line', () => {
+    seedLogs([makeLog({ message: 'printed', type: 'info', kind: 'text' })]);
+    render(<ResultsPanel />);
+    expect(screen.getByText('printed')).toBeInTheDocument();
+    expect(screen.queryByTestId('error-hint')).toBeNull();
+  });
+});
+

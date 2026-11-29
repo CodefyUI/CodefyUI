@@ -22,6 +22,8 @@ import { getRun, validateGraph } from '../api/rest';
 import { findEntryPoints } from '../utils/findEntryPoints';
 import { localizedPackTitle } from '../utils/packAvailability';
 import { friendlyError, missingPackFromError } from '../utils/errorMessages';
+import { isKnownHint, parseErrorHint } from '../utils/errorHints';
+import { useErrorHintStore } from '../store/errorHintStore';
 import { dismissValidationToasts, issuesFromErrors, showValidationError, showValidationIssues } from '../utils/validationToasts';
 import { useI18n } from '../i18n';
 import { codedMessage, workerMessageText } from '../utils/runReasons';
@@ -402,12 +404,21 @@ export function useGraphExecution() {
           // Map the exception here, where `error_type` is still available --
           // the panels only ever see the composed line, and the type cannot be
           // recovered from `str(exc)` afterwards.
-          const detail = data.error ? friendlyError(data.error, data.error_type) : '';
+          //
+          // With a hint this client can explain, the line keeps the RAW
+          // message (copyable, searchable) and the explanation is drawn under
+          // it; without one, the older one-line mapping still applies.
+          const hint = data.status === 'error' ? parseErrorHint(data.hint) : undefined;
+          const explained = isKnownHint(hint) ? hint : undefined;
+          const detail = data.error
+            ? (explained ? String(data.error) : friendlyError(data.error, data.error_type))
+            : '';
 
           // Only on the terminal `error` frame, so this runs once per failing
           // node rather than on every status this node reports.
           if (data.status === 'error') {
             toastMissingPack(data.error, data.error_type);
+            useErrorHintStore.getState().setNodeHint(String(data.node_id), explained);
           }
 
           // runLog.*: the editor's own line, in the language the UI is in. A
@@ -442,20 +453,25 @@ export function useGraphExecution() {
                 : data.status === 'completed'
                   ? 'success'
                   : 'info',
+            ...(explained ? { hint: explained } : {}),
           });
         }
 
         // One log line per text output, in the order the backend listed them
         // — a node may emit several (and #130's chart pack will emit text
         // alongside other kinds).
-        const texts = ofKind('text').map((o) => o.text);
-        for (const text of texts) {
+        for (const entry of ofKind('text')) {
+          const text = entry.text;
           if (!text) continue;
+          // A node warning the server can explain (e.g. a NaN loss) carries
+          // the same `hint` as an error line; it is drawn under the text.
+          const textHint = parseErrorHint(entry.hint);
           store.addTabLog(tabId, {
             nodeId: data.node_id,
             message: String(text),
             kind: 'text',
             type: 'info',
+            ...(isKnownHint(textHint) ? { hint: textHint } : {}),
           });
         }
 

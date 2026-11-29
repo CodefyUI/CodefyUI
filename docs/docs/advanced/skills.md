@@ -54,6 +54,11 @@ To let CodefyUI's agent use the skills you keep for other agents, list their fol
 | `train-and-evaluate` | Training and measuring a model: the standard `TrainingLoop` graph, seeds, reading the Training tab, checkpoints, language models and PushWorld VLA, and what to do when a run fails (read the error, fix the graph, then ask to run again) |
 | `run-experiments` | Parameter searches, ablations and multi-seed comparisons: design, repetitions, reading intervals, and what the evidence does not support |
 | `author-project-node` | Writing a node into the open project's `mods/nodes/`: a minimal `BaseNode`, ports and params, the `project:<NODE_NAME>` name, and why it is not available until the user trusts the project's mods and reloads nodes |
+| `tutor` | Teaching instead of doing: find out what the student knows, explain the graph through the tensor and its shapes, a guiding question and a hint before the answer, one experiment at a time (change one param, predict, run, compare), a short check of understanding, and no graph edits unless the student asks |
+| `explain-graph` | A faithful walkthrough of the open graph at the depth asked for: data flow in order, each node's role, the shape after each step and where it came from, the loss, the optimiser, what is measured, and common misconceptions |
+| `debug-with-me` | Debugging a failed or badly training run with a learner: read the real error or metrics, locate the node, explain the cause plainly, the smallest fix, a re-run to confirm, and a table of classic beginner failures |
+
+To use one on purpose, type `/` in the Copilot's message box and pick it; see [Learning with CodefyUI](/usage/learning-with-codefyui#ask-the-copilot-to-teach-not-do).
 
 ## Installing a skill
 

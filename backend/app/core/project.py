@@ -690,6 +690,54 @@ def collect_graph_files(graphs_dir: Path) -> list[tuple[str, Path]]:
             for base in sorted(bases)]
 
 
+#: ``-c`` options for a read that must not run anything. ``core.fsmonitor``
+#: is a COMMAND that ``status`` runs, read from the project's own
+#: ``.git/config`` -- a file that arrives with a shared project folder and
+#: that no trust prompt covers. Mirrors ``core/git/runner.py``'s prefix.
+_READ_ONLY_GIT_OPTIONS: tuple[str, ...] = ("-c", "core.fsmonitor=false")
+
+#: Filter commands left alone: the stock git-lfs driver, so an LFS project
+#: is not reported dirty by comparing pointer files with their contents.
+_KNOWN_FILTER_COMMANDS = frozenset({
+    ("filter.lfs.clean", "git-lfs clean -- %f"),
+    ("filter.lfs.smudge", "git-lfs smudge -- %f"),
+    ("filter.lfs.process", "git-lfs filter-process"),
+})
+
+
+def _filter_neutralizers(project_dir: Path) -> list[str]:
+    """``-c`` options that empty every filter driver the config defines.
+
+    ``* filter=x`` in an in-tree ``.gitattributes`` plus ``filter.x.clean``
+    in ``.git/config`` makes ``git status`` run that command. ``git config
+    --get-regexp`` reads and runs nothing. If it fails, no options are
+    returned and the caller's status call still runs with the monitor off.
+    """
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(project_dir), "config", "-z", "--get-regexp",
+             r"^filter\..*\.(clean|smudge|process)$"],
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
+    if proc.returncode != 0:
+        return []
+    options: list[str] = []
+    seen: set[str] = set()
+    for record in proc.stdout.decode("utf-8", "surrogateescape").split("\0"):
+        key, _, value = record.partition("\n")
+        if not key.lower().startswith("filter.") or (key.lower(), value) in _KNOWN_FILTER_COMMANDS:
+            continue
+        name = key[len("filter."):].rsplit(".", 1)[0]
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        options += ["-c", f"filter.{name}.required=false"]
+        for sub in ("clean", "smudge", "process"):
+            options += ["-c", f"filter.{name}.{sub}="]
+    return options
+
+
 def git_provenance(project_dir: Path) -> tuple[str | None, bool | None]:
     """(full_commit_sha, dirty) for *project_dir*, or (None, None) when it is
     not a git repo / git is unavailable (this also covers the common
@@ -719,7 +767,8 @@ def git_provenance(project_dir: Path) -> tuple[str | None, bool | None]:
         return None, None
     try:
         status = subprocess.run(
-            ["git", "-C", str(project_dir), "status", "--porcelain"],
+            ["git", "-C", str(project_dir), *_READ_ONLY_GIT_OPTIONS,
+             *_filter_neutralizers(project_dir), "status", "--porcelain"],
             capture_output=True, encoding="utf-8", errors="replace", timeout=5)
     except (OSError, subprocess.SubprocessError):
         return commit, None

@@ -10,6 +10,7 @@ from ..core import plugin_loader
 from ..core.data_paths import lookup_exists, resolve_under
 from ..core.graph_engine import is_note_node
 from ..core.example_tags import DECLARABLE_MAIN_TAGS, MAIN_TAG_RANK, MAIN_TAGS, resolve_gallery, sort_key
+from ..core.learning_paths import load_learning_paths
 from ..core.plugin_loader import iter_plugin_dirs, load_lockfile
 
 router = APIRouter(prefix="/api/examples", tags=["examples"])
@@ -172,6 +173,22 @@ def list_tags():
             for tag, count in sorted(tag_counts.items(), key=lambda item: (-item[1], item[0]))
         ],
     }
+
+
+#: The curriculum file, tracked next to the examples it points at.
+LEARNING_PATHS_FILE = "learning_paths.json"
+
+
+@router.get("/learning-paths")
+async def list_learning_paths():
+    """The Learning Paths: ordered lessons over built-in examples.
+
+    Validated on every read. A missing or invalid file answers ``[]`` (and
+    logs why) rather than a 500, and a lesson whose example is gone is left
+    out. See :mod:`app.core.learning_paths` for the format.
+    """
+    base = settings.EXAMPLES_DIR
+    return load_learning_paths(base / LEARNING_PATHS_FILE, examples_dir=base)
 
 
 def _safe_resolve_under(base: Path, rel: str) -> Path:

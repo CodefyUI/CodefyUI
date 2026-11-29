@@ -6,6 +6,7 @@ import copy
 import functools
 import inspect
 import logging
+import threading
 import traceback
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
@@ -27,6 +28,7 @@ from .error_handling import (
     memory_digest,
     release_cached_memory,
 )
+from .error_hints import classify_error, describe_inputs
 from .execution_context import (
     INTERRUPTED_KEY,
     ArtifactSignal,
@@ -2780,6 +2782,79 @@ _CONTAINER_RANK_STATUS: dict[int, str] = {
 }
 
 
+#: How often a node that may be abandoned re-checks the stop flag while its
+#: thread is blocked. Short against "I pressed Stop", long against a spin.
+_ABANDON_POLL_S = 0.2
+
+#: Executor calls abandoned by a Stop and not yet returned. Process-wide;
+#: read by :func:`abandoned_node_calls` for logging and tests.
+_abandoned_lock = threading.Lock()
+_abandoned: set[str] = set()
+
+
+def abandoned_node_calls() -> int:
+    """How many abandoned node calls are still running in the background."""
+    with _abandoned_lock:
+        return len(_abandoned)
+
+
+async def _await_node_call(loop: asyncio.AbstractEventLoop, fn: Any,
+                           context: ExecutionContext | None,
+                           abandon_on_cancel: bool, node_id: str) -> Any:
+    """Run *fn* in the default executor; give up on it at Stop if allowed.
+
+    A node whose class sets ``ABANDON_ON_CANCEL = True`` is one stuck in a
+    single blocking call that never reads ``should_stop()`` and holds
+    nothing the rest of the run depends on: a dataset download or prepare
+    (``load_dataset``, ``kagglehub``, a torchvision download) hanging on an
+    offline connect with retries. Python cannot interrupt that thread, so a
+    Stop used to wait for the call to return, which kept the run
+    ``running`` and its queue slot and seeded-run gate taken for as long as
+    the network library kept retrying.
+
+    For such a node the engine stops AWAITING the thread once the stop flag
+    is set and raises ``CancellationError``, so the run unwinds and files
+    ``cancelled`` at once. The thread is not killed: it finishes in the
+    background, and its result (or exception) is retrieved and dropped,
+    never written anywhere. What it can still hold is its own: memory, a
+    socket, a partial file in the dataset cache (the libraries write to a
+    temporary name and rename, so a half download is not read as whole),
+    and one default-executor thread. It does NOT hold the run's queue slot
+    or the seeded-run gate, which are released by the unwind. It can still
+    draw from the process-global RNGs if the library does, so a seeded run
+    that starts while it is alive is logged with a warning.
+
+    Every other node keeps the cooperative wait: a training loop polls the
+    flag and writes an interrupt checkpoint on its way out, and abandoning
+    it would lose that checkpoint.
+    """
+    future = loop.run_in_executor(None, fn)
+    if not abandon_on_cancel or context is None:
+        return await future
+    while True:
+        done, _pending = await asyncio.wait({future}, timeout=_ABANDON_POLL_S)
+        if done:
+            return future.result()
+        if context.cancelled:
+            token = f"{id(future)}:{node_id}"
+            with _abandoned_lock:
+                _abandoned.add(token)
+
+            def _drop_late_result(fut: Any, token: str = token) -> None:
+                with _abandoned_lock:
+                    _abandoned.discard(token)
+                if not fut.cancelled():
+                    fut.exception()  # retrieved so asyncio does not log it
+                logger.info("abandoned node %s returned after its run was "
+                            "cancelled; its result was dropped", node_id)
+
+            future.add_done_callback(_drop_late_result)
+            logger.warning(
+                "node %s did not return after Stop; the run is cancelled "
+                "and the call is left to finish in the background", node_id)
+            raise CancellationError()
+
+
 def aliases_by_target(
     output_aliases: dict[tuple[str, str], tuple[str, str]],
 ) -> dict[tuple[str, str], list[tuple[str, str]]]:
@@ -3479,7 +3554,10 @@ async def execute_graph(
                         progress_callback=_progress_bridge,
                         context=node_context,
                     )
-                    result = await loop.run_in_executor(None, fn)
+                    result = await _await_node_call(
+                        loop, fn, context,
+                        bool(getattr(node_cls, "ABANDON_ON_CANCEL", False)),
+                        node_id)
                     # Everything this node queued goes out BEFORE its
                     # terminal status, which the queue alone does not
                     # guarantee: the pump might not have been scheduled yet.
@@ -3547,6 +3625,8 @@ async def execute_graph(
                 terminal = "interrupted" if interrupted else "completed"
                 await _emit_preset_aware(node_id, terminal, result)
                 return
+            except CancellationError:
+                raise  # a Stop, never a failure to retry or report
             except Exception as e:
                 last_traceback = traceback.format_exc()
                 if is_out_of_memory(e):
@@ -3571,10 +3651,16 @@ async def execute_graph(
         # "KeyError:" prefix that this payload could not produce, so every rule in it
         # was unreachable. Send the type as its own field instead of asking the client
         # to recover it from the message shape.
-        error_detail: dict[str, str] = {
+        error_detail: dict[str, Any] = {
             "error": str(last_error),
             "error_type": type(last_error).__name__,
         }
+        # A plain-language explanation for the failures a beginner meets
+        # first (error_hints.py): an id and a few values, never wording.
+        # Additive -- a client that does not know the field ignores it.
+        hint = _error_hint(last_error, node_cls, node_type, params, inputs)
+        if hint is not None:
+            error_detail["hint"] = hint
         if settings.DEBUG and last_traceback:
             error_detail["traceback"] = last_traceback
         if error_mode == "fail_fast":
@@ -3584,6 +3670,18 @@ async def execute_graph(
             # continue or retry-exhausted
             node_errors[node_id] = str(last_error)
             await _emit_preset_aware(node_id, "error", error_detail)
+
+    def _error_hint(exc: BaseException, node_cls: Any, node_type: str,
+                    params: dict[str, Any], inputs: dict[str, Any]) -> dict | None:
+        try:
+            ports = [p.name for p in node_cls.define_inputs_dynamic(params)]
+        except Exception:  # noqa: BLE001 - a hint is never worth an exception
+            ports = None
+        return classify_error(
+            exc, node_type=node_type, params=params,
+            input_meta=describe_inputs(inputs), input_ports=ports,
+            provided_inputs=list(inputs),
+        )
 
     def _input_values(node_id: str) -> Iterable[Any]:
         """The values *node_id* is about to receive, as gathered above."""

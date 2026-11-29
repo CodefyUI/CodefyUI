@@ -146,6 +146,11 @@ class TextCorpusDatasetNode(BaseNode):
     # wrong for the network mode is a stale corpus nobody can explain.
     cacheable = False
 
+    # Stuck in one blocking download/prepare call while offline, which
+    # never reads should_stop(); Stop abandons the call instead of
+    # waiting for it (graph_engine._await_node_call).
+    ABANDON_ON_CANCEL = True
+
     @classmethod
     def define_inputs(cls) -> list[PortDefinition]:
         return []

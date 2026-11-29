@@ -1,7 +1,7 @@
 from typing import Any
 
 from ...core.node_base import BaseNode, DataType, ParamDefinition, ParamType, PortDefinition
-from ._batched_vision import BATCHED_FOR, DefaultVisionTransform
+from . import _batched_vision
 from .transforms._base import (
     seeded_for_node,
     select_split_transform,
@@ -12,6 +12,25 @@ from .transforms._base import (
 #: difference is a TypeError, not a wrong result, so it is enumerated rather
 #: than probed.
 SPLIT_KWARG_DATASETS = frozenset({"SVHN", "STL10"})
+
+#: Names this module used to import from ``_batched_vision`` at load time.
+#: They subclass torchvision's own classes, so they are built on first use
+#: (see ``_batched_vision``) and served from here by ``__getattr__``, which
+#: keeps ``from .dataset_node import BATCHED_FOR`` working.
+_FROM_BATCHED_VISION = frozenset({"BATCHED_FOR", "DefaultVisionTransform"})
+
+
+def __getattr__(name: str) -> Any:
+    if name in _FROM_BATCHED_VISION:
+        return getattr(_batched_vision, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def _batched_for() -> dict[type, type]:
+    """``BATCHED_FOR``, honouring a module global set on this module (a test's monkeypatch)."""
+    table = globals().get("BATCHED_FOR")
+    return table if table is not None else _batched_vision.BATCHED_FOR
+
 
 DATASET_NAMES = [
     "MNIST",
@@ -43,6 +62,11 @@ class DatasetNode(BaseNode):
     # directory rather than all of `data_dir` since #259 -- see
     # `_owned_paths` for what that covers and why.
     cacheable = True
+
+    # Stuck in one blocking download/prepare call while offline, which
+    # never reads should_stop(); Stop abandons the call instead of
+    # waiting for it (graph_engine._await_node_call).
+    ABANDON_ON_CANCEL = True
 
     @staticmethod
     def _resolve_data_dir(data_dir: str) -> str:
@@ -288,7 +312,7 @@ class DatasetNode(BaseNode):
         # ``DefaultVisionTransform`` IS ``Compose([ToTensor, Normalize(0.5)])``;
         # it has a type of its own so the batched fast path below can
         # recognise it. A wired chain is used as-is.
-        transform = wired if wired is not None else DefaultVisionTransform()
+        transform = wired if wired is not None else _batched_vision.DefaultVisionTransform()
 
         dataset_map = {
             "MNIST": datasets.MNIST,
@@ -309,7 +333,7 @@ class DatasetNode(BaseNode):
             # epoch (see ``_batched_vision``). Anything wired, and any
             # dataset without a batched variant, keeps torchvision's
             # per-sample path.
-            dataset_cls = BATCHED_FOR.get(dataset_cls, dataset_cls)
+            dataset_cls = _batched_for().get(dataset_cls, dataset_cls)
 
         kwargs: dict[str, Any] = {
             "root": data_dir,
