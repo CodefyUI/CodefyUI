@@ -1063,10 +1063,11 @@ const zhTW: NodeTranslations = {
     },
   },
   LRScheduler: {
-    description: '訓練中改變學習率：10 種排程',
+    description: '訓練中改變學習率：12 種排程',
     details:
-      '共 10 種排程，含 StepLR、CosineAnnealingLR、ReduceLROnPlateau、OneCycleLR 與 ' +
-      'warmup 系列。step_size、T_max、total_steps 的單位由 TrainingLoop 的 ' +
+      '共 12 種排程，含 torch.optim.lr_scheduler 的 StepLR、MultiStepLR、ExponentialLR、' +
+      'CosineAnnealingLR、CosineAnnealingWarmRestarts、ReduceLROnPlateau、OneCycleLR、LinearLR、' +
+      'PolynomialLR，以及用 SequentialLR 組成的 warmup 系列。step_size、T_max、total_steps 的單位由 TrainingLoop 的 ' +
       'scheduler_step 決定：預設是輪數，另一種是優化器步數。長度大於整段訓練時排程跑不完。',
     params: {
       type: '排程器類型',
@@ -1087,6 +1088,11 @@ const zhTW: NodeTranslations = {
       min_lr: 'ReduceLROnPlateau：學習率不會降到這個值以下。',
       max_lr: 'OneCycleLR 的最大學習率',
       pct_start: 'OneCycleLR：整個週期中把學習率升到 max_lr 所佔的比例，之後開始退火。',
+      total_iters:
+        'LinearLR / PolynomialLR：學習率到達最終值所需的排程器步數，之後維持不變。單位與 step_size 相同（TrainingLoop.scheduler_step）。',
+      start_factor: 'LinearLR：起始學習率佔優化器學習率的比例（須大於 0）。小於 end_factor 即為暖身。',
+      end_factor: 'LinearLR：最終學習率佔優化器學習率的比例。',
+      power: 'PolynomialLR：衰減曲線的指數；1 表示在 total_iters 內直線降到 0。',
       total_steps:
         'OneCycleLR：整個 one-cycle 排程的長度；warmup 家族也用這個值當總長（暖身斜坡 + 衰減）。單位跟著 TrainingLoop.scheduler_step 走（#308）：預設的 epoch 模式是 epoch 數，要填 TrainingLoop.epochs，不是 batch 數（OneCycleLR 官方文件講的 step 是 batch）；optimizer_step 模式下它就是那個步數，要填整次執行的步數預算：有設 max_steps 就是它，否則是 epochs × 每個 epoch 的批次數 ÷ accumulate_steps。預設值 1000 遠大於一般的 epoch 數，在 epoch 模式照著不改就只會走到週期的開頭：學習率稍微升上去，然後從來不會退火下來。',
       warmup_steps:
