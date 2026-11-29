@@ -1455,8 +1455,9 @@ const zhTW: NodeTranslations = {
       'Python / torch 的基本索引（`x[...]`）。`slices` 從第 0 維開始，每一維寫一項並以逗號分隔：' +
       '`start:stop:step`（任何部分都可省略）、`:` 或 `all` 表示保留整維、單一索引如 `0` 或 `-1`' +
       '（會移除該維，等同 `x[:, 0]`），以及 `...` 代表所有沒列出的維度。負數的 start / stop 從尾端算起，' +
-      '沒列出的維度保持完整。輸出形狀：每個被切的維度變成 `len(range(start, stop, step))`；' +
-      '結果是與輸入共用記憶體的視圖（view）。',
+      '超出範圍的邊界會被截到範圍內。沒列出的維度保持完整。輸出形狀：大小為 n 的維度被切後變成 ' +
+      '`len(range(*slice(start, stop, step).indices(n)))`，例如 n=3 時 `-2:2` 只留 1 個元素。' +
+      'step 必須是正數，要反轉某一維請用 Flip。結果是與輸入共用記憶體的視圖（view）。',
     params: {
       slices: '每一維一項，例如 \':, 1:3\' 或 \'..., -1\'（start:stop:step）',
     },
@@ -1498,8 +1499,9 @@ const zhTW: NodeTranslations = {
     details:
       '包裝 `torch.scatter(tensor, dim, index, src)`（reduce 為 `none`）與 `torch.scatter_add`' +
       '（reduce 為 `add`），是 Gather 的反向操作：dim=1 時 `out[i][index[i][j]] = src[i][j]`（或 `+=`）。' +
-      '輸入本身不會被修改。形狀規則：輸出與輸入同形狀；index 與 src 的維度數相同，且 index 不大於 src。' +
-      '使用 `none` 而索引重複時，哪一筆寫入會留下並不確定；要把它們加總請用 `add`。',
+      '輸入本身不會被修改。形狀規則：輸出與輸入同形狀；index 與 src 的維度數相同，且 index 不大於 src（只用到 src 中 index 涵蓋的部分）。' +
+      '使用 `none` 而索引重複時，哪一筆寫入會留下並不確定，所以 src 需要梯度時節點會拒絕；要把它們加總請用 `add`。' +
+      '浮點數的 src 不會寫進整數張量。',
     params: {
       dim: '沿著哪一維寫入',
       reduce: 'none 直接覆寫，add 加到原有的值上',
@@ -1551,8 +1553,8 @@ const zhTW: NodeTranslations = {
       '包裝 `torch.nn.functional.pad(tensor, pad, mode, value)`。`pad` 從「最後一維」開始成對列出：' +
       '`1,1` 讓最後一維左右各補 1，`1,1,2,2` 再讓前一維各補 2。形狀規則：每個被填充的維度增加 left + right。' +
       '`constant` 填入 `value`；`reflect` 以邊緣為鏡面反射（不重複邊緣），每個填充量都必須小於該維大小；' +
-      '`replicate` 重複邊緣值；`circular` 繞回另一端。三種非 constant 模式最多填充最後 3 維，' +
-      '且張量必須是浮點數、前面還要多一到兩維（批次 / 通道）。',
+      '`replicate` 重複邊緣值；`circular` 繞回另一端。填充量為負數時改為裁切。三種非 constant 模式最多填充最後 3 維，' +
+      '且張量前面還要多一到兩維（批次 / 通道）；reflect 與 replicate 不接受布林張量。',
     params: {
       pad: '從最後一維開始的 (左, 右) 填充量，例如 \'1,1,2,2\'',
       mode: '填充方式',
@@ -1655,7 +1657,7 @@ const zhTW: NodeTranslations = {
   RandomTensor: {
     description: '隨機張量：均勻分布、常態分布或隨機整數',
     details:
-      '`rand` 包裝 `torch.rand`（在 [low, high) 之間均勻分布），`randn` 包裝 `torch.randn`（常態分布），' +
+      '`rand` 包裝 `torch.rand`（在 [low, high) 之間均勻分布；high - low 比 low 小很多時，float32 捨入可能剛好得到 high），`randn` 包裝 `torch.randn`（常態分布），' +
       '`randint` 包裝 `torch.randint(low, high)`（int64，不含 `high`）。`randn` 的值是 `mean + std * randn`，' +
       '其中 mean = `low`、std = `high`。亂數取自 torch 的全域產生器，與 TensorCreate 相同，' +
       '因此在圖的設定中指定 seed 後，每次執行都會得到相同的數字。',
@@ -1669,9 +1671,10 @@ const zhTW: NodeTranslations = {
   TensorLike: {
     description: '產生與輸入同形狀的新張量：全 0、全 1 或隨機',
     details:
-      '包裝 `torch.zeros_like`、`ones_like`、`full_like`、`rand_like` 與 `randn_like`。只沿用輸入的形狀、' +
+      '包裝 `torch.zeros_like`、`ones_like` 與 `full_like`；`rand` 與 `randn` 的效果類似 `rand_like` 與 `randn_like`。只沿用輸入的形狀、' +
       '資料型別與裝置，不使用它的數值，結果也不會連到輸入的梯度。`rand` 與 `randn` 需要浮點數輸入；' +
-      '亂數取自全域產生器，所以有 seed 的執行會重現相同結果。',
+      '它們用全域產生器在 CPU 上產生新的連續張量，再移到輸入的裝置，所以有 seed 的執行在任何裝置上都會重現相同結果。' +
+      '輸入是整數或布林張量時，`full` 的 `value` 必須是整數（布林只能是 0 或 1）。',
     params: {
       fill: '要填入什麼',
       value: '填入值（用於 full）',
@@ -1719,7 +1722,7 @@ const zhTW: NodeTranslations = {
     description: '非零（或為 True）元素的位置',
     details:
       '包裝 `torch.nonzero(tensor)`。形狀規則：輸出是形狀為 (count, ndim) 的 int64 張量，每個非零元素一列座標，' +
-      '依列優先順序排列；沒有非零元素時是 (0, ndim)。把 Compare 的結果接進來，就能找出條件成立的位置。不可微分。',
+      '依列優先順序排列；沒有非零元素時是 (0, ndim)，純量則是 (1, 0) 或 (0, 0)。把 Compare 的結果接進來，就能找出條件成立的位置。不可微分。',
   },
   Bincount: {
     description: '計算每個整數 0、1、2…出現的次數',
@@ -2012,7 +2015,7 @@ const zhTW: NodeTranslations = {
   },
   Divide: {
     description: '兩個張量逐元素相除 a / b，支援廣播',
-    details: '包裝 torch.div(a, b, rounding_mode=...)。rounding_mode 為 none 時是真除法，結果一定是浮點數，兩個整數張量也一樣（7 / 2 = 3.5）。floor 向下取整（同 Python 的 //），trunc 向零取整，兩者對整數輸入維持整數型別。形狀依 torch 規則廣播。floor 或 trunc 模式下整數除以零會報錯。',
+    details: '包裝 torch.div(a, b, rounding_mode=...)。rounding_mode 為 none 時是真除法，結果一定是浮點數，兩個整數張量也一樣（7 / 2 = 3.5）。floor 向下取整（同 Python 的 //），trunc 向零取整，兩者對整數輸入維持整數型別。形狀依 torch 規則廣播。floor 或 trunc 模式下，整數除以零會報錯；dtype 的最小整數除以 -1 也會報錯，因為商超出範圍。',
     params: {
       rounding_mode: 'none：真除法；floor：向下取整（//）；trunc：向零取整',
     },
@@ -2116,7 +2119,7 @@ const zhTW: NodeTranslations = {
   },
   Abs: {
     description: '每個元素的絕對值',
-    details: '包裝 torch.abs：輸出形狀與型別與輸入相同（整數維持整數；布林轉成 float32）。',
+    details: '包裝 torch.abs：輸出形狀與輸入相同。整數維持整數，浮點數維持原型別；布林轉成 float32，複數則得到實數的大小（complex64 變成 float32，|3+4j| = 5）。',
     inputs: {
       tensor: '輸入張量',
     },
@@ -2126,7 +2129,7 @@ const zhTW: NodeTranslations = {
   },
   Clamp: {
     description: '把每個元素限制在 [min, max] 範圍內',
-    details: '包裝 torch.clamp(tensor, min, max)。上下界都可以不設：關掉 use_min 或 use_max 就不限制那一側（只開 use_min 且 min=0 就像 ReLU）。輸出形狀與型別與輸入相同。min 大於 max 時所有元素都會變成 max，與 torch 相同。',
+    details: '包裝 torch.clamp(tensor, min, max)。上下界都可以不設：關掉 use_min 或 use_max 就不限制那一側（只開 use_min 且 min=0 就像 ReLU）。輸出形狀與輸入相同。浮點張量維持原型別；整數或布林張量在上下界都是整數時輸出 int64，有小數的上下界則輸出 float32。min 大於 max 時所有元素都會變成 max，與 torch 相同。',
     params: {
       use_min: '套用下界',
       min: '下界',
@@ -2298,6 +2301,9 @@ const zhTW: NodeTranslations = {
   },
   Argmin: {
     description: '沿指定維度取最小值的索引',
+    details:
+      '包裝 `torch.argmin(tensor, dim, keepdim)`。輸出是 int64 張量，記錄沿 `dim` 的位置；最小值出現不只一次時，回傳第一個位置。' +
+      '該維會從形狀中移除，開啟 keepdim 時保留為長度 1。不可微分。要同時取得數值請用 Min。',
     params: {
       dim: '沿哪一維取 argmin（-1 = 最後一維）。要從 logits 取預測類別請用 Argmax：Argmin 取的是分數最低的類別。',
       keepdim: '是否保留被取的那一維（長度變 1）。',
@@ -2306,12 +2312,12 @@ const zhTW: NodeTranslations = {
       tensor: '輸入張量。',
     },
     outputs: {
-      tensor: 'argmin 後的索引張量（少掉被取的那一維）。',
+      tensor: 'int64 的 argmin 索引；被取的那一維會移除（開啟 keepdim 時保留為長度 1）。',
     },
   },
   Compare: {
     description: '逐元素比較（==、>、<……），得到布林遮罩',
-    details: '包裝 torch.eq、torch.ne、torch.gt、torch.ge、torch.lt 或 torch.le。有接 tensor_b 時以它為右側（形狀依 torch 規則廣播），否則用 value 參數這一個數字。輸出一定是廣播後形狀的布林張量，可接到 Where、MaskedFill 或 Any/All。不可微分。',
+    details: '包裝 torch.eq、torch.ne、torch.gt、torch.ge、torch.lt 或 torch.le。有接 tensor_b 時以它為右側（形狀依 torch 規則廣播），否則用 value 參數這一個數字；與整數張量比較時會精確比較（單用 torch 會把大整數捨入成 float32）。輸出一定是廣播後形狀的布林張量，可接到 Where、MaskedFill 或 Any/All。不可微分。',
     params: {
       op: 'eq ==、ne !=、gt >、ge >=、lt <、le <=',
       value: '沒有接 tensor_b 時使用的右側數值',
@@ -2365,7 +2371,7 @@ const zhTW: NodeTranslations = {
   },
   NanToNum: {
     description: '把 NaN 與無限大換成一般數字',
-    details: '包裝 torch.nan_to_num(tensor, nan, posinf, neginf)。NaN 換成 nan；開啟對應開關時 +inf 與 -inf 換成 posinf 與 neginf，否則換成該型別的最大與最小有限值，與 torch 相同。輸出形狀與型別與輸入相同；未被替換的元素梯度照常流動。',
+    details: '包裝 torch.nan_to_num(tensor, nan, posinf, neginf)。NaN 換成 nan；開啟對應開關時 +inf 與 -inf 換成 posinf 與 neginf，否則換成該型別的最大與最小有限值，與 torch 相同。替換值必須在該型別的範圍內（float16 最大只到 65504）。輸出形狀與型別與輸入相同；未被替換的元素梯度照常流動。',
     params: {
       nan: '取代 NaN 的值',
       use_posinf: '以 posinf 取代 +inf（關閉時用型別的最大值）',

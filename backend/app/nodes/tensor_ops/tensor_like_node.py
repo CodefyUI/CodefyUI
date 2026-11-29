@@ -10,11 +10,13 @@ class TensorLikeNode(BaseNode):
     CATEGORY = "Tensor Operations"
     DESCRIPTION = "New tensor shaped like the input: zeros, ones, random"
     DETAILS = (
-        "Wraps `torch.zeros_like`, `ones_like`, `full_like`, `rand_like` and "
-        "`randn_like`. Only the input's shape, dtype and device are used, never its "
+        "Wraps `torch.zeros_like`, `ones_like` and `full_like`; `rand` and `randn` "
+        "work like `rand_like` and `randn_like`. Only the input's shape, dtype and device are used, never its "
         "values, and the result is not connected to the input's gradient. `rand` "
-        "and `randn` need a float input; they draw from the global generator, so a "
-        "seeded run repeats."
+        "and `randn` need a float input; they draw a new contiguous tensor on the CPU "
+        "from the global generator (so a seeded run repeats on any device) and move "
+        "it to the input's device. For an integer or bool input, `full` needs a "
+        "whole `value` (0 or 1 for bool)."
     )
     KEYWORDS: tuple[str, ...] = (
         "zeros_like", "ones_like", "full_like", "rand_like", "randn_like", "torch.zeros_like",
@@ -37,6 +39,8 @@ class TensorLikeNode(BaseNode):
         ]
 
     def execute(self, inputs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+        import math
+
         import torch
 
         from ...core.param_values import float_param
@@ -54,5 +58,14 @@ class TensorLikeNode(BaseNode):
         if fill == "ones":
             return {"tensor": torch.ones_like(ref)}
         if fill == "full":
-            return {"tensor": torch.full_like(ref, float_param(params, "value", node="TensorLike", default=0.0))}
+            value = float_param(params, "value", node="TensorLike", default=0.0)
+            if not (ref.is_floating_point() or ref.is_complex()):
+                # full_like would turn 2.7 into 2 (or True) without a word.
+                if ref.dtype == torch.bool and value not in (0.0, 1.0):
+                    raise ValueError(f"TensorLike: the input is bool, so value must be 0 or 1, got {value:g}.")
+                if not math.isfinite(value) or value != int(value):
+                    raise ValueError(
+                        f"TensorLike: the input is {ref.dtype}, so value must be a whole number, "
+                        f"got {value:g}; Cast the input to float32 first for a fractional fill.")
+            return {"tensor": torch.full_like(ref, value)}
         raise ValueError(f"TensorLike: fill must be one of {', '.join(_FILLS)}, got {fill!r}.")

@@ -10,7 +10,9 @@ class ClampNode(BaseNode):
     DETAILS = (
         "Wraps `torch.clamp(tensor, min, max)`. Each bound is optional: switch "
         "`use_min` or `use_max` off to leave that side open (with only use_min on "
-        "this is ReLU-like `clamp(min=0)`). The output has the input's shape and dtype. "
+        "this is ReLU-like `clamp(min=0)`). The output has the input's shape. A float "
+        "tensor keeps its dtype; an integer or bool tensor gives int64 when the bounds "
+        "are whole numbers and float32 when a bound has a fraction. "
         "When min is greater than max every element becomes max, as in torch."
     )
     KEYWORDS = ("torch.clamp", "torch.clip", "clamp", "clip", "limit", "range", "saturate",

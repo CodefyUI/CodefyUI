@@ -14,6 +14,11 @@ def parse_slice_spec(spec: Any, *, node: str = "Slice") -> tuple:
     text = str(spec if spec is not None else "").strip().strip("[]")
     if not text:
         raise ValueError(f"{node}: slices is empty; write one entry per dim, like ':, 0:2'.")
+    if text.endswith(","):
+        # Python reads x[0,] as x[0]: one trailing comma adds no dim.
+        text = text[:-1].rstrip()
+        if not text or text.endswith(","):
+            raise ValueError(f"{node}: could not read slices {spec!r}; only one trailing comma is allowed.")
     out: list[Any] = []
     for raw_part in text.split(","):
         part = raw_part.strip()
@@ -58,9 +63,11 @@ class SliceNode(BaseNode):
         "entry per dim, starting from dim 0: `start:stop:step` with any part left out, "
         "`:` or `all` to keep a whole dim, a single index such as `0` or `-1` (which "
         "removes that dim, like `x[:, 0]`), and `...` to stand for every dim not listed. "
-        "Negative start / stop count from the end. Dims you do not list are kept whole. "
-        "Output shape: each sliced dim becomes `len(range(start, stop, step))`; the "
-        "result is a view sharing memory with the input."
+        "Negative start / stop count from the end, and bounds past the end are clipped. "
+        "Dims you do not list are kept whole. Output shape: each sliced dim of size n "
+        "becomes `len(range(*slice(start, stop, step).indices(n)))`, so for n=3 "
+        "`-2:2` keeps 1 entry. The step must be positive; use Flip to reverse a dim. "
+        "The result is a view sharing memory with the input."
     )
     KEYWORDS: tuple[str, ...] = (
         "slice", "slicing", "index", "indexing", "narrow", "crop", "x[:, 0]",

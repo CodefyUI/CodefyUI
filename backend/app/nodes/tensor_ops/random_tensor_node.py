@@ -11,7 +11,8 @@ class RandomTensorNode(BaseNode):
     CATEGORY = "Tensor Operations"
     DESCRIPTION = "Random tensor: uniform, normal, or random integers"
     DETAILS = (
-        "`rand` wraps `torch.rand` (uniform in [low, high)), `randn` wraps "
+        "`rand` wraps `torch.rand` (uniform in [low, high); when high - low is tiny "
+        "next to low, float32 rounding can give exactly high), `randn` wraps "
         "`torch.randn` (normal), `randint` wraps "
         "`torch.randint(low, high)` (int64, `high` excluded). For `randn` the values "
         "are `mean + std * randn` with mean = `low` and std = `high`. Draws come "
@@ -41,12 +42,16 @@ class RandomTensorNode(BaseNode):
         ]
 
     def execute(self, inputs: dict[str, Any], params: dict[str, Any], *, context: Any = None) -> dict[str, Any]:
+        import math
+
         import torch
 
         from ...core.device_utils import context_device, to_device
         from ...core.param_values import float_param
+        from ._shape_args import check_new_size
 
         shape = parse_shape(params.get("shape", "2,3"))
+        check_new_size(math.prod(shape), 8, node="RandomTensor", what=f"shape {shape}")
         dist = str(params.get("distribution", "randn"))
         low = float_param(params, "low", node="RandomTensor", default=0.0)
         high = float_param(params, "high", node="RandomTensor", default=1.0)

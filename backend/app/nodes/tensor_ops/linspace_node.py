@@ -39,4 +39,4 @@ class LinspaceNode(BaseNode):
         start = float_param(params, "start", node="Linspace", default=0.0)
         end = float_param(params, "end", node="Linspace", default=1.0)
         steps = int_param(params, "steps", node="Linspace", default=5, min_value=0, max_value=100_000_000)
-        return {"tensor": to_device(torch.linspace(start, end, steps), context_device(context))}
+        return {"tensor": to_device(torch.linspace(start, end, steps, dtype=torch.float32), context_device(context))}

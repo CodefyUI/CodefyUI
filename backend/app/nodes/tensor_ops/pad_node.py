@@ -2,7 +2,7 @@ from typing import Any
 
 from ...core.node_base import BaseNode, DataType, ParamDefinition, ParamType, PortDefinition
 from ...core.param_values import float_param
-from ._shape_args import parse_int_list
+from ._shape_args import check_new_size, parse_int_list
 
 _MODES = ["constant", "reflect", "replicate", "circular"]
 
@@ -17,9 +17,10 @@ class PadNode(BaseNode):
         "on each side, `1,1,2,2` also pads the dim before it by 2. Shape rule: each "
         "padded dim grows by left + right. `constant` fills with `value`; `reflect` "
         "mirrors without repeating the edge and needs each pad smaller than that "
-        "dim; `replicate` repeats the edge; `circular` wraps around. The three "
-        "non-constant modes pad at most the last 3 dims of a float tensor that has "
-        "one or two more dims than the dims padded (a batch / channel in front)."
+        "dim; `replicate` repeats the edge; `circular` wraps around. A negative "
+        "amount crops instead. The three non-constant modes pad at most the last 3 "
+        "dims of a tensor that has one or two more dims than the dims padded (a "
+        "batch / channel in front); reflect and replicate do not take bool tensors."
     )
     KEYWORDS: tuple[str, ...] = (
         "F.pad", "torch.nn.functional.pad", "pad", "padding", "nn.ZeroPad2d",
@@ -43,6 +44,8 @@ class PadNode(BaseNode):
         ]
 
     def execute(self, inputs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+        import math
+
         import torch.nn.functional as F
 
         tensor = inputs["tensor"]
@@ -56,19 +59,20 @@ class PadNode(BaseNode):
         n = len(pad) // 2
         if n > tensor.dim():
             raise ValueError(f"Pad: pad covers {n} dims but the tensor has only {tensor.dim()} {tuple(tensor.shape)}.")
+        out_shape = list(tensor.shape)
+        for i in range(n):
+            out_shape[-1 - i] += pad[2 * i] + pad[2 * i + 1]
+        check_new_size(math.prod(max(d, 0) for d in out_shape), tensor.element_size(),
+                       node="Pad", what=f"pad {raw!r} on shape {tuple(tensor.shape)}")
         if mode == "constant":
             value = float_param(params, "value", node="Pad", default=0.0)
             return {"tensor": F.pad(tensor, pad, mode="constant", value=value)}
-        if any(p < 0 for p in pad):
-            raise ValueError(f"Pad: negative pad (cropping) only works in constant mode, got {raw!r}.")
         if n > 3 or tensor.dim() not in (n + 1, n + 2):
             raise ValueError(
                 f"Pad: {mode} mode pads 1 to 3 trailing dims of a tensor with one or two "
                 f"more dims in front (e.g. (N, C, H, W) with 4 pad values); got {n} padded "
                 f"dims for shape {tuple(tensor.shape)}."
             )
-        if not tensor.is_floating_point():
-            raise ValueError(f"Pad: {mode} mode needs a float tensor, got {tensor.dtype}; use constant mode or Cast to float32.")
         if mode == "reflect":
             for i in range(n):
                 size = tensor.shape[-1 - i]
@@ -87,4 +91,11 @@ class PadNode(BaseNode):
                         f"Pad: circular padding can be at most the dim's size; dim "
                         f"{tensor.dim() - 1 - i} has size {size}, pad is ({pad[2 * i]}, {pad[2 * i + 1]})."
                     )
-        return {"tensor": F.pad(tensor, pad, mode=mode)}
+        try:
+            return {"tensor": F.pad(tensor, pad, mode=mode)}
+        except (RuntimeError, NotImplementedError) as exc:
+            # e.g. reflect / replicate have no kernel for bool, or a negative
+            # pad leaves nothing of a dim.
+            raise ValueError(
+                f"Pad: {mode} padding of a {tensor.dtype} tensor {tuple(tensor.shape)} with pad "
+                f"{raw!r} failed: {exc}") from exc

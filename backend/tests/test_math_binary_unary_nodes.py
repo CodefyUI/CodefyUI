@@ -139,12 +139,35 @@ def _math(op, t):
     return MathFunctionNode().execute({"tensor": t}, {"op": op})["tensor"]
 
 
-@pytest.mark.parametrize("op", list(UNARY_OPS))
+# The oracle is written out here, NOT read from UNARY_OPS: a test that asks
+# the implementation's own table what "sin" means passes when sin and cos
+# are swapped in that table.
+EXPECTED_UNARY = {
+    "sqrt": torch.sqrt, "rsqrt": torch.rsqrt, "exp": torch.exp, "log": torch.log,
+    "log2": torch.log2, "log10": torch.log10, "log1p": torch.log1p, "expm1": torch.expm1,
+    "abs": torch.abs, "neg": torch.neg, "sign": torch.sign, "square": torch.square,
+    "reciprocal": torch.reciprocal, "sin": torch.sin, "cos": torch.cos, "tan": torch.tan,
+    "tanh": torch.tanh, "sigmoid": torch.sigmoid, "floor": torch.floor, "ceil": torch.ceil,
+    "round": torch.round, "erf": torch.erf,
+}
+
+
+def test_math_function_offers_exactly_the_expected_ops():
+    assert set(UNARY_OPS) == set(EXPECTED_UNARY)
+    op_param = next(p for p in MathFunctionNode.define_params() if p.name == "op")
+    assert set(op_param.options) == set(EXPECTED_UNARY)
+
+
+@pytest.mark.parametrize("op", sorted(EXPECTED_UNARY))
 @pytest.mark.parametrize("shape", [(5,), (2, 3, 4)])
 def test_math_function_matches_torch(op, shape):
     g = torch.Generator().manual_seed(3)
-    x = torch.rand(shape, generator=g) + 0.1
-    expected = getattr(torch, UNARY_OPS[op])(x)
+    # Spread over (-2.9, 3.1) so neighbouring ops (sin/cos, floor/ceil/round,
+    # abs/neg/sign) give different answers; shift the log family positive.
+    x = torch.rand(shape, generator=g) * 6 - 2.9
+    if op in {"sqrt", "rsqrt", "log", "log2", "log10", "log1p"}:
+        x = x.abs() + 0.1
+    expected = EXPECTED_UNARY[op](x)
     assert torch.allclose(_math(op, x), expected, equal_nan=True)
 
 

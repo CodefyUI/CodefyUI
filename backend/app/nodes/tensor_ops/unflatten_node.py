@@ -36,6 +36,8 @@ class UnflattenNode(BaseNode):
         import math
 
         tensor = inputs["tensor"]
+        if tensor.dim() == 0:
+            raise ValueError("Unflatten: the tensor is a scalar (0 dims), so it has no dim to split.")
         dim = check_dim(tensor, int_param(params, "dim", node="Unflatten", default=1), node="Unflatten")
         raw = params.get("sizes", "1,28,28")
         sizes = parse_int_list(raw, node="Unflatten", param="sizes")

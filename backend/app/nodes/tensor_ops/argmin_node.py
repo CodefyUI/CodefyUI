@@ -7,6 +7,12 @@ class ArgminNode(BaseNode):
     NODE_NAME = "Argmin"
     CATEGORY = "Tensor Operations"
     DESCRIPTION = "Index of the smallest value along a dimension"
+    DETAILS = (
+        "Wraps `torch.argmin(tensor, dim, keepdim)`. The output is an int64 tensor of "
+        "positions along `dim`; when the smallest value occurs more than once, the "
+        "first position is returned. The dim is removed from the shape, or kept with "
+        "length 1 when keepdim is on. Not differentiable. Min gives the values too."
+    )
     KEYWORDS = ("torch.argmin", "argmin", "index of min", "最小值索引")
 
     @classmethod
@@ -18,7 +24,7 @@ class ArgminNode(BaseNode):
     @classmethod
     def define_outputs(cls) -> list[PortDefinition]:
         return [
-            PortDefinition(name="tensor", data_type=DataType.TENSOR, description="Tensor of argmin indices, without the reduced dimension."),
+            PortDefinition(name="tensor", data_type=DataType.TENSOR, description="int64 argmin indices; the reduced dim is removed (length 1 with keepdim)."),
         ]
 
     @classmethod
@@ -47,8 +53,10 @@ class ArgminNode(BaseNode):
         tensor = inputs["tensor"]
         if not torch.is_tensor(tensor):
             tensor = torch.as_tensor(tensor)
-        dim = int(params.get("dim", -1))
-        keepdim = bool(params.get("keepdim", False))
+        from ...core.param_values import bool_param, int_param
+
+        dim = int_param(params, "dim", node="Argmin", default=-1)
+        keepdim = bool_param(params, "keepdim", node="Argmin", default=False)
 
         output = torch.argmin(tensor, dim=dim, keepdim=keepdim)
         return {"tensor": output}

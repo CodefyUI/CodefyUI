@@ -10,7 +10,7 @@ class NonZeroNode(BaseNode):
     DETAILS = (
         "Wraps `torch.nonzero(tensor)`. Shape rule: an int64 tensor of shape "
         "(count, ndim), one row of coordinates per nonzero entry, in row-major "
-        "order; (0, ndim) when there are none. Feed a Compare result in to find "
+        "order; (0, ndim) when there are none, and (1, 0) or (0, 0) for a scalar. Feed a Compare result in to find "
         "where a condition holds. Not differentiable."
     )
     KEYWORDS: tuple[str, ...] = ("torch.nonzero", "nonzero", "argwhere", "torch.argwhere", "np.where", "find", "非零", "位置")
@@ -25,6 +25,4 @@ class NonZeroNode(BaseNode):
 
     def execute(self, inputs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
         tensor = inputs["tensor"]
-        if tensor.dim() == 0:
-            raise ValueError("NonZero: the tensor is a scalar (0 dims); give it at least one dim.")
         return {"tensor": tensor.detach().nonzero()}

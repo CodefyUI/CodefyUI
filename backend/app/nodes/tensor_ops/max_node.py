@@ -41,15 +41,20 @@ class MaxNode(BaseNode):
         tensor = as_tensor(inputs["tensor"], name="tensor", node="Max")
         dims, keepdim = read_dims(params, node="Max")
         check_dims(tensor, dims, node="Max")
-        if tensor.numel() == 0:
-            raise ValueError("Max: the tensor is empty; there is no largest value.")
         if dims is None or tensor.dim() == 0:
+            if tensor.numel() == 0:
+                raise ValueError("Max: the tensor is empty; there is no largest value.")
             values = torch.max(tensor)
-            indices = torch.argmax(tensor)
+            # torch.argmax refuses bool; True/False as 1/0 give the same index.
+            indices = torch.argmax(tensor.to(torch.uint8) if tensor.dtype == torch.bool else tensor)
             if keepdim:
                 values = values.reshape((1,) * tensor.dim())
                 indices = indices.reshape((1,) * tensor.dim())
             return {"tensor": values, "indices": indices}
+        empty = [d for d in dims if tensor.shape[d] == 0]
+        if empty:
+            raise ValueError(
+                f"Max: dim {empty[0]} has size 0 (shape {tuple(tensor.shape)}); there is no largest value along it.")
         if len(dims) == 1:
             values, indices = torch.max(tensor, dim=dims[0], keepdim=keepdim)
             return {"tensor": values, "indices": indices}

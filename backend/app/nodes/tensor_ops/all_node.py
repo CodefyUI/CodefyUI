@@ -33,5 +33,8 @@ class AllNode(BaseNode):
         d = all_dims(tensor, dims)
         if not d:
             # A 0-d tensor: nothing to reduce over.
-            return {"tensor": torch.all(tensor)}
-        return {"tensor": torch.all(tensor, dim=d, keepdim=keepdim)}
+            out = torch.all(tensor)
+        else:
+            out = torch.all(tensor, dim=d, keepdim=keepdim)
+        # torch keeps uint8 for a uint8 input; the port promises bool.
+        return {"tensor": out.to(torch.bool)}
