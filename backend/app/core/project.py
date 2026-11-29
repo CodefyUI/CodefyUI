@@ -690,61 +690,14 @@ def collect_graph_files(graphs_dir: Path) -> list[tuple[str, Path]]:
             for base in sorted(bases)]
 
 
-#: ``-c`` options for a read that must not run anything. ``core.fsmonitor``
-#: is a COMMAND that ``status`` runs, read from the project's own
-#: ``.git/config`` -- a file that arrives with a shared project folder and
-#: that no trust prompt covers. Mirrors ``core/git/runner.py``'s prefix.
-_READ_ONLY_GIT_OPTIONS: tuple[str, ...] = ("-c", "core.fsmonitor=false")
-
-#: Filter commands left alone: the stock git-lfs driver, so an LFS project
-#: is not reported dirty by comparing pointer files with their contents.
-_KNOWN_FILTER_COMMANDS = frozenset({
-    ("filter.lfs.clean", "git-lfs clean -- %f"),
-    ("filter.lfs.smudge", "git-lfs smudge -- %f"),
-    ("filter.lfs.process", "git-lfs filter-process"),
-})
-
-
-def _filter_neutralizers(project_dir: Path) -> list[str]:
-    """``-c`` options that empty every filter driver the config defines.
-
-    ``* filter=x`` in an in-tree ``.gitattributes`` plus ``filter.x.clean``
-    in ``.git/config`` makes ``git status`` run that command. ``git config
-    --get-regexp`` reads and runs nothing. If it fails, no options are
-    returned and the caller's status call still runs with the monitor off.
-    """
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(project_dir), "config", "-z", "--get-regexp",
-             r"^filter\..*\.(clean|smudge|process)$"],
-            stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return []
-    if proc.returncode != 0:
-        return []
-    options: list[str] = []
-    seen: set[str] = set()
-    for record in proc.stdout.decode("utf-8", "surrogateescape").split("\0"):
-        key, _, value = record.partition("\n")
-        if not key.lower().startswith("filter.") or (key.lower(), value) in _KNOWN_FILTER_COMMANDS:
-            continue
-        name = key[len("filter."):].rsplit(".", 1)[0]
-        if not name or name in seen:
-            continue
-        seen.add(name)
-        options += ["-c", f"filter.{name}.required=false"]
-        for sub in ("clean", "smudge", "process"):
-            options += ["-c", f"filter.{name}.{sub}="]
-    return options
-
-
 def git_provenance(project_dir: Path) -> tuple[str | None, bool | None]:
     """(full_commit_sha, dirty) for *project_dir*, or (None, None) when it is
     not a git repo / git is unavailable (this also covers the common
     fresh-scaffold state: `cdui project init` runs `git init` with NO initial
     commit, leaving an unborn HEAD that `rev-parse HEAD` reports as a
     non-zero exit). dirty = any uncommitted change, including untracked files
-    (`git status --porcelain`).
+    (`git status --porcelain`, run by ``core.git.runner``; a submodule counts
+    when its recorded commit changed, not for edits inside it).
 
     Both git invocations are decoded as utf-8 (errors replaced rather than
     raised) instead of the platform-default text encoding: on this project's
@@ -765,15 +718,21 @@ def git_provenance(project_dir: Path) -> tuple[str | None, bool | None]:
     commit = head.stdout.strip() or None
     if commit is None:
         return None, None
+    # The status goes through the Source Control tab's runner, the one place
+    # that knows how to read a repository without running what its config,
+    # attributes or submodules name (fsmonitor, filters, lazy fetches): a
+    # project folder can arrive with its own ``.git``, and this runs on every
+    # graph execution. Any failure there -- including a config it cannot make
+    # safe, which it refuses rather than running -- is "unknown", not clean.
+    from .git.errors import GitError
+    from .git.runner import run_git
+
     try:
-        status = subprocess.run(
-            ["git", "-C", str(project_dir), *_READ_ONLY_GIT_OPTIONS,
-             *_filter_neutralizers(project_dir), "status", "--porcelain"],
-            capture_output=True, encoding="utf-8", errors="replace", timeout=5)
-    except (OSError, subprocess.SubprocessError):
+        status = run_git(["status", "--porcelain"], cwd=project_dir,
+                         timeout=5, read_only=True)
+    except GitError:
         return commit, None
-    dirty = bool(status.stdout.strip()) if status.returncode == 0 else None
-    return commit, dirty
+    return commit, bool(status.out.strip())
 
 
 # ── Stale-pin rule (spec 7.4) ──────────────────────────────────────────────
