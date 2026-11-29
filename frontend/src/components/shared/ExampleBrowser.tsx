@@ -103,7 +103,12 @@ function renderCard(
       onMouseLeave={hoverOff}
     >
       <div className={styles.presetCardHeader}>
-        <span className={styles.presetCardName}>{example.name}</span>
+        <span
+          className={styles.presetCardName}
+          {...(example.title !== example.name ? { title: example.name } : {})}
+        >
+          {example.title}
+        </span>
       </div>
       {/* The cut is 40 columns — the width a description is allowed to be at
           all, pinned by both halves of the length rule. So for everything

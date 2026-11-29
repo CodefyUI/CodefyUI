@@ -26,7 +26,7 @@ export function PathProgress({ path }: { path: LearningPath }) {
  * with "Open lesson in new tab".
  */
 export function LearnBrowser() {
-  const { t, locale } = useI18n();
+  const { t, locale, teTitle } = useI18n();
   const paths = useLearnStore((s) => s.paths);
   const loading = useLearnStore((s) => s.loading);
   const loaded = useLearnStore((s) => s.loaded);
@@ -117,8 +117,13 @@ export function LearnBrowser() {
                   </span>
                   <span className={styles.lessonText}>
                     <span className={styles.lessonName}>{lt(l.title, locale)}</span>
-                    <span className={styles.lessonExample}>
-                      {isDone ? `${t('learn.done')} · ${l.example}` : l.example}
+                    {/* The example's Chinese title when there is one; the
+                        path stays in the tooltip, which is what the docs and
+                        the opened tab name. */}
+                    <span className={styles.lessonExample} title={l.example}>
+                      {isDone
+                        ? `${t('learn.done')} · ${teTitle(l.example) ?? l.example}`
+                        : teTitle(l.example) ?? l.example}
                     </span>
                   </span>
                 </button>

@@ -414,7 +414,10 @@ function TemplateGalleryBody() {
                             onClick={() => setChosenPath(example.path)}
                             onDoubleClick={() => openInNewTab(example.path)}
                           >
-                            <span className={styles.cardName}>{example.name}</span>
+                            <span className={styles.cardName}>{example.title}</span>
+                            {example.title !== example.name && (
+                              <span className={styles.cardNameEn} lang="en">{example.name}</span>
+                            )}
                             <span className={styles.cardDesc}>{example.description}</span>
                             <span className={styles.cardFooter}>
                               {shown.map((tag) => (
@@ -459,7 +462,10 @@ function TemplateGalleryBody() {
                     long description can never push "Open in new tab" out of
                     reach on a short window. */}
                 <div className={styles.detailScroll}>
-                  <div className={styles.detailName}>{chosen.name}</div>
+                  <div className={styles.detailName}>{chosen.title}</div>
+                  {chosen.title !== chosen.name && (
+                    <div className={styles.detailNameEn} lang="en">{chosen.name}</div>
+                  )}
                   <div className={styles.detailMeta}>
                     <span>{exampleCategoryLabel(chosen.category, t)}</span>
                     <span>{t('empty.nodeCount', { count: chosen.node_count })}</span>

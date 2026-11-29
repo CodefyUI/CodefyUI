@@ -11,6 +11,7 @@ import { useI18n } from '../../i18n';
 import * as rest from '../../api/rest';
 import type { ExampleSummary, PluginCatalogEntry } from '../../api/rest';
 import { pluginEntry as catalogEntry } from '../../test/pluginEntry';
+import zhTWExamples from '../../i18n/exampleLocales/zh-TW';
 
 // Only the two network calls are stubbed. `openExampleInNewTab` and
 // `insertExample` run for real against the real tab store, so the two actions
@@ -244,6 +245,41 @@ describe('TemplateGalleryModal', () => {
     // Unmounted here, so closing the gallery in afterEach re-renders nothing
     // outside act.
     unmount();
+  });
+
+  // Round 7: the gallery headed every card with the English name in the
+  // Chinese UI. The title is display only; the English name stays beneath.
+  it('heads a card with the Chinese title in zh-TW and finds it by either name', async () => {
+    useI18n.setState({ locale: 'zh-TW' });
+    const path = 'Usage_Example/CNN-MNIST/TrainCNN-MNIST';
+    const zhTitle = zhTWExamples[path].title!;
+    mockedRest.listExamples.mockResolvedValue([
+      ex({ name: 'Train CNN on MNIST', category: 'Usage_Example', path, section: 'training' }),
+      ex({ name: 'Iris', category: 'Classical', path: 'c/1', section: 'concepts' }),
+    ]);
+    const { unmount } = render(<TemplateGalleryModal />);
+    const zhGrid = () => screen.getByRole('region', { name: '範例清單' });
+    await waitFor(() => expect(within(zhGrid()).getByText(zhTitle)).toBeInTheDocument());
+    expect(within(zhGrid()).getByText('Train CNN on MNIST')).toBeInTheDocument();
+
+    const input = screen.getByPlaceholderText('搜尋範例...');
+    fireEvent.change(input, { target: { value: zhTitle } });
+    expect(within(zhGrid()).getByText(zhTitle)).toBeInTheDocument();
+    expect(within(zhGrid()).queryByText('Iris')).toBeNull();
+    fireEvent.change(input, { target: { value: 'train cnn' } });
+    expect(within(zhGrid()).getByText(zhTitle)).toBeInTheDocument();
+    expect(within(zhGrid()).queryByText('Iris')).toBeNull();
+    unmount();
+  });
+
+  it('heads a card with the English name alone in the en locale', async () => {
+    const path = 'Usage_Example/CNN-MNIST/TrainCNN-MNIST';
+    mockedRest.listExamples.mockResolvedValue([
+      ex({ name: 'Train CNN on MNIST', category: 'Usage_Example', path, section: 'training' }),
+    ]);
+    render(<TemplateGalleryModal />);
+    await waitFor(() => expect(within(grid()).getByText('Train CNN on MNIST')).toBeInTheDocument());
+    expect(screen.queryByText(zhTWExamples[path].title!)).toBeNull();
   });
 
   it('describes the first example until another is chosen', async () => {
