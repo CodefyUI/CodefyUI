@@ -1,4 +1,4 @@
-import { defineConfig, type Rollup } from 'vite';
+import { defineConfig, type Plugin, type Rollup } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
@@ -83,15 +83,41 @@ function manualChunks(id: string, meta: ChunkMeta): string | undefined {
     return 'vendor';
   }
   if (STYLESHEET.test(id)) return undefined;
-  if (id.includes('/src/i18n/')) return 'i18n';
+  // The English table and the store only: each other locale is a chunk of
+  // its own, reached through loadLocale's import().
+  if (id.includes('/src/i18n/') && eagerIds(meta).has(id)) return 'i18n';
   // Only the statically reachable part of the layer: a store or API client
   // that later moves behind a lazy tab must not be dragged back by this rule.
   if (APP_CORE.test(id) && eagerIds(meta).has(id)) return 'app-core';
   return undefined;
 }
 
+/**
+ * KaTeX's stylesheet lists every font as woff2, woff and ttf. Every browser
+ * the app supports reads woff2 and picks it first, so the other two were
+ * ~1 MB of files emitted into dist/ (and the wheel) that no browser fetched.
+ * Dropping them from the `src:` lists keeps Vite from emitting them at all.
+ */
+const KATEX_CSS = /\/node_modules\/katex\/dist\/katex(\.min)?\.css$/;
+const LEGACY_FONT_SRC = /,\s*url\([^)]*\.(?:woff|ttf)\)\s*format\("(?:woff|truetype)"\)/g;
+
+function katexWoff2Only(): Plugin {
+  return {
+    name: 'codefyui:katex-woff2-only',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!KATEX_CSS.test(id.split('?')[0])) return undefined;
+      const out = code.replace(LEGACY_FONT_SRC, '');
+      if (/\.(?:woff|ttf)\)/.test(out)) {
+        throw new Error('katexWoff2Only: a woff/ttf url survived; KaTeX changed its CSS');
+      }
+      return { code: out, map: null };
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), katexWoff2Only()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
