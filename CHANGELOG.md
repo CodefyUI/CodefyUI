@@ -22,6 +22,108 @@ received — each links to the release it was published as.
 
 ## [Unreleased]
 
+### Added
+
+- **Learning Paths: an ordered curriculum over the examples.** Four paths ("First steps", "Neural networks from the ground up", "Sequences and attention", "How models are trained and evaluated"), with 20 lessons in English and Traditional Chinese, live in `examples/learning_paths.json` and are served by `GET /api/examples/learning-paths`. The file is schema-checked on every read: a broken file yields an empty list and a logged warning, not an error. Every lesson was checked by running its example; 14 statements that a run did not bear out were rewritten.
+
+- **A Learn view in the Template Gallery, also reachable from the Welcome screen and the empty canvas.** It lists each path with its progress ("2 of 5") and the path's lessons in order. Each lesson shows what you will learn, try-this experiments to tick off, and self-check questions with the answer behind a click. Opening a lesson opens its example in a new tab, and the lesson card stays at the top of the sidebar Templates tab with "Mark as done" and "Next lesson". Progress is kept in this browser only.
+
+- **Failed nodes now explain themselves in plain language.** When a node fails with one of the common beginner errors (wrong `in_features`, a missing Flatten, channel or size mismatches, float class labels, a label outside the number of classes, an embedding index past the vocabulary, device or dtype mismatches, out of memory, a NaN loss, a missing input, file or package, a refused script import), the Execution Log shows "What this means" and "What to try" under the raw error, with the actual numbers filled in. The node card's error tooltip shows the same explanation. The raw error stays as it was. Errors the server cannot classify get no explanation rather than a guess. The node error payload carries the classification as a new optional `hint: {id, values}` field, which older clients ignore.
+
+- **TrainingLoop now tells you when the loss stops being a number.** The first time the training loss becomes NaN or infinite, the run shows one warning naming the epoch (and the batch, when it is known), the last finite loss and the learning rate. The Execution Log explains underneath what it means and what to try. Training is not stopped and its results are unchanged. The check only looks at loss values the loop already reads, so it costs no extra time. The warning also arrives as a `run_warning` event of kind `loss_not_finite`.
+
+- **Teaching skills for the Copilot.** Three new built-in Agent Skills: `tutor` teaches instead of doing (it asks what the student knows, explains the graph through its tensor shapes, gives a hint before the answer, proposes one experiment at a time and does not edit unless asked), `explain-graph` gives a faithful walkthrough of the open graph at the depth asked for, with each shape's source, and `debug-with-me` works through a failed or badly training run with the student, from the real error to the smallest fix and a confirming re-run, with a table of classic beginner failures. Pick one with `/` in the Copilot's message box.
+
+- **Learning with CodefyUI and Teaching with CodefyUI.** Two new docs pages in English and Traditional Chinese. The first is a student's first hour: install, tour, first graph, first trained model, reading an error, asking the Copilot to teach. The second covers running a class: a shared instance or one install per student, the teaching plugins, handing out graphs and projects through git, a lab node in `mods/`, the Copilot on a local model so no student data leaves the room, and a 90-minute lab plan.
+
+- **A render-count harness for large graphs.** `src/perf/renderCounts.test.tsx` counts canvas, node-card and edge re-renders on a 300-node graph. It covers dragging, selecting, editing a param, streamed status and progress, a log stream, and pan and zoom, and fails the suite if an action that touches one node starts re-rendering many.
+
+### Changed
+
+- **The plugin catalog names the Copilot as it names itself.** The `graph-copilot` entry is now "Copilot — General Agent", with the description from its manifest and its current list of providers.
+
+- **The editor loads about a quarter less before it is usable.** Only English and the active language's tables are fetched at startup. Chinese loads on demand, and a Chinese session waits for it before the first paint, so it never flashes English. The Template Gallery, Pack Center, Plugin Center, Node Detail, Custom Nodes, Git diff, preset, visualisation, shortcuts and guide-tour dialogs are each loaded the first time they open, and are prefetched in idle time a few seconds after startup. Before the editor is interactive, the browser now transfers 426 kB gzip instead of 566 kB, and the entry chunk is 392 kB instead of 490 kB.
+
+- **KaTeX fonts ship as woff2 only.** Every supported browser already used woff2, so the woff and ttf copies (about 830 kB) are no longer in the build.
+
+- **The canvas no longer re-renders on every run log line.** FlowCanvas, the segment bubbles and the note context-menu hook each subscribed to the whole active tab, so every log line or metric a run appended re-rendered the canvas and made React Flow diff its props again. They now subscribe to the fields they draw. On a 300-node graph a log line went from tens of milliseconds of main-thread work to well under one.
+
+- **The Execution Log keeps the newest 10,000 lines of a run.** A long training run used to keep every line in memory and copy the whole log on every new line. Older lines are now dropped behind one line that says how many were dropped. Error lines and the Training tab's epoch data are kept first.
+
+- **A new log line no longer re-renders every line already in the Execution Log.** With 5,000 lines, the last update went from about 2 s to well under 0.2 s in our test harness.
+
+- **The backend starts about a second faster.** Node discovery no longer imports torchvision, whose ops pull in `torch._dynamo` and sympy. The batched MNIST/CIFAR datasets, the Dataset node's default transform and the ImageFolder class list helper are now built the first time a graph uses them. They keep the same import paths and still pickle into DataLoader worker processes. The node catalogue served by `/api/nodes` is unchanged.
+
+- **The examples gallery loads faster.** `GET /api/examples/list` and `/api/examples/tags` keep the last parse of each examples tree and re-read it only when a `graph.json` under it is added, removed, edited or replaced. Installing or switching a pack or project gives a new tree, which is read fresh. The scan also no longer runs on the server's event loop. Median response time is about half of what it was.
+
+- **Editor responses are compressed for remote browsers.** When the editor is opened from another machine (a non-loopback bind), whole JSON and text responses between 1 KiB and 8 MiB are sent gzip-compressed, which makes the node list about a quarter of its size. Streams (run events, NDJSON, the LLM proxy), file downloads, ranged responses and loopback traffic are sent exactly as before.
+
+- **Seeded runs spend far less time per node.** Before each node runs, the engine reseeds the random generators from the run seed and the node's id. torch's own `manual_seed` also queues seed callbacks for CUDA, XPU and MTIA, and records a stack trace each time, even on machines without those devices, where the callbacks can never run. The engine now skips that queueing when none of those devices exists. On a 241-node graph of small tensor ops this cut engine CPU time per run by about 60%. Every generator ends up in exactly the same state, so seeded results are unchanged. If a torch release moves one of the names this relies on, the engine seeds the way it did before.
+
+### Fixed
+
+- **Stop now works on a run stuck downloading a dataset.** A `Dataset`, `HuggingFaceDataset`, `KaggleDataset` or `TextCorpusDataset` node blocked in a download or prepare call (for example offline, retrying a connection) used to ignore Stop. The run stayed running, and seeded runs queued behind it never started. The run is now cancelled within a fraction of a second, and the queue moves on. The abandoned download finishes in the background and its result is discarded. Custom nodes can opt in with `ABANDON_ON_CANCEL = True`.
+
+- **`/api/examples/load` answers bad paths with 4xx instead of 500.** A path longer than the volume allows and a folder named `graph.json` give 404; a `graph.json` that is not JSON gives 422.
+
+### Security
+
+- **The session token is now served to same-origin pages only.** `GET /api/auth/bootstrap` used to hand the token to any page on the default dev origins (`localhost:3000`, `5173`, `5174`), which could then make authenticated changes, plugin installs included. It now refuses any request whose `Sec-Fetch-Site` is not same-origin, or, from a browser without fetch metadata, whose `Origin` does not match the server. The CLI and scripts are unaffected. The response is also marked `no-store`.
+
+- **CodefyUI can no longer be framed by other sites.** Every response now carries `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'`, which blocks clickjacking against the editor. It also carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.
+
+- **A newly minted API key is no longer cacheable.** The `POST /api/keys` response, the only place the key's plaintext appears, is now `Cache-Control: no-store`.
+
+- **A PythonScript node can no longer reach the server's real builtins through an aliased `getattr` or a `match` class pattern.** `g = getattr` followed by a computed attribute name, and `case object(__globals__=g):`, both read closed attributes without the editor's gate seeing them, and through a numpy function's globals reached the real `exec`. Class-pattern attribute names are now checked like any attribute, and the script's `getattr`, `setattr`, `delattr` and `hasattr` check the name when they run.
+
+- **In-canvas scripts can no longer read server state through format strings, or slip a closed attribute name past the guards.** A replacement field such as `'{0.__globals__[os].environ}'` built at run time read any environment variable of the server through a numpy function. `.format` and `.format_map` are now allowed only directly on a string literal without `.` or `[` in its fields; use an f-string instead. A `str` subclass that lied in its `__eq__` got past the run-time attribute check, and now only exact strings are accepted as attribute and module names.
+
+- **Opening a project folder that brings its own `.git` no longer runs commands from its git config.** `core.fsmonitor`, diff `textconv` drivers and filter drivers named in `.git/config` ran on the Source Control tab's status poll and diffs. The tab now turns the monitor off, passes `--no-textconv`, and empties filter drivers for reads (the stock git-lfs filter is kept).
+
+- **A project's `.env` can no longer set `OPENSSL_*` or `GCONV_PATH`.** `OPENSSL_CONF` can make every child process that uses TLS load a shared library from the project; these names are now refused like `LD_PRELOAD`, even for the project named with `--project`. `SSLKEYLOGFILE` is refused for projects opened at run time.
+
+- **An owned project now asks before loading mods that a stopped merge brought in.** A pull whose merge stopped on a conflict left HEAD unmoved with the incoming `mods/` files already on disk, which the "HEAD has not moved" shortcut trusted.
+
+- **Run provenance no longer runs commands from a project's own git config.** Recording the commit and dirty state of a run called `git status` outside the hardened git runner. A project folder shared together with its `.git` could therefore run a `core.fsmonitor` command or a filter driver on every graph run. That call now turns the monitor off and empties filter drivers, except the stock git-lfs filter.
+
+- **Cloning a plugin at a commit, or at a reviewed commit, no longer runs the git-lfs filter.** Those two checkouts skipped the clone's hardening, so an installed git-lfs fetched from wherever the repository's `.lfsconfig` pointed before the user had consented to anything.
+
+- **A plugin zip can no longer write outside its folder on Windows.** A member such as `pkg/D:evil.py` named a drive in a later path segment, which Windows paths resolve outside the destination. A colon is now refused in any segment of a member name.
+
+- **Secrets no longer reach the server log.** Logging now redacts secrets on every log handler, uvicorn's own handlers included. Before this, the editor's session token was written to the server's output on every WebSocket connect (uvicorn logs the `?token=` query at INFO), and a key in a custom LLM endpoint's URL (`https://user:key@host`, `?key=`) went to stderr and `codefyui.log` through httpx's request line. Authorization and API-key headers, URL credentials, token-named query parameters and provider key shapes are replaced by `[REDACTED]`. The patterns scan a long logged blob once.
+
+- **The ChatGPT sign-in token file is private from its first byte.** It is now created 0600 inside a 0700 directory and replaced atomically. It used to be created with the umask's mode (usually world-readable) and chmod-ed afterwards, and a failed write truncated it.
+
+- **The LLM proxy caps what it reads from an upstream.** An error answer is read up to 64 KB, and a model list up to 8 MB (past that the answer is "too large"). A custom endpoint can no longer make the server buffer an unbounded body.
+
+- **Recorded worker paths can no longer name a file outside the data folders on Windows.** A mount or transfer artifact path containing a backslash, a drive (`C:`), an alternate data stream or a NUL is now refused on every OS. Before, on a Windows control plane, `models/C:/Windows/win.ini` resolved to `C:Windows\win.ini`.
+
+- **Agent file reads no longer accept Windows short names.** A path part that exists but that its folder lists under another name, such as an 8.3 alias like `GIT~1` for `.git`, is refused. Such a part previously got past the `.git/`, dotenv and credential-name rules.
+
+- **An empty graph name is refused.** Saving a graph named `""` wrote its files into the `graphs/` folder itself (project mode) or into a hidden `graphs/.json` (flat mode). The save now answers 400.
+
+- **The file listings no longer show symlinks that lead out of their folder.** This covers `/api/images`, `/api/files`, `/api/models` and `/api/media`. Download and delete through such links were already refused; the listing no longer reveals the outside file's size.
+
+- **Inline media is served with `X-Content-Type-Options: nosniff`, and a file still being received is not served.** `/api/media` also answers 404 instead of 500 for a name longer than the volume allows.
+
+- **An image note only draws inline image data.** A graph file could set an image note's content to a remote URL, which the editor fetched as soon as the graph opened. That told a third party who opened the file, when and from where. Only `data:image/` and `blob:` sources are drawn now; anything else shows the empty note.
+
+- **Formulas in descriptions have a size limit.** react-katex ignored KaTeX settings, so `\rule{100000em}{100000em}` in a node or step description could paint over the whole editor. KaTeX now runs with trust off, an expansion limit and a 20em size cap.
+
+- **Plugin assets cannot run as pages.** An HTML or SVG file in a plugin's `assets/` directory was served as a live page at the editor's origin, even for a plugin that declares no browser code. Assets are now served with `Content-Security-Policy: sandbox` and `nosniff`.
+
+- **Plugin repository links accept only web addresses.** A `javascript:` or `data:` URL in a plugin record is shown as text instead of a link.
+
+- **CI no longer runs tag names as shell code.** Release tags and workflow inputs used to be spliced into scripts in install-check.yml and release-build.yml. A tag such as `1.0.0$(...)` is a valid git ref and matches the release trigger, so it ran on the runner. These values now reach the scripts through environment variables.
+
+- **The CI workflows now run with least-privilege tokens and pinned actions.** Every action is referenced by commit SHA. No checkout leaves the job token in `.git/config`, and workflows without a `permissions` block now get a read-only token. The Pages write and OIDC permissions belong to the deploy job alone, and the release asset is built without the shared pnpm cache.
+
+- **The installers fetch a pinned, checksummed uv.** `install.sh`, `install.ps1`, `cdui`'s uv bootstrap and CI now use astral's versioned installer for uv 0.13.8, which checks each download against an embedded sha256. Before, they ran whatever `astral.sh/uv/install.sh` served that day.
+
+- **`cdui update` and the installers accept only version-shaped release tags.** On Windows, `cdui update` passed the tag to `git checkout` through cmd.exe, where a tag containing `&` would start a second command, and a tag starting with `-` was read as a git option on every platform. Tags from the GitHub API, the release page or `CODEFYUI_RELEASE_TAG` must now consist of letters, digits and `._+-`.
+
+- **Starlette 1.3.1 and python-multipart 0.0.31 are now the minimum versions.** The update fixes Starlette's Host and path validation behind `request.url`, its form limits and Windows `StaticFiles`, as well as the multipart form parser. An existing install picks it up on its next `cdui update`. The lockfile also moves urllib3, idna, anyio, certifi, aiohttp, Pillow and others to patched releases, and the frontend's Vite and Vitest tooling, and the docs site's build toolchain, move to patched releases.
+
 ## [3.5.0] — 2026-11-28
 
 ### Added
