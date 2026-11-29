@@ -70,15 +70,15 @@ DEFAULT_IGNORE_INDEX = -100
 class LossNode(BaseNode):
     NODE_NAME = "Loss"
     CATEGORY = "Training"
-    DESCRIPTION = "Cross-entropy, MSE, BCE and ten more losses"
+    DESCRIPTION = "Cross-entropy, MSE, BCE and eight more losses"
     DETAILS = (
-        "Thirteen torch.nn losses. Eleven take two tensors, loss_fn(output, "
+        "Eleven torch.nn losses. Each takes two tensors, loss_fn(output, "
         "target), the call TrainingLoop makes: CrossEntropyLoss, MSELoss, "
         "BCEWithLogitsLoss, L1Loss, SmoothL1Loss, NLLLoss, KLDivLoss, "
         "HuberLoss, BCELoss, HingeEmbeddingLoss (target +1/-1) and "
-        "PoissonNLLLoss (output read as a log-rate). MarginRankingLoss and "
-        "CosineEmbeddingLoss take three, loss_fn(input1, input2, target), so "
-        "TrainingLoop cannot call them; call them from a PythonScript node. "
+        "PoissonNLLLoss (output read as a log-rate). A loss that takes three "
+        "tensors (MarginRankingLoss, CosineEmbeddingLoss) is not offered, "
+        "because TrainingLoop cannot call it; use a PythonScript node for one. "
         "The options that only some "
         "of them take (label_smoothing, per-class weight, ignore_index, "
         "pos_weight, delta) are shown "
@@ -92,12 +92,10 @@ class LossNode(BaseNode):
     KEYWORDS: tuple[str, ...] = (
         "nn.CrossEntropyLoss", "nn.MSELoss", "nn.BCEWithLogitsLoss",
         "nn.L1Loss", "nn.SmoothL1Loss", "nn.NLLLoss", "nn.KLDivLoss",
-        "nn.HuberLoss", "nn.BCELoss", "nn.MarginRankingLoss",
-        "nn.CosineEmbeddingLoss", "nn.HingeEmbeddingLoss", "nn.PoissonNLLLoss",
+        "nn.HuberLoss", "nn.BCELoss", "nn.HingeEmbeddingLoss", "nn.PoissonNLLLoss",
         "CrossEntropyLoss", "MSELoss", "BCEWithLogitsLoss", "L1Loss",
         "SmoothL1Loss", "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss",
-        "MarginRankingLoss", "CosineEmbeddingLoss", "HingeEmbeddingLoss",
-        "PoissonNLLLoss", "cross entropy", "mean squared error", "MAE",
+        "HingeEmbeddingLoss", "PoissonNLLLoss", "cross entropy", "mean squared error", "MAE",
         "label smoothing", "criterion", "損失函數", "交叉熵",
     )
 
