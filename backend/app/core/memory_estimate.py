@@ -663,7 +663,7 @@ _SEQUENCE_LAYERS = frozenset({
 #: Layer types whose params say what input they take.
 _SHAPED_LAYERS = frozenset({
     "Linear", "Conv1d", "ConvTranspose1d", "Conv2d", "ConvTranspose2d", "BatchNorm2d",
-    "BatchNorm1d", "InstanceNorm2d", "GroupNorm", "LayerNorm", "Embedding",
+    "BatchNorm1d", "InstanceNorm2d", "GroupNorm", "LayerNorm", "RMSNorm", "Embedding",
     "LSTM", "GRU", "RNN", "TransformerEncoder", "TransformerDecoder",
     "MultiHeadAttention", "PositionalEncoding",
 })
@@ -722,7 +722,7 @@ def _layer_inputs(layer: Mapping[str, Any], sides: list[int],
         return sequence(lambda t: ("long", (t,)))
     width = get("normalized_shape", "input_size", "d_model", "embed_dim") or 1
     shapes = sequence(lambda t: ("float", (t, width)))
-    if kind == "LayerNorm":
+    if kind in ("LayerNorm", "RMSNorm"):
         shapes = flat(width) + shapes
     return shapes
 

@@ -137,6 +137,10 @@ const LAYER_DEFS: LayerDef[] = [
     params: [p_int('normalized_shape', 512, 'Normalized shape')],
   },
   {
+    type: 'RMSNorm', category: 'Normalization',
+    params: [p_int('normalized_shape', 512, 'Normalized shape')],
+  },
+  {
     type: 'GroupNorm', category: 'Normalization',
     params: [p_int('num_groups', 8, 'Number of groups'), p_int('num_channels', 32, 'Number of channels')],
   },

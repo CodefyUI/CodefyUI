@@ -160,6 +160,41 @@ class TransformerDecoderBlock(nn.Module):
         )
 
 
+class RMSNormFallback(nn.Module):
+    """``nn.RMSNorm`` for a torch that lacks it (it arrived in 2.4).
+
+    Same math (``x / sqrt(mean(x^2) + eps) * weight`` over the trailing
+    ``normalized_shape`` dims), the same ``weight`` parameter name and the
+    same ``eps=None`` rule (the dtype's machine epsilon), so a state dict
+    moves between the two unchanged.
+    """
+
+    def __init__(self, normalized_shape, eps: float | None = None,
+                 elementwise_affine: bool = True):
+        super().__init__()
+        if isinstance(normalized_shape, int):
+            normalized_shape = (normalized_shape,)
+        self.normalized_shape = tuple(int(d) for d in normalized_shape)
+        self.eps = eps
+        if elementwise_affine:
+            self.weight = nn.Parameter(torch.ones(self.normalized_shape))
+        else:
+            self.register_parameter("weight", None)
+
+    def forward(self, x):
+        dims = tuple(range(-len(self.normalized_shape), 0))
+        eps = self.eps if self.eps is not None else torch.finfo(x.dtype).eps
+        y = x * torch.rsqrt(x.pow(2).mean(dim=dims, keepdim=True) + eps)
+        return y * self.weight if self.weight is not None else y
+
+
+def make_rms_norm(normalized_shape, eps: float | None = None,
+                  elementwise_affine: bool = True) -> nn.Module:
+    """``nn.RMSNorm`` when this torch has it, else :class:`RMSNormFallback`."""
+    cls = getattr(nn, "RMSNorm", None) or RMSNormFallback
+    return cls(normalized_shape, eps=eps, elementwise_affine=elementwise_affine)
+
+
 class LSTMBlock(nn.Module):
     """``nn.LSTM`` returning only the output tensor (drops the hidden state)."""
 

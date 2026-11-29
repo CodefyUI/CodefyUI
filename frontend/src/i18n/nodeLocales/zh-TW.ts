@@ -349,6 +349,17 @@ const zhTW: NodeTranslations = {
       eps: '數值穩定性的 Epsilon',
     },
   },
+  RMSNorm: {
+    description: '用每個樣本的均方根縮放它',
+    details:
+      '底層是 nn.RMSNorm（torch 沒有時改用等價的模組）：在最後 normalized_shape 個維度上計算 ' +
+      '$y = \\frac{x}{\\sqrt{\\mathrm{mean}(x^2) + \\epsilon}} \\gamma$。和 LayerNorm 不同，它不減平均也不加偏差，' +
+      'LLaMA 類的 Transformer 使用它。normalized_shape 以逗號分隔整數，例如 512 或 64,32。',
+    params: {
+      normalized_shape: '要正規化的維度形狀（逗號分隔整數）',
+      eps: '數值穩定性的 Epsilon',
+    },
+  },
   GroupNorm: {
     description: '把通道分成幾組，在每一組之內做正規化',
     details:
