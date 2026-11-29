@@ -1,0 +1,25 @@
+.hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: var(--sp-1) 0 var(--sp-1) 80px;
+  padding: var(--sp-2);
+  border-radius: 4px;
+  background: var(--surface-hover, rgba(255, 255, 255, 0.04));
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--text-secondary);
+  white-space: normal;
+  word-break: break-word;
+  user-select: text;
+}
+
+.compact {
+  margin: var(--sp-1) 0 0 0;
+  padding: var(--sp-1) var(--sp-2);
+}
+
+.label {
+  font-weight: 600;
+  color: var(--text-primary);
+}

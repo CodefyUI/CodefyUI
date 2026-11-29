@@ -5,6 +5,7 @@ import { useWorkerStore } from '../../store/workerStore';
 import { useUIStore } from '../../store/uiStore';
 import { useI18n } from '../../i18n';
 import { friendlyError } from '../../utils/errorMessages';
+import { ErrorHint } from '../ErrorHint/ErrorHint';
 import { LossChart, type ChartSeries } from './LossChart';
 import { RunsPanel } from './RunsPanel';
 import { ChartView } from '../shared/ChartView';
@@ -566,6 +567,9 @@ export function ResultsPanel() {
                       </span>
                     )}
                   </div>
+                  {/* The plain-language reading of this error, under the
+                      raw message, which stays as it came (core/error_hints). */}
+                  {isError && entry.hint && <ErrorHint hint={entry.hint} />}
                   {isError && isExpanded && (
                     <div className={styles.expandedDetail}>
                       {friendlyError(entry.message)}

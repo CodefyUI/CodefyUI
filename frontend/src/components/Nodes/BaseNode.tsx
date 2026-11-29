@@ -15,6 +15,7 @@ import { outputSummaryOf, useTabStore } from '../../store/tabStore';
 import { SWITCH_OUTPUT, isSwitchNode, switchOutputType } from '../../utils/switchNode';
 import { useToastStore } from '../../store/toastStore';
 import { downloadModelFile } from '../../api/rest';
+import { useErrorHintTitle } from '../ErrorHint/useErrorHintTitle';
 import { useI18n, type TranslationKey } from '../../i18n';
 import {
   localizedPackTitle,
@@ -182,6 +183,8 @@ export function BaseNodeBody({ id, data, selected, bodyExtra }: BaseNodeProps) {
   // scripts/check-contrast.mjs.
   const headerFill = mixColor(SURFACE_RAISED, headerColor, NODE_HEADER_TINT);
   const { t, tn } = useI18n();
+  // The raw error plus its plain-language hint, for the footer's tooltip.
+  const errorTitle = useErrorHintTitle(id, data.error);
   // One subscription per card, to three slices that change only when a
   // catalog refresh lands — so a canvas full of nodes pays a selector compare
   // each and nothing per frame. (No ResizeObserver, no measuring: the badge
@@ -621,7 +624,7 @@ export function BaseNodeBody({ id, data, selected, bodyExtra }: BaseNodeProps) {
       {data.executionStatus === 'error' && data.error && (
         <div
           className={`${styles.statusFooter} ${styles.statusError}`}
-          title={data.error}
+          title={errorTitle}
         >
           {t('node.error', { error: data.error })}
         </div>

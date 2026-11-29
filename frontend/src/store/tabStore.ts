@@ -1,3 +1,4 @@
+import type { ErrorHint } from '../utils/errorHints';
 import { create, type StateCreator } from 'zustand';
 import { applyNodeChanges, applyEdgeChanges } from '@xyflow/react';
 import type { Node, Edge, NodeChange, EdgeChange, Connection } from '@xyflow/react';
@@ -165,6 +166,11 @@ export interface LogEntry {
   chart?: LogChartPayload;
   /** Set when `kind === 'video'` (#310) — the clip reference to play. */
   video?: LogVideoPayload;
+  /**
+   * On a node's error line: the server's plain-language hint
+   * (`core/error_hints.py`), drawn under the raw message.
+   */
+  hint?: ErrorHint;
 }
 
 interface UndoSnapshot {
