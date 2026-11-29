@@ -711,6 +711,24 @@ def _release_dist_url() -> str:
     return f"https://github.com/{RELEASE_REPO}/releases/download/{tag}/{RELEASE_ASSET}"
 
 
+#: What a release tag may look like before it reaches git or a URL: version
+#: characters only, not starting with ``-``. On Windows ``run`` goes through
+#: cmd.exe, and ``subprocess.list2cmdline`` leaves ``&``, ``|``, ``^`` and
+#: ``%`` bare, all legal in a git ref; a leading ``-`` is a git option.
+#: install.sh keeps the same set from the release page.
+_RELEASE_TAG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*")
+
+
+def _valid_release_tag(tag: "str | None") -> bool:
+    return bool(tag) and _RELEASE_TAG_RE.fullmatch(tag) is not None
+
+
+def _refuse_release_tag(tag: str) -> None:
+    print(t(f"  release tag 含有版本號以外的字元，不予採用：{tag!r}",
+            f"  The release tag has characters a version does not, refused: {tag!r}"),
+          file=sys.stderr)
+
+
 def _resolve_release_tag() -> "str | None":
     """Resolve the release tag to install (``latest`` → concrete version).
 
@@ -728,6 +746,9 @@ def _resolve_release_tag() -> "str | None":
 
     tag = os.environ.get("CODEFYUI_RELEASE_TAG", "latest").strip() or "latest"
     if tag != "latest":
+        if not _valid_release_tag(tag):
+            _refuse_release_tag(tag)
+            return None
         return tag
     url = f"https://api.github.com/repos/{RELEASE_REPO}/releases/latest"
     try:
@@ -738,6 +759,9 @@ def _resolve_release_tag() -> "str | None":
         name = data.get("tag_name") if isinstance(data, dict) else None
         if not name:
             raise ValueError("the answer has no tag_name")
+        if not isinstance(name, str) or not _valid_release_tag(name):
+            _refuse_release_tag(str(name))
+            return None
         return name
     # OSError and HTTPException, not just URLError: a connection that drops
     # while the answer is read raises from http.client unwrapped
@@ -762,7 +786,11 @@ def _resolve_release_tag() -> "str | None":
         print(t(f"  release 頁面沒有轉到任何版本：{final}",
                 f"  The release page redirected to no release: {final}"))
         return None
-    return unquote(match.group(1))
+    name = unquote(match.group(1))
+    if not _valid_release_tag(name):
+        _refuse_release_tag(name)
+        return None
+    return name
 
 
 def fetch_release_dist() -> bool:
@@ -1652,6 +1680,11 @@ def update() -> None:
     # pnpm is present, which suits a pinned checkout too.
     explicit_tag = os.environ.get("CODEFYUI_RELEASE_TAG", "").strip()
     if explicit_tag and explicit_tag != "latest":
+        if not _valid_release_tag(explicit_tag):
+            # Goes to `git checkout` through cmd.exe on Windows; see
+            # _RELEASE_TAG_RE. Stop before git touches anything.
+            _refuse_release_tag(explicit_tag)
+            sys.exit(1)
         pinned_tag = explicit_tag
     elif will_build_from_source:
         pinned_tag = None
