@@ -36,19 +36,29 @@ const counts = {
   canvas: 0,
   nodeWrapper: 0,
   nodeCard: 0,
+  nodeMount: 0,
   edge: 0,
   nodeIds: new Set<string>(),
   reset() {
     this.canvas = 0;
     this.nodeWrapper = 0;
     this.nodeCard = 0;
+    this.nodeMount = 0;
     this.edge = 0;
     this.nodeIds.clear();
   },
 };
 
+const cardTypes = vi.hoisted(() => new Map<string, unknown>());
+const REACT_MEMO = Symbol.for('react.memo');
+
 const onNodeRender: ProfilerOnRenderCallback = (id, phase) => {
-  if (phase === 'mount') return;
+  // Mounts are counted apart: a scenario that remounts cards wholesale must
+  // show up, not hide behind the update counter (review 4).
+  if (phase === 'mount') {
+    counts.nodeMount += 1;
+    return;
+  }
   counts.nodeCard += 1;
   counts.nodeIds.add(id);
 };
@@ -60,6 +70,11 @@ const onEdgeRender: ProfilerOnRenderCallback = (_id, phase) => {
 vi.mock('../components/Nodes/NodeCardBoundary', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../components/Nodes/NodeCardBoundary')>();
   const profiled = (Card: ComponentType<NodeProps>) => {
+    // A Profiler reports whenever its parent renders, even when the card
+    // inside bails out on its memo, so the harness puts the same shallow memo
+    // in front of it. That memo must not stand in for a production one the
+    // cards lost: `cardTypes` records each card type, and the first test
+    // checks that the ones this graph draws are memoized themselves (review 4).
     const Inner = memo(function ProfiledCard(props: NodeProps) {
       return (
         <Profiler id={props.id} onRender={onNodeRender}>
@@ -76,7 +91,12 @@ vi.mock('../components/Nodes/NodeCardBoundary', async (importOriginal) => {
     ...actual,
     withNodeCardBoundaries: (types: Record<string, ComponentType<NodeProps>>) =>
       actual.withNodeCardBoundaries(
-        Object.fromEntries(Object.entries(types).map(([k, Card]) => [k, profiled(Card)])) as never,
+        Object.fromEntries(
+          Object.entries(types).map(([k, Card]) => {
+            cardTypes.set(k, Card);
+            return [k, profiled(Card)];
+          }),
+        ) as never,
       ),
   };
 });
@@ -128,6 +148,7 @@ interface Row {
   card: number;
   distinct: number;
   edge: number;
+  mounts: number;
   ms: number;
 }
 const rows: Row[] = [];
@@ -145,9 +166,12 @@ function record(scenario: string, actions: number, body: () => void): Row {
     card: counts.nodeCard,
     distinct: counts.nodeIds.size,
     edge: counts.edge,
+    mounts: counts.nodeMount,
     ms: performance.now() - started,
   };
   rows.push(row);
+  // No scenario here adds a node: a card mounting means cards were remounted.
+  expect(row.mounts).toBe(0);
   return row;
 }
 
@@ -230,6 +254,16 @@ afterEach(() => {
 });
 
 describe('render counts on a 300-node graph', () => {
+  it('the card types this graph draws are memoized in production, not only by this harness', () => {
+    mount();
+    const used = new Set(graph.nodes.map((n) => n.type ?? 'default'));
+    expect(used.size).toBeGreaterThan(0);
+    for (const type of used) {
+      expect(cardTypes.has(type), type).toBe(true);
+      expect((cardTypes.get(type) as { $$typeof?: symbol }).$$typeof, type).toBe(REACT_MEMO);
+    }
+  }, SCENARIO_TIMEOUT_MS);
+
   it('(a) dragging one node re-renders only that node', () => {
     mount();
     const FRAMES = 30;
@@ -244,7 +278,11 @@ describe('render counts on a 300-node graph', () => {
         act(() => useTabStore.getState().onNodesChange([change]));
       }
     });
-    expect(row.distinct).toBeLessThanOrEqual(1);
+    // It happened: the node moved and its card drew it.
+    const moved = useTabStore.getState().tabs.find((t) => t.id === TAB_ID)!.nodes.find((n) => n.id === target.id)!;
+    expect(moved.position.x).toBe(target.position.x + FRAMES - 1);
+    expect(row.distinct).toBe(1);
+    expect(row.card).toBeGreaterThanOrEqual(FRAMES);
     expect(row.card).toBeLessThanOrEqual(FRAMES * 2);
     // The edges into and out of the dragged node follow it; no others.
     expect(row.edge).toBeLessThanOrEqual(FRAMES * 6);
@@ -274,7 +312,11 @@ describe('render counts on a 300-node graph', () => {
         act(() => useTabStore.getState().updateNodeParams(target.id, { units: 100 + i }));
       }
     });
-    expect(row.distinct).toBeLessThanOrEqual(1);
+    // It happened: the param holds the last value and the card re-rendered.
+    const edited = useTabStore.getState().tabs.find((t) => t.id === TAB_ID)!.nodes.find((n) => n.id === target.id)!;
+    expect(edited.data.params.units).toBe(100 + EDITS - 1);
+    expect(row.distinct).toBe(1);
+    expect(row.card).toBeGreaterThanOrEqual(1);
     expect(row.card).toBeLessThanOrEqual(EDITS * 2);
   }, SCENARIO_TIMEOUT_MS);
 
@@ -314,6 +356,8 @@ describe('render counts on a 300-node graph', () => {
         );
       }
     });
+    // It happened: every line is in the tab's log.
+    expect(useTabStore.getState().tabs.find((t) => t.id === TAB_ID)!.logs).toHaveLength(LINES);
     expect(row.card).toBe(0);
     expect(row.edge).toBe(0);
     // Nor the canvas itself: a log line is not something it draws. It used to
