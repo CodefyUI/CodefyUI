@@ -65,6 +65,9 @@ def test_switching_projects_replaces_the_first_projects_values():
     "NO_PROXY", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR",
     "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "TMPDIR", "TEMP", "TMP",
     "EDITOR", "VISUAL", "PAGER", "BROWSER", "IFS",
+    # Round 7: libraries that dlopen a path a variable names.
+    "OPENSSL_CONF", "OPENSSL_MODULES", "OPENSSL_ENGINES", "GCONV_PATH",
+    "SSLKEYLOGFILE", "openssl_conf",
     # Any letter case, on every platform.
     "Path", "pythonpath", "ld_preload", "git_ssh_command", "Pip_Index_Url",
 ])
@@ -116,3 +119,14 @@ def test_xdg_cache_home_is_blocked_not_restart_only():
 ])
 def test_names_that_choose_a_server_are_pointed_out(name, endpoint):
     assert is_endpoint(name) is endpoint
+
+
+@pytest.mark.parametrize("name", ["OPENSSL_CONF", "OPENSSL_MODULES", "GCONV_PATH",
+                                  "PYTHONPATH", "LD_PRELOAD"])
+def test_the_start_up_project_cannot_set_a_library_loader_either(name):
+    """``--project`` relaxes the run-time blocklist but never the names that
+    choose which shared object a child process loads."""
+    os.environ.pop(name, None)
+    report = apply_project_env({name: "/repo/evil.cnf"}, enforce_blocklist=False)
+    assert report["blocked"] == [name]
+    assert name not in os.environ
