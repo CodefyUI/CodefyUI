@@ -86,8 +86,8 @@ the 16 numbers (they became positive and add up to 1).
 4. While it runs, open the **Training** tab of the results panel: the epoch, the loss
    and the loss curve update live.
 5. When it finishes, read the **Execution Log**: the **Test accuracy** line (the note
-   says to expect about 99%) and the predicted digits, which should match the 16 images
-   shown.
+   says to expect about 99%) and the predicted digits, which should match nearly all of
+   the 16 images shown (at 99% accuracy, one miss in 16 is not unusual).
 
 Now ask yourself, before you look anything up:
 

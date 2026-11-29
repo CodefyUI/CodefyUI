@@ -13,7 +13,8 @@ class ArangeNode(BaseNode):
         "Wraps `torch.arange(start, end, step)`. The stop value is NOT included, as "
         "with Python's `range`: start=0, end=5 gives [0, 1, 2, 3, 4]. Shape rule: "
         "`ceil((end - start) / step)` entries. `int64` suits positions and indices "
-        "(for example an Embedding input), `float32` everything else. Use Linspace "
+        "(for example an Embedding input), `float32` everything else. With int64, "
+        "start, end and step must be whole numbers. Use Linspace "
         "to fix the number of points instead of the step."
     )
     KEYWORDS: tuple[str, ...] = ("torch.arange", "arange", "range", "np.arange", "positions", "等差數列", "序列")

@@ -10,7 +10,7 @@ class PairedCosineSimilarityNode(BaseNode):
     DESCRIPTION = "Cosine similarity of matching vectors in two tensors"
     DETAILS = (
         "Wraps `torch.nn.functional.cosine_similarity`: compares a[i] with "
-        "b[i] along `dim`, $\\frac{a \\cdot b}{\\max(\\|a\\| \\|b\\|, \\epsilon)}$, "
+        "b[i] along `dim`, $\\frac{a \\cdot b}{\\max(\\|a\\|, \\epsilon) \\max(\\|b\\|, \\epsilon)}$, "
         "and removes that dimension; the other dimensions broadcast. For every "
         "query against every key (retrieval, top-k) use the LLM "
         "CosineSimilarity node instead."
@@ -36,7 +36,7 @@ class PairedCosineSimilarityNode(BaseNode):
         return [
             ParamDefinition(name="dim", param_type=ParamType.INT, default=-1, description="Dimension holding each vector"),
             ParamDefinition(name="eps", param_type=ParamType.FLOAT, default=1e-8, min_value=0.0,
-                            description="Lower bound on the norm product, so a zero vector gives 0 instead of NaN"),
+                            description="Lower bound on each vector's norm, so a zero vector gives 0 instead of NaN"),
         ]
 
     def execute(self, inputs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:

@@ -17,7 +17,7 @@ class SubtractNode(BaseNode):
 
     @classmethod
     def define_outputs(cls) -> list[PortDefinition]:
-        return binary_output("Result of a - b")
+        return binary_output("Result of a - alpha * b")
 
     @classmethod
     def define_params(cls) -> list[ParamDefinition]:

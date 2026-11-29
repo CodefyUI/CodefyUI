@@ -111,7 +111,7 @@
           "check": [
             {
               "q": {"en": "Why must the inference model have exactly the same layers as the trained one?", "zh-TW": "為什麼推論用的模型必須和訓練時的層完全一樣？"},
-              "a": {"en": "The saved file holds one tensor per layer parameter; a different layout has nowhere to put them.", "zh-TW": "存檔裡每個層參數對應一個張量；層的配置不同就沒有地方放它們。"}
+              "a": {"en": "Loading needs a parameter with the same name and shape for every saved tensor. Even when those match, the model computes what the trained one did only if every layer, activations included, is the same.", "zh-TW": "載入時，每個存下的張量都要有名稱與形狀相同的參數可以放。即使這些都對得上，也要每一層（包括活化函數）都相同，模型算出的結果才會和訓練好的那個一樣。"}
             }
           ]
         }
@@ -179,7 +179,7 @@
           "check": [
             {
               "q": {"en": "Why is a loss of 2.30 a warning sign on a 10-class problem?", "zh-TW": "在 10 類問題上，損失 2.30 為什麼是警訊？"},
-              "a": {"en": "ln(10) is about 2.30, the cross-entropy of giving every class probability 0.1: the model has learned nothing.", "zh-TW": "ln(10) 約等於 2.30，也就是每類都給 0.1 機率時的交叉熵：模型什麼都沒學到。"}
+              "a": {"en": "ln(10) is about 2.30, the cross-entropy of giving every class probability 0.1. A loss that stays there while accuracy stays near 10% means the model has not got past that uniform guess.", "zh-TW": "ln(10) 約等於 2.30，也就是每類都給 0.1 機率時的交叉熵。損失一直停在這裡、準確率也一直在 10% 左右，代表模型還沒有超越平均亂猜。"}
             }
           ]
         },
@@ -338,7 +338,7 @@
           "check": [
             {
               "q": {"en": "What does momentum add to SGD?", "zh-TW": "動量為 SGD 增加了什麼？"},
-              "a": {"en": "A running average of past gradients, so steps keep going in directions that agree over time.", "zh-TW": "過去梯度的移動平均，讓步伐持續朝一致的方向前進。"}
+              "a": {"en": "An exponentially weighted sum of past gradients (each step adds the new gradient to momentum times the old sum), so steps keep going in directions that agree over time.", "zh-TW": "過去梯度的指數加權累積（每一步把新梯度加上 momentum 乘以舊的累積），讓步伐持續朝一致的方向前進。"}
             }
           ]
         },
@@ -395,7 +395,7 @@
           "check": [
             {
               "q": {"en": "What is the validation set for, if the test set already exists?", "zh-TW": "已經有測試集了，驗證集用來做什麼？"},
-              "a": {"en": "Choosing settings and when to stop; the test set is kept for one final, unbiased measurement.", "zh-TW": "用來挑選設定與決定何時停止；測試集保留給最後一次不偏的量測。"}
+              "a": {"en": "Choosing settings and when to stop; the test set is kept for one final, unbiased measurement. The earlier lessons compare test accuracy only to show an effect: picking a setting by it would make the test score too optimistic.", "zh-TW": "用來挑選設定與決定何時停止；測試集保留給最後一次不偏的量測。前面幾課比較測試準確率只是為了展示效果；如果靠它挑設定，測試分數就會過於樂觀。"}
             }
           ]
         },
@@ -409,7 +409,7 @@
           ],
           "try": [
             {"en": "Set early_stopping_patience to 2. Does training stop sooner? Is the result worse?", "zh-TW": "把 early_stopping_patience 設成 2。訓練更早停止了嗎？結果變差了嗎？"},
-            {"en": "Set patience to 0 to turn it off and compare the final validation loss.", "zh-TW": "把 patience 設成 0 以關閉它，並比較最後的驗證損失。"}
+            {"en": "Set early_stopping_patience to 0 to turn it off and compare the final validation loss.", "zh-TW": "把 early_stopping_patience 設成 0 以關閉它，並比較最後的驗證損失。"}
           ],
           "check": [
             {

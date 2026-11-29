@@ -11,8 +11,9 @@ class StdNode(BaseNode):
     DESCRIPTION = "Standard deviation over one or more dimensions"
     DETAILS = (
         "Wraps `torch.std(tensor, dim, correction, keepdim)`. The sum of squared deviations "
-        "is divided by N - correction: correction 1 (the default) is the unbiased sample "
-        "standard deviation, 0 the population one (as TensorStats reports). The named dims are "
+        "is divided by N - correction: correction 1 (the default) is the sample standard "
+        "deviation (the square root of the unbiased variance, itself slightly biased), "
+        "0 the population one (as TensorStats reports). The named dims are "
         "removed (kept as length 1 with keepdim); blank dim reduces every element. Integer "
         "and bool input is promoted to float32. Fewer than correction + 1 elements per slice "
         "is refused rather than returned as NaN."
@@ -31,7 +32,7 @@ class StdNode(BaseNode):
     def define_params(cls) -> list[ParamDefinition]:
         return dim_params("reduces") + [
             ParamDefinition(name="correction", param_type=ParamType.INT, default=1, min_value=0,
-                            description="Divide by N - correction: 1 is unbiased (sample), 0 is population"),
+                            description="Divide by N - correction: 1 is the sample form (N - 1), 0 is population"),
         ]
 
     def execute(self, inputs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:

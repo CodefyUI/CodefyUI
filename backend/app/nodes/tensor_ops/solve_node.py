@@ -10,10 +10,11 @@ class SolveNode(BaseNode):
     DESCRIPTION = "Solve the linear system A x = B for x"
     DETAILS = (
         "mode = exact wraps `torch.linalg.solve`: A is (..., n, n) and "
-        "invertible, B is (..., n, k) or (..., n); x has B's shape and batch "
-        "dimensions broadcast. A singular A stops the run with a message. "
+        "invertible, B is (..., n, k) or (n,); x is (..., n, k), or (..., n) "
+        "for a vector B, where ... is the broadcast of the batch dimensions of "
+        "A and B. A singular A stops the run with a message. "
         "mode = least_squares wraps `torch.linalg.lstsq`: A is (..., m, n), B "
-        "is (..., m, k), and x (..., n, k) minimises $\\|Ax - B\\|$, which also "
+        "is (..., m, k) or (m,), and x (..., n, k) or (..., n) minimises $\\|Ax - B\\|$, which also "
         "covers over- and under-determined systems."
     )
     KEYWORDS: tuple[str, ...] = (

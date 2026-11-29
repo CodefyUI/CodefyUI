@@ -10,7 +10,9 @@ class RNNNode(StatefulModuleMixin, BaseNode):
     DESCRIPTION = "Ungated scan of a sequence: all states and the last"
     DETAILS = (
         "Backed by nn.RNN, the plain Elman layer $h_t=\\tanh(W x_t + U h_{t-1} + b)$ "
-        "(or relu). The `output` port carries the hidden state at every time step, "
+        "(or relu). The `output` port carries the last layer's hidden state at every "
+        "time step (both directions side by side when bidirectional, so 2 * "
+        "hidden_size wide), "
         "and `hidden` carries the final one, shaped (num_layers * directions, "
         "batch, hidden_size). With batch_first on, the input is (batch, seq_len, "
         "input_size)."

@@ -205,9 +205,9 @@ with a `BaseNode` subclass. It appears in the palette as `project:<NODE_NAME>`.
 
 ## The Copilot with a local model
 
-With a local model, no student text, graph or result leaves the room: the Copilot's
-requests go from the browser to the CodefyUI server and from there only to the
-endpoint you configure.
+The Copilot's requests go from the browser to the CodefyUI server and from there to
+the endpoint you configure. With that endpoint on a machine in the room, the Copilot
+sends no student text, graph or result out of the room.
 
 1. Install [Ollama](https://ollama.com) (or LM Studio, or vLLM) and pull a model that
    supports tool calling, for example `ollama pull qwen3`. The Copilot works by calling
@@ -244,7 +244,8 @@ See [Graph Copilot](/advanced/graph-copilot) for the providers and how keys are 
   lab's vocabulary) is offered too and takes precedence over a built-in skill of the
   same name; see [Agent Skills](/advanced/skills).
 - **Ask** mode (in the Copilot panel) removes every tool that edits, saves or runs. For
-  an exam-style exercise, ask students to stay in **Ask** mode.
+  an exam-style exercise, ask students to stay in **Ask** mode. Students can switch
+  modes themselves, so this is an agreement, not a lock.
 
 ## An example 90-minute lab
 
