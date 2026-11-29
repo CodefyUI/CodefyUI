@@ -38,8 +38,8 @@ def test_nonzero_matches_torch(x):
 
 def test_nonzero_empty_and_scalar():
     assert NonZeroNode().execute({"tensor": torch.zeros(2, 3)}, {})["tensor"].shape == (0, 2)
-    with pytest.raises(ValueError, match="scalar"):
-        NonZeroNode().execute({"tensor": torch.tensor(1.0)}, {})
+    # A scalar works as in torch.nonzero: (1, 0) when it is nonzero.
+    assert NonZeroNode().execute({"tensor": torch.tensor(1.0)}, {})["tensor"].shape == (1, 0)
 
 
 @pytest.mark.parametrize("x, minlength", [(torch.tensor([0, 1, 1, 4]), 0), (torch.tensor([2, 2]), 5)])
