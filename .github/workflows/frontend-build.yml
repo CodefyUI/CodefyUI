@@ -102,11 +102,15 @@ jobs:
 
       - name: Summarize
         if: always()
+        env:
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          EVENT: ${{ github.event_name }}
         run: |
           {
             echo "### Frontend build summary"
             echo ""
-            echo "- Commit: \`${{ github.sha }}\`"
-            echo "- Ref:    \`${{ github.ref }}\`"
-            echo "- Event:  \`${{ github.event_name }}\`"
+            echo "- Commit: \`$SHA\`"
+            echo "- Ref:    \`$REF\`"
+            echo "- Event:  \`$EVENT\`"
           } >> "$GITHUB_STEP_SUMMARY"

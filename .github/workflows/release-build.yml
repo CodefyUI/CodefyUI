@@ -114,10 +114,12 @@ jobs:
           version: 9
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        # No pnpm cache here: the release asset is built from a fresh
+        # download checked against the lockfile, never from a store that an
+        # earlier run on another ref could have written.
         with:
           node-version: '24'
-          cache: 'pnpm'
-          cache-dependency-path: frontend/pnpm-lock.yaml
+          package-manager-cache: false
 
       - name: Install frontend deps
         working-directory: frontend
@@ -314,6 +316,9 @@ jobs:
         # a tag such as 1.0.0$(...) would run as a command in this job.
         env:
           TAG: ${{ steps.resolve.outputs.tag }}
+          SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+          SIZE: ${{ steps.pack.outputs.size_human }}
         run: |
           {
             echo "### Release Build Summary"
@@ -321,7 +326,7 @@ jobs:
             echo "| Field | Value |"
             echo "|-------|-------|"
             echo "| Tag        | \`$TAG\` |"
-            echo "| Commit SHA | \`${{ github.sha }}\` |"
-            echo "| Event      | \`${{ github.event_name }}\` |"
-            echo "| Asset size | ${{ steps.pack.outputs.size_human }} |"
+            echo "| Commit SHA | \`$SHA\` |"
+            echo "| Event      | \`$EVENT\` |"
+            echo "| Asset size | $SIZE |"
           } >> "$GITHUB_STEP_SUMMARY"
