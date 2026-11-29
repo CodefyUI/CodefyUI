@@ -328,9 +328,13 @@ def build_node_output_entries(
 
     # Log output (Print node etc.) is text, and says so.
     if "__log__" in result:
-        entries.append(
-            {"output_kind": OUTPUT_KIND_TEXT, OUTPUT_KIND_TEXT: str(result["__log__"])}
-        )
+        entry = {"output_kind": OUTPUT_KIND_TEXT, OUTPUT_KIND_TEXT: str(result["__log__"])}
+        # A warning a node wants explained (core.error_hints id + values),
+        # e.g. TrainingLoop's non-finite loss. Older clients ignore it.
+        hint = result.get("__log_hint__")
+        if isinstance(hint, dict) and isinstance(hint.get("id"), str):
+            entry["hint"] = hint
+        entries.append(entry)
 
     # Declared media ports, kind by kind. A declared port that produced
     # nothing this run is skipped rather than announced as an empty payload.

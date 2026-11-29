@@ -8,6 +8,7 @@ from ...core.device_utils import DEVICE_PARAM_DESCRIPTION, DEVICE_PARAM_OPTIONS
 from ...core.distributed import STRATEGIES, STRATEGY_SINGLE, data_parallel_for
 from ...core.node_base import BaseNode, DataType, ParamDefinition, ParamType, PortDefinition
 from .evaluate_model_node import count_correct
+from .loss_watch import LossWatch
 
 logger = logging.getLogger(__name__)
 
@@ -2020,6 +2021,8 @@ class TrainingLoopNode(BaseNode):
                 # so val_loss and val_accuracy count each sample once.
                 val_real_samples = parallel.real_samples(val_dataloader)
         throttle = ProgressThrottle(progress_callback)
+        # Looks only at loss values already read back below; see loss_watch.
+        loss_watch = LossWatch(context=context, logger=logger)
         total_batches = loader_length(dataloader)
         total_val_batches = loader_length(val_dataloader)
 
@@ -2564,19 +2567,27 @@ class TrainingLoopNode(BaseNode):
                     # points. Keying off ``global_batch`` rather than
                     # ``batch_index`` keeps the spacing even across an epoch
                     # boundary whose batch count is not a multiple of it.
-                    record_metric("train_loss_batch",
-                                  float(batch_loss_t) if parallel is None
-                                  else parallel.mean(batch_loss_t),
+                    batch_loss_value = (float(batch_loss_t) if parallel is None
+                                        else parallel.mean(batch_loss_t))
+                    loss_watch.seen(batch_loss_value, epoch=epoch + 1,
+                                    step=batch_index + 1, lr=current_lr)
+                    record_metric("train_loss_batch", batch_loss_value,
                                   global_batch)
+
                 # A factory, so the read-back happens only for the ~2
                 # frames a second the throttle lets through.
-                throttle.emit(lambda: {
-                    "event": EVENT_BATCH,
-                    "epoch": epoch + 1,
-                    "batch": batch_index + 1,
-                    "total_batches": total_batches,
-                    "loss": round(float(batch_loss_t), 6),
-                })
+                def batch_frame() -> dict[str, Any]:
+                    batch_loss_value = float(batch_loss_t)
+                    loss_watch.seen(batch_loss_value, epoch=epoch + 1,
+                                    step=batch_index + 1, lr=current_lr)
+                    return {
+                        "event": EVENT_BATCH,
+                        "epoch": epoch + 1,
+                        "batch": batch_index + 1,
+                        "total_batches": total_batches,
+                        "loss": round(batch_loss_value, 6),
+                    }
+                throttle.emit(batch_frame)
 
                 # A step budget, checked AFTER the step so ``max_steps=1``
                 # means one step actually happened. It ends the epoch early,
@@ -2640,6 +2651,8 @@ class TrainingLoopNode(BaseNode):
                                                         batch_count)
                 avg_train_loss = total_loss / max(total_count, 1)
             epoch_losses.append(avg_train_loss)
+            loss_watch.seen(avg_train_loss, epoch=epoch + 1, step=None,
+                            lr=current_lr)
 
             lr_history.append(current_lr)
 
@@ -3059,9 +3072,13 @@ class TrainingLoopNode(BaseNode):
         # notes can fire in one run (a resumed run whose schedule could not
         # be repositioned AND whose length disagrees with epochs), so they
         # are stacked rather than one overwriting the other.
-        combined_note = join_notes(resume_note, schedule_note, strategy_note)
+        combined_note = join_notes(resume_note, schedule_note, strategy_note,
+                                   loss_watch.note)
         if combined_note is not None:
             result["__log__"] = combined_note
+        if loss_watch.hint is not None:
+            # Read by core.output_entries onto the Log line's text entry.
+            result["__log_hint__"] = loss_watch.hint
         if stopped_at is not None:
             result.update(interrupted_result(
                 epoch=completed_epochs, batch=stopped_at["batch"],
