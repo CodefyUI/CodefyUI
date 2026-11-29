@@ -64,8 +64,9 @@ jobs:
       # Always check out the tag's commit so the asset matches what's tagged,
       # not whatever main looked like at workflow start time. Need full history
       # for the tag annotation read-back step below.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           ref: ${{ steps.resolve.outputs.tag || github.ref }}
           fetch-depth: 0
           fetch-tags: true
@@ -102,14 +103,14 @@ jobs:
           echo "Tag message ($(wc -l < release-body.md) lines):"
           head -20 release-body.md
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           # Pin to the major that matches frontend/pnpm-lock.yaml. Floating to
           # `latest` would silently break `pnpm install --frozen-lockfile`
           # when pnpm cuts a new major.
           version: 9
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '24'
           cache: 'pnpm'
@@ -213,7 +214,7 @@ jobs:
 
       - name: Upload as artifact (workflow_dispatch path)
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-dist
           path: frontend-dist.tar.gz
