@@ -2,7 +2,7 @@
 
 On Windows ``dev.run`` hands the command to cmd.exe (``shell=True`` with
 ``subprocess.list2cmdline``, which quotes spaces but not ``&``, ``|``, ``^``
-or ``%``), and ``update`` runs ``git checkout -f <tag>`` through it. The tag
+or ``%``), and ``update`` runs ``git checkout -f refs/tags/<tag>`` through it. The tag
 comes from the GitHub API's ``tag_name``, from the release page's redirect
 (percent-decoded), or from ``CODEFYUI_RELEASE_TAG``; ``&`` is legal in a git
 ref, so a tag such as ``1.0.0&calc`` would start a second command. A tag
@@ -71,6 +71,23 @@ def test_percent_encoded_tag_from_the_release_page_is_refused(monkeypatch):
     monkeypatch.delenv("CODEFYUI_RELEASE_TAG", raising=False)
     page = "https://github.com/CodefyUI/CodefyUI/releases/tag/1.0.0%26calc"
     monkeypatch.setattr(dev, "urlopen", _github(api_tag=None, page_url=page))
+    assert dev._resolve_release_tag() is None
+
+
+@pytest.mark.parametrize("encoded", ["1.0.0%0A", "1.0.0%0D%0A", "1.0.0%0Atag=main"])
+def test_encoded_newline_from_the_release_page_is_refused(monkeypatch, encoded):
+    """Percent-decoded, these end in or hold a line break: fullmatch refuses
+    them where a pattern ending in ``$`` would accept a final ``\\n``."""
+    monkeypatch.delenv("CODEFYUI_RELEASE_TAG", raising=False)
+    page = f"https://github.com/CodefyUI/CodefyUI/releases/tag/{encoded}"
+    monkeypatch.setattr(dev, "urlopen", _github(api_tag=None, page_url=page))
+    assert dev._resolve_release_tag() is None
+
+
+@pytest.mark.parametrize("tag", ["1.0.0\n", "1.0.0\ntag=main"])
+def test_api_tag_with_a_newline_is_refused(monkeypatch, tag):
+    monkeypatch.delenv("CODEFYUI_RELEASE_TAG", raising=False)
+    monkeypatch.setattr(dev, "urlopen", _github(api_tag=tag))
     assert dev._resolve_release_tag() is None
 
 

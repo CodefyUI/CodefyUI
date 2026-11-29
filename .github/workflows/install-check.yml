@@ -47,12 +47,21 @@ jobs:
           EVENT: ${{ github.event_name }}
           REL_TAG: ${{ github.event.release.tag_name }}
           INPUT_TAG: ${{ inputs.release_tag }}
+        # Checked before it is written: $GITHUB_OUTPUT is one name=value per
+        # line, so a newline in the input would add a second output. Same rule
+        # as install.sh and scripts/dev.py; the value itself is not echoed.
         run: |
           if [[ "$EVENT" == "release" ]]; then
-            printf 'tag=%s\n' "$REL_TAG" >> "$GITHUB_OUTPUT"
+            tag="$REL_TAG"
           else
-            printf 'tag=%s\n' "$INPUT_TAG" >> "$GITHUB_OUTPUT"
+            tag="${INPUT_TAG:-latest}"
           fi
+          valid='^[A-Za-z0-9][A-Za-z0-9._+-]*$'
+          if [[ ! "$tag" =~ $valid ]]; then
+            echo "::error::The release tag is not a version string (letters, digits and . _ + -, not starting with -); refused."
+            exit 1
+          fi
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
 
       - name: Run install.sh (fresh-machine simulation, prefers prebuilt dist)
         shell: bash
@@ -206,12 +215,16 @@ jobs:
           EVENT: ${{ github.event_name }}
           REL_TAG: ${{ github.event.release.tag_name }}
           INPUT_TAG: ${{ inputs.release_tag }}
+        # Checked before it is written, as in the install-sh job. \A and \z,
+        # not ^ and $: in .NET, $ also matches before a final newline.
         run: |
-          if ($env:EVENT -eq 'release') {
-            "tag=$($env:REL_TAG)" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
-          } else {
-            "tag=$($env:INPUT_TAG)" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
+          if ($env:EVENT -eq 'release') { $tag = $env:REL_TAG } else { $tag = $env:INPUT_TAG }
+          if (-not $tag) { $tag = 'latest' }
+          if ($tag -cnotmatch '\A[A-Za-z0-9][A-Za-z0-9._+-]*\z') {
+            Write-Host "::error::The release tag is not a version string (letters, digits and . _ + -, not starting with -); refused."
+            exit 1
           }
+          "tag=$tag" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
 
       - name: Run install.ps1 (fresh-machine simulation, prefers prebuilt dist)
         shell: pwsh

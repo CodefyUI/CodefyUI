@@ -53,6 +53,18 @@ jobs:
             workflow_dispatch) tag="$INPUT_TAG" ;;
             *)                 tag="" ;;
           esac
+          # Version characters only (the installers' rule), checked before the
+          # tag is written to the line-based $GITHUB_OUTPUT.
+          valid='^[A-Za-z0-9][A-Za-z0-9._+-]*$'
+          if [[ -n "$tag" && ! "$tag" =~ $valid ]]; then
+            echo "::error::The tag is not a version string (letters, digits and . _ + -, not starting with -); refused."
+            exit 1
+          fi
+          # refs/tags/<tag>, not <tag>: given a bare name, actions/checkout
+          # takes a branch of that name over the tag.
+          if [[ -n "$tag" ]]; then
+            echo "ref=refs/tags/$tag" >> "$GITHUB_OUTPUT"
+          fi
           # Auto-detect pre-release flag from tag name. Pre-1.0 conventions
           # like "rc", "beta", "alpha", "dev" all mean "not stable".
           prerelease=false
@@ -70,7 +82,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-          ref: ${{ steps.resolve.outputs.tag || github.ref }}
+          ref: ${{ steps.resolve.outputs.ref || github.ref }}
           fetch-depth: 0
           fetch-tags: true
 

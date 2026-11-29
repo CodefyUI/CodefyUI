@@ -215,9 +215,12 @@ function Fetch-ReleaseDist {
 # Version characters only, no leading '-' (same rule as install.sh and dev.py).
 function Resolve-ReleaseTag {
     # The pattern lives inside the function so the function stands alone.
-    $validTag = '^[A-Za-z0-9][A-Za-z0-9._+-]*$'
+    # \A and \z, not ^ and $: in .NET, $ also matches before a final newline.
+    $validTag = '\A[A-Za-z0-9][A-Za-z0-9._+-]*\z'
     if ($ReleaseTag -ne 'latest') {
         if ($ReleaseTag -cmatch $validTag) { return $ReleaseTag }
+        # The caller stops on $null; it never falls back to main.
+        Warn "CODEFYUI_RELEASE_TAG has characters a version does not, refused"
         return $null
     }
     try {
@@ -319,7 +322,8 @@ if (Test-Path (Join-Path $InstallDir '.git')) {
     git -C $InstallDir fetch --tags --depth 1 origin
     if ($PinnedTag) {
         git -C $InstallDir fetch --depth 1 origin "refs/tags/${PinnedTag}:refs/tags/${PinnedTag}" 2>$null
-        git -C $InstallDir checkout -f $PinnedTag
+        # refs/tags/: given a bare name, git checks out a local branch of that name first.
+        git -C $InstallDir checkout -f "refs/tags/$PinnedTag"
         if ($LASTEXITCODE -ne 0) { Die "git checkout $PinnedTag failed" }
         Ok "Updated and pinned to $PinnedTag"
     } else {
@@ -332,6 +336,13 @@ if (Test-Path (Join-Path $InstallDir '.git')) {
     if ($PinnedTag) {
         git clone --depth 1 --branch $PinnedTag $Repo $InstallDir
         if ($LASTEXITCODE -ne 0) { Die "git clone failed" }
+        # --branch takes a branch over a tag of the same name; switch to the tag itself.
+        # No 2>$null here: in Windows PowerShell 5.1 a redirected native stderr
+        # line is an error record, which $ErrorActionPreference = 'Stop' turns
+        # into a halt. A failed fetch shows up as a failed checkout below.
+        git -C $InstallDir fetch --depth 1 origin "refs/tags/${PinnedTag}:refs/tags/${PinnedTag}"
+        git -C $InstallDir checkout -q -f "refs/tags/$PinnedTag"
+        if ($LASTEXITCODE -ne 0) { Die "git checkout $PinnedTag failed" }
         Ok "Clone complete ($PinnedTag)"
     } else {
         git clone --depth 1 $Repo $InstallDir
