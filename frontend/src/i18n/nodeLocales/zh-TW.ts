@@ -1426,6 +1426,48 @@ const zhTW: NodeTranslations = {
       dtype: '目標資料型別',
     },
   },
+  MoveDim: {
+    description: '把某一維移到新位置',
+    details:
+      '包裝 `torch.movedim(tensor, source, destination)`。例如影像 (H, W, C) 搭配 source=-1、destination=0 ' +
+      '會變成 (C, H, W)。其他維度保持原本的相對順序；要指定完整順序請改用 Permute。',
+    params: {
+      source: '要移動的維度',
+      destination: '移動後的位置',
+    },
+  },
+  Unflatten: {
+    description: '把一個維度拆成多個，例如 784 拆成 28,28',
+    details:
+      '包裝 `torch.unflatten(tensor, dim, sizes)`，是 Flatten 的反向操作。`sizes` 的乘積必須等於 `dim` 的大小；' +
+      '可以有一項寫 -1 讓它自動推算。例如 (B, 784) 搭配 dim=1、sizes=1,28,28 會得到 (B, 1, 28, 28)。' +
+      '常見用法：拆出注意力頭，(B, T, C) 變成 (B, T, heads, C/heads)。',
+    params: {
+      dim: '要拆開的維度',
+      sizes: '新的各維大小，以逗號分隔；可有一項為 -1',
+    },
+  },
+  Sort: {
+    description: '沿某一維排序，並給出每個值原本的位置',
+    details:
+      '包裝 `torch.sort(tensor, dim, descending, stable=True)`。兩個輸出都與輸入同形狀：`values` 沿 `dim` 排好序，' +
+      '`indices`（int64）是每個值原本的位置，也就是 `torch.argsort`。相等的值保持原本的順序。',
+    params: {
+      dim: '沿著哪一維排序',
+      descending: '由大到小',
+    },
+  },
+  TopK: {
+    description: '沿某一維取出最大（或最小）的 k 個值',
+    details:
+      '包裝 `torch.topk(tensor, k, dim, largest, sorted=True)`。形狀規則：第 `dim` 維變成 `k`，其他維度不變。' +
+      '`indices`（int64）是沿 `dim` 的位置，可以直接接到 Gather。常見用法：top-5 準確率、top-k 取樣。',
+    params: {
+      k: '要保留幾個值',
+      dim: '沿著哪一維搜尋',
+      largest: '取最大值（關閉則取最小值）',
+    },
+  },
   Add: {
     description: '兩個張量逐元素相加，支援廣播',
     params: {
