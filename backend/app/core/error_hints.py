@@ -76,6 +76,9 @@ _BATCH = re.compile(
     r"Expected input batch_size \((\d+)\) to match target batch_size \((\d+)\)")
 _RESHAPE = re.compile(r"shape '(\[[^\]]*\])' is invalid for input of size (\d+)")
 _SCALAR = re.compile(r"expected scalar type (\w+) but found (\w+)")
+#: torch 2.14 wording of the same cross-entropy failure: "expected target
+#: dtype to be Long or Byte, but got Float".
+_TARGET_DTYPE = re.compile(r"expected target dtype to be (\w+)(?: or \w+)*, but got (\w+)")
 _SAME_DTYPE = re.compile(
     r"must have the same dtype, but got (\w+) and (\w+)")
 _TYPE_PAIR = re.compile(r"Input type \(([^)]*)\) and (?:weight|bias) type \(([^)]*)\) should be the same")
@@ -272,7 +275,7 @@ def _classify(
     m = _EMB_DTYPE.search(text)
     if m:
         return _hint("embedding_index_dtype", found=m.group(1))
-    m = _SCALAR.search(text)
+    m = _SCALAR.search(text) or _TARGET_DTYPE.search(text)
     if m:
         expected, found = m.groups()
         if expected == "Long" and found in ("Float", "Double", "Half", "BFloat16"):
