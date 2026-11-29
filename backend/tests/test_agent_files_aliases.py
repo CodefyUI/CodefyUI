@@ -47,8 +47,13 @@ def windows_listing(monkeypatch):
 def test_a_short_name_alias_is_never_read(project, windows_listing, path):
     with pytest.raises(agent_files.AgentFileError) as caught:
         agent_files.read_path(project, path)
-    assert caught.value.status == 403
-    assert caught.value.code == "path_not_readable"
+    if os.path.lexists(project.joinpath(*path.split("/"))):
+        assert caught.value.status == 403
+        assert caught.value.code == "path_not_readable"
+    else:
+        # A case-sensitive disk (Linux) has no entry under the lower-case
+        # spelling at all: not found, which reads nothing either.
+        assert caught.value.status == 404
 
 
 def test_a_short_name_alias_is_never_written(project, windows_listing):
