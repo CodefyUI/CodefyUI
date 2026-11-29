@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import httpx
@@ -237,3 +238,117 @@ def test_models_listing_does_not_follow_a_redirect(client, monkeypatch):
         "provider": "custom", "base_url": "http://127.0.0.1:9/v1", "api_key": "sk-x"})
     assert resp.status_code == 502
     assert seen == ["http://127.0.0.1:9/v1/models"]
+
+
+# ── r7 xreview: bounded reads hold bounded memory and time ──────────────
+
+
+class _Chunks(httpx.AsyncByteStream):
+    """A streamed body, as the network delivers one (httpx reads a body
+    given as bytes at once, before any cap could look at it)."""
+
+    def __init__(self, chunks: list[bytes]) -> None:
+        self.chunks = chunks
+
+    async def __aiter__(self):
+        for chunk in self.chunks:
+            yield chunk
+
+
+async def _stream_response(handler) -> tuple[httpx.AsyncClient, object]:
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return client, client.stream("GET", "http://upstream.test/x")
+
+
+async def test_a_compressed_body_is_not_inflated_past_the_cap():
+    """httpx inflates a whole network chunk before any cap looks at it:
+    32 KB of gzip became 32 MB in memory to return 64 KB. The capped read
+    inflates raw bytes with a bound instead."""
+    import gzip
+    import tracemalloc
+
+    from app.core.llm_proxy._common import read_capped
+
+    bomb = gzip.compress(b"\0" * (32 * 1024 * 1024), compresslevel=9)
+    assert len(bomb) < 64 * 1024
+
+    def handler(request):
+        return httpx.Response(200, headers={"content-encoding": "gzip"},
+                              stream=_Chunks([bomb]))
+
+    client, ctx = await _stream_response(handler)
+    tracemalloc.start()
+    try:
+        async with client, ctx as resp:
+            raw, more = await read_capped(resp, 64 * 1024)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert raw == b"\0" * (64 * 1024) and more
+    assert peak < 4 * 1024 * 1024, peak
+
+
+async def test_a_small_compressed_body_round_trips():
+    import gzip
+    import zlib
+
+    from app.core.llm_proxy._common import read_capped
+
+    for encoding, packed in (("gzip", gzip.compress(b'{"data": []}')),
+                             ("deflate", zlib.compress(b'{"data": []}')),
+                             ("deflate", zlib.compress(b'{"data": []}')[2:-4])):
+        def handler(request, packed=packed, encoding=encoding):
+            return httpx.Response(200, headers={"content-encoding": encoding},
+                                  stream=_Chunks([packed[:3], packed[3:]]))
+
+        client, ctx = await _stream_response(handler)
+        async with client, ctx as resp:
+            assert await read_capped(resp, 1024) == (b'{"data": []}', False)
+
+
+class _Trickle(httpx.AsyncByteStream):
+    """*first*, then nothing until the test ends."""
+
+    def __init__(self, first: bytes) -> None:
+        self.first = first
+        self.stop = asyncio.Event()
+
+    async def __aiter__(self):
+        yield self.first
+        await self.stop.wait()
+        yield b"never"
+
+
+async def test_a_trickling_body_meets_an_overall_deadline():
+    from app.core.llm_proxy._common import BodyDeadlineExceeded, read_capped
+
+    stream = _Trickle(b"partial")
+    client, ctx = await _stream_response(lambda r: httpx.Response(200, stream=stream))
+    async with client, ctx as resp:
+        with pytest.raises(BodyDeadlineExceeded) as caught:
+            await read_capped(resp, 1024, deadline=0.2)
+    stream.stop.set()
+    assert caught.value.partial == b"partial"
+
+
+async def test_the_error_body_stops_once_it_has_its_500_characters():
+    """It used to wait for 64 KiB or the end of the stream to show 500
+    characters; an upstream that sent 1000 and stalled held the request."""
+    from app.core.llm_proxy._common import error_body
+
+    stream = _Trickle(b"e" * 1000)
+    client, ctx = await _stream_response(lambda r: httpx.Response(500, stream=stream))
+    async with client, ctx as resp:
+        text = await error_body(resp)  # would wait ERROR_BODY_DEADLINE_S
+    stream.stop.set()
+    assert text == "e" * 500
+
+
+def test_models_listing_keeps_only_string_ids(client, monkeypatch):
+    data = [{"id": []}, {"id": {}}, {"id": None}, {"id": 5}, {"id": ""},
+            {"id": "b"}, {"id": "a"}, "not-a-dict"]
+    mock_upstream(monkeypatch, lambda request: httpx.Response(200, json={"data": data}))
+    resp = client.post("/api/llm/models", json={
+        "provider": "custom", "base_url": "http://127.0.0.1:9/v1"})
+    assert resp.status_code == 200
+    assert resp.json()["models"] == [{"id": "a"}, {"id": "b"}]

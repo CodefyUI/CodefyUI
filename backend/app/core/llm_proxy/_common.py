@@ -6,9 +6,12 @@ adapter so callers import from a single authoritative location.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
+import zlib
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -47,29 +50,136 @@ def read_timeout(provider: str) -> float:
     return CUSTOM_READ_TIMEOUT_S if provider == "custom" else DEFAULT_READ_TIMEOUT_S
 
 
-#: Most of an upstream's error body read; 500 characters of it are shown.
-MAX_ERROR_BODY_BYTES = 64 * 1024
+#: Shown of an upstream's error body, in characters.
+ERROR_BODY_CHARS = 500
+#: Most of an upstream's error body read: enough bytes for
+#: :data:`ERROR_BODY_CHARS` characters of UTF-8, and no more.
+MAX_ERROR_BODY_BYTES = 4 * ERROR_BODY_CHARS
 #: Most of a model listing read (OpenRouter's, the largest, is ~1 MB).
 MAX_MODELS_BODY_BYTES = 8 * 1024 * 1024
+#: Seconds an error body may take to arrive in all: the read timeout bounds
+#: one wait between chunks, not a trickle of small ones.
+ERROR_BODY_DEADLINE_S = 10.0
+#: The same for a whole model listing.
+MODELS_BODY_DEADLINE_S = 30.0
 
 
-async def read_capped(resp: httpx.Response, limit: int) -> tuple[bytes, bool]:
+class BodyDeadlineExceeded(httpx.ReadTimeout):
+    """The upstream kept the body coming for longer than the deadline;
+    ``partial`` is what had arrived."""
+
+    def __init__(self, message: str, partial: bytes = b"") -> None:
+        super().__init__(message)
+        self.partial = partial
+
+
+class _BoundedDecoder:
+    """``Content-Encoding`` undone with a cap on what each step produces.
+
+    httpx's own decoder inflates a whole network chunk at once, so a few
+    kilobytes of gzip become tens of megabytes in memory before any cap can
+    look at them. Reading raw bytes and inflating with ``max_length`` keeps
+    what is held to the cap. ``deflate`` is tried as zlib, then raw, as
+    httpx does; any other encoding is refused as a decoding error."""
+
+    def __init__(self, encoding: str) -> None:
+        names = [e.strip().lower() for e in encoding.split(",") if e.strip()]
+        names = [n for n in names if n != "identity"]
+        if not names:
+            self._z = None
+        elif names == ["gzip"] or names == ["x-gzip"]:
+            self._z = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        elif names == ["deflate"]:
+            self._z = zlib.decompressobj()
+            self._first = True
+        else:
+            raise httpx.DecodingError(
+                f"unsupported Content-Encoding {encoding!r} on a capped read")
+        self._deflate = names == ["deflate"]
+        self._pending = b""
+
+    def feed(self, data: bytes, room: int) -> bytes:
+        """Up to *room* decoded bytes, from *data* and what was left over."""
+        if self._z is None:
+            return data
+        data = self._pending + data
+        try:
+            out = self._z.decompress(data, room)
+        except zlib.error as exc:
+            if self._deflate and self._first:
+                self._z = zlib.decompressobj(-zlib.MAX_WBITS)
+                self._first = False
+                return self.feed(data, room)
+            raise httpx.DecodingError(str(exc)) from exc
+        if self._deflate:
+            self._first = False
+        self._pending = self._z.unconsumed_tail
+        return out
+
+
+async def read_capped(resp: httpx.Response, limit: int, *,
+                      deadline: float | None = None,
+                      enough: Callable[[bytes], bool] | None = None,
+                      ) -> tuple[bytes, bool]:
     """At most *limit* bytes of a streamed *resp*, and whether it had more.
 
     A custom endpoint is whatever the user pointed at, so an endless or
-    huge body must not be read whole into this server's memory."""
+    huge body must not be read whole into this server's memory, and a
+    compressed one must not be inflated whole either: the bytes held stay
+    within *limit* plus one network chunk of compressed input. With
+    *deadline*, :class:`BodyDeadlineExceeded` after that many seconds in
+    all. With *enough*, stop as soon as it holds for what was read (the
+    second value is then False)."""
+    try:
+        # A body httpx already holds (a response built from bytes, as a
+        # mock transport makes) is decoded already; cap what is returned.
+        held = resp.content
+    except httpx.ResponseNotRead:
+        pass
+    else:
+        return held[:limit], len(held) > limit
+    decoder = _BoundedDecoder(resp.headers.get("content-encoding", ""))
     buf = bytearray()
-    async for chunk in resp.aiter_bytes():
-        buf += chunk
-        if len(buf) > limit:
-            return bytes(buf[:limit]), True
-    return bytes(buf), False
+
+    async def pump() -> bool:
+        async for chunk in resp.aiter_raw():
+            while True:
+                room = limit + 1 - len(buf)
+                buf.extend(decoder.feed(chunk, room)[:room])
+                if len(buf) > limit:
+                    return True
+                if not decoder._pending:
+                    break
+                chunk = b""
+            if enough is not None and enough(bytes(buf)):
+                return False
+        return False
+
+    if deadline is None:
+        more = await pump()
+    else:
+        try:
+            more = await asyncio.wait_for(pump(), deadline)
+        except asyncio.TimeoutError:
+            raise BodyDeadlineExceeded(
+                f"the body took longer than {deadline:g} seconds",
+                bytes(buf[:limit])) from None
+    return bytes(buf[:limit]), more
 
 
 async def error_body(resp: httpx.Response) -> str:
-    """The first 500 characters of a non-200 streamed response's body."""
-    raw, _ = await read_capped(resp, MAX_ERROR_BODY_BYTES)
-    return raw.decode("utf-8", "replace")[:500]
+    """The first 500 characters of a non-200 streamed response's body: what
+    arrived within :data:`ERROR_BODY_DEADLINE_S` seconds, read no further
+    than those characters need."""
+    try:
+        raw, _ = await read_capped(
+            resp, MAX_ERROR_BODY_BYTES, deadline=ERROR_BODY_DEADLINE_S,
+            enough=lambda b: len(b.decode("utf-8", "replace")) > ERROR_BODY_CHARS)
+    except BodyDeadlineExceeded as exc:
+        raw = exc.partial
+    except httpx.DecodingError:
+        return "(the error body could not be decoded)"
+    return raw.decode("utf-8", "replace")[:ERROR_BODY_CHARS]
 
 
 def timeout_for(provider: str) -> httpx.Timeout:
@@ -94,7 +204,10 @@ def describe_failure(exc: httpx.HTTPError, provider: str) -> str:
     """
     name = type(exc).__name__
     detail = str(exc).strip()
-    if isinstance(exc, httpx.ReadTimeout):
+    if isinstance(exc, BodyDeadlineExceeded):
+        sentence = f"the endpoint's answer did not finish ({detail})"
+        detail = ""
+    elif isinstance(exc, httpx.ReadTimeout):
         sentence = (f"the endpoint sent no data for {read_timeout(provider):g} seconds "
                     f"(set {READ_TIMEOUT_ENV} to wait longer)")
     elif isinstance(exc, httpx.ConnectTimeout):
