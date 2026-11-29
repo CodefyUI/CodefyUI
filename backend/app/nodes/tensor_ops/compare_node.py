@@ -12,9 +12,10 @@ class CompareNode(BaseNode):
     DETAILS = (
         "Wraps `torch.eq`, `torch.ne`, `torch.gt`, `torch.ge`, `torch.lt` or `torch.le`. "
         "The right side is the `tensor_b` input when connected (shapes broadcast as in "
-        "torch), otherwise the `value` param as one number. The output is always a bool "
-        "tensor of the broadcast shape; feed it to Where, MaskedFill or Any/All. Not "
-        "differentiable."
+        "torch), otherwise the `value` param as one number, compared exactly with an "
+        "integer tensor (torch alone would round large integers to float32). The "
+        "output is always a bool tensor of the broadcast shape; feed it to Where, "
+        "MaskedFill or Any/All. Not differentiable."
     )
     KEYWORDS = ("torch.eq", "torch.ne", "torch.gt", "torch.ge", "torch.lt", "torch.le",
                 "torch.greater", "torch.less", "compare", "comparison", "equal", "greater",
@@ -56,5 +57,49 @@ class CompareNode(BaseNode):
         if b_in is not None:
             b = as_tensor(b_in, name="tensor_b", node="Compare")
             return {"tensor": broadcast_call(fn, a, b, node="Compare")}
-        value = float_param(params, "value", node="Compare", default=0.0)
+        raw = params.get("value")
+        if isinstance(raw, int) and not isinstance(raw, bool):
+            value: float | int = raw  # keep a big int exact; float() would round it
+        else:
+            value = float_param(params, "value", node="Compare", default=0.0)
+        if a.dtype != torch.bool and not (a.is_floating_point() or a.is_complex()):
+            return {"tensor": _compare_int_tensor(op, fn, a, value)}
         return {"tensor": fn(a, value)}
+
+
+_PY_OPS = {
+    "eq": lambda x, y: x == y, "ne": lambda x, y: x != y,
+    "gt": lambda x, y: x > y, "ge": lambda x, y: x >= y,
+    "lt": lambda x, y: x < y, "le": lambda x, y: x <= y,
+}
+
+
+def _compare_int_tensor(op: str, fn: Any, a: Any, value: float | int) -> Any:
+    """Compare an integer tensor with one number exactly.
+
+    torch compares an integer tensor with a Python float in float32, which
+    rounds integers above 2**24 (16777217 == 16777216.0 is True there), and
+    with an int outside the dtype's range it wraps (uint8 5 > -1 is False).
+    Instead the number becomes the integer threshold that gives the same
+    answer, and a threshold outside the dtype's range gives a constant mask.
+    """
+    import math
+
+    import torch
+
+    info = torch.iinfo(a.dtype)
+    py = _PY_OPS[op]
+    if isinstance(value, float) and not math.isfinite(value):
+        return torch.full(a.shape, py(info.min, value), dtype=torch.bool, device=a.device)
+    if isinstance(value, float) and not value.is_integer():
+        if op in ("eq", "ne"):
+            # No integer equals a fractional number.
+            return torch.full(a.shape, op == "ne", dtype=torch.bool, device=a.device)
+        # x > 2.5 is x > 2, x <= 2.5 is x <= 2, x >= 2.5 is x >= 3, x < 2.5 is x < 3.
+        threshold = math.floor(value) if op in ("gt", "le") else math.ceil(value)
+    else:
+        threshold = int(value)
+    if not info.min <= threshold <= info.max:
+        # Every element of the dtype sits on the same side of the threshold.
+        return torch.full(a.shape, py(info.min, threshold), dtype=torch.bool, device=a.device)
+    return fn(a, threshold)
