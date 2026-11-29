@@ -10,7 +10,8 @@ class CrossNode(BaseNode):
     DESCRIPTION = "Cross product of 3-D vectors along a dimension"
     DETAILS = (
         "Wraps `torch.linalg.cross`: the chosen dimension must have size 3 in "
-        "both inputs; other dimensions broadcast. The result is perpendicular "
+        "both inputs, and both inputs must have the same number of dimensions; "
+        "the other dimensions broadcast (a size 1 stretches). The result is perpendicular "
         "to both inputs."
     )
     KEYWORDS: tuple[str, ...] = ("torch.cross", "torch.linalg.cross", "cross", "cross product", "vector product", "叉積", "向量積")

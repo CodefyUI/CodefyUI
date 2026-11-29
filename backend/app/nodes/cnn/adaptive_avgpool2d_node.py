@@ -9,7 +9,8 @@ class AdaptiveAvgPool2dNode(BaseNode):
     DESCRIPTION = "Averages each channel to a fixed height and width"
     DETAILS = (
         "Backed by nn.AdaptiveAvgPool2d, which derives the window size from the "
-        "input, so any input becomes (N, C, output_height, output_width). The 1x1 "
+        "input, so (N, C, H, W) becomes (N, C, output_height, output_width) and an "
+        "unbatched (C, H, W) becomes (C, output_height, output_width). The 1x1 "
         "default reduces each channel to a single number."
     )
 

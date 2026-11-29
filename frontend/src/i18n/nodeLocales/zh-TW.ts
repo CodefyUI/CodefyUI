@@ -293,8 +293,8 @@ const zhTW: NodeTranslations = {
   AdaptiveAvgPool2d: {
     description: '把每個通道平均縮到指定的高與寬',
     details:
-      '底層是 nn.AdaptiveAvgPool2d，池化窗口由輸入尺寸反推，因此任何輸入都會得到 (N, C, output_height, ' +
-      'output_width)。預設的 1x1 會把每個通道壓成一個數字。',
+      '底層是 nn.AdaptiveAvgPool2d，池化窗口由輸入尺寸反推，因此 (N, C, H, W) 會得到 (N, C, output_height, ' +
+      'output_width)，沒有批次維度的 (C, H, W) 則得到 (C, output_height, output_width)。預設的 1x1 會把每個通道壓成一個數字。',
     params: {
       output_height: '目標輸出高度',
       output_width: '目標輸出寬度',
@@ -303,8 +303,8 @@ const zhTW: NodeTranslations = {
   AdaptiveMaxPool2d: {
     description: '取每個通道在指定高與寬上的最大值',
     details:
-      '底層是 nn.AdaptiveMaxPool2d，池化窗口由輸入尺寸反推，因此任何輸入都會得到 (N, C, output_height, ' +
-      'output_width)。預設的 1x1 會保留每個通道的最大值（全域最大池化）。',
+      '底層是 nn.AdaptiveMaxPool2d，池化窗口由輸入尺寸反推，因此 (N, C, H, W) 會得到 (N, C, output_height, ' +
+      'output_width)，沒有批次維度的 (C, H, W) 則得到 (C, output_height, output_width)。預設的 1x1 會保留每個通道的最大值（全域最大池化）。',
     params: {
       output_height: '目標輸出高度',
       output_width: '目標輸出寬度',
@@ -450,8 +450,8 @@ const zhTW: NodeTranslations = {
   RNN: {
     description: '不用閘掃過序列，輸出每步狀態與最後狀態',
     details:
-      '底層是 nn.RNN，即最基本的 Elman 遞迴層 $h_t=\\tanh(W x_t + U h_{t-1} + b)$（或 relu）。output 埠是每個時間步的' +
-      '隱藏狀態，hidden 埠是最後一步，形狀為 (num_layers × 方向數, batch, hidden_size)。batch_first 開啟時，' +
+      '底層是 nn.RNN，即最基本的 Elman 遞迴層 $h_t=\\tanh(W x_t + U h_{t-1} + b)$（或 relu）。output 埠是最後一層在每個時間步的' +
+      '隱藏狀態（雙向時兩個方向並排，寬度為 2 × hidden_size），hidden 埠是最後一步，形狀為 (num_layers × 方向數, batch, hidden_size)。batch_first 開啟時，' +
       '輸入為 (batch, seq_len, input_size)。',
     params: {
       input_size: '輸入的預期特徵數',
@@ -1633,7 +1633,7 @@ const zhTW: NodeTranslations = {
     details:
       '包裝 `torch.arange(start, end, step)`。與 Python 的 `range` 一樣不含終點：start=0、end=5 得到 [0, 1, 2, 3, 4]。' +
       '形狀規則：共 `ceil((end - start) / step)` 個元素。`int64` 適合位置與索引（例如 Embedding 的輸入），' +
-      '其他情況用 `float32`。想固定點數而非間距，請改用 Linspace。',
+      '其他情況用 `float32`。選 int64 時，start、end、step 都必須是整數。想固定點數而非間距，請改用 Linspace。',
     params: {
       start: '第一個值',
       end: '終止值（不含）',
@@ -1765,7 +1765,7 @@ const zhTW: NodeTranslations = {
   },
   Cross: {
     description: '沿某個維度計算三維向量的叉積',
-    details: '包裝 torch.linalg.cross：兩個輸入在指定維度的大小都必須是 3，其他維度會廣播。結果同時垂直於兩個輸入。',
+    details: '包裝 torch.linalg.cross：兩個輸入在指定維度的大小都必須是 3，而且維度數必須相同；其他維度會廣播（大小為 1 的會延伸）。結果同時垂直於兩個輸入。',
     params: {
       dim: '存放向量、大小為 3 的維度',
     },
@@ -1793,7 +1793,7 @@ const zhTW: NodeTranslations = {
     },
   },
   Norm: {
-    description: '向量的長度（或矩陣的大小），算成一個數',
+    description: '向量的長度或矩陣的大小',
     details: '向量模式包裝 torch.linalg.vector_norm，矩陣模式包裝 torch.linalg.matrix_norm。向量範數會移除 dim 指定的維度（keepdim 時保留為大小 1），dim 留空表示所有元素。' +
       '矩陣範數縮減最後兩維，或 dim 指定的兩維。fro 與 nuc 只用於矩陣，0（非零元素個數）只用於向量。全為零的向量其 2-範數的梯度是 0，不會是 NaN。',
     params: {
@@ -1834,7 +1834,7 @@ const zhTW: NodeTranslations = {
     },
   },
   MatrixRank: {
-    description: '矩陣中線性獨立的列或行數',
+    description: '矩陣中線性獨立的列數或欄數',
     details: '包裝 torch.linalg.matrix_rank，輸入 (..., m, n)，得到整數張量 (...)。秩是大於容許值的奇異值個數；' +
       'atol 與 rtol 都留 0 時使用 torch 的預設值（機器精度乘最大奇異值再乘 max(m, n)）。不可微分。輸入在 MPS 上時改在 CPU 計算。',
     params: {
