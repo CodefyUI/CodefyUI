@@ -410,6 +410,7 @@ def node_definition(qualified_name: str, cls: type[BaseNode], *,
     see :func:`param_definition`.
     """
     from ..schemas import NodeDefinition, PortDefinitionSchema
+    from .node_keywords import node_keywords_for
 
     def ports(defined: list[Any]) -> list[Any]:
         return [PortDefinitionSchema(
@@ -424,6 +425,7 @@ def node_definition(qualified_name: str, cls: type[BaseNode], *,
         # in the registry that never inherited this BaseNode should list
         # without the field rather than 500.
         details=getattr(cls, "DETAILS", ""),
+        keywords=node_keywords_for(qualified_name, cls),
         provider=provider_for(qualified_name, cls),
         # ``getattr`` rather than ``cls.REQUIRES_PACK``: the registry is a
         # plain dict anything can be written into, and a node class that

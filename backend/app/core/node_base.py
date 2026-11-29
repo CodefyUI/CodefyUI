@@ -244,6 +244,13 @@ class BaseNode(ABC):
     #: this is not a field to fill for its own sake.
     DETAILS: str = ""
 
+    #: Search aliases: the names people type to find this node -- the torch
+    #: function or module it wraps (``"torch.cat"``, ``"nn.Conv2d"``), common
+    #: abbreviations (``"bn"``), everyday synonyms and the Traditional
+    #: Chinese term. Served as ``keywords`` in the node definition, merged
+    #: with the built-in table in ``node_keywords.py``; never shown as a name.
+    KEYWORDS: tuple[str, ...] = ()
+
     # If False, graph_engine bypasses ExecutionCache for this node type.
     # The cache relies on "same params + same upstream => same output",
     # and there are four ways a node breaks it, each with its own issue:
