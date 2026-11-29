@@ -515,3 +515,44 @@ def test_interpolate_matches_torch(shape, params, kwargs):
 def test_interpolate_errors(shape, params, msg):
     with pytest.raises(ValueError, match=f"Interpolate: .*{msg}"):
         InterpolateNode().execute({"tensor": torch.ones(*shape)}, params)
+
+
+# ---- paired cosine similarity / pairwise distance -------------------------------
+
+from app.nodes.tensor_ops.paired_cosine_similarity_node import PairedCosineSimilarityNode  # noqa: E402
+from app.nodes.tensor_ops.pairwise_distance_node import PairwiseDistanceNode  # noqa: E402
+
+
+@pytest.mark.parametrize("sa,sb,dim", [((4, 8), (4, 8), -1), ((2, 5, 3), (1, 5, 3), 1), ((6,), (6,), 0)])
+def test_paired_cosine_matches_torch(sa, sb, dim):
+    a = torch.randn(*sa, requires_grad=True)
+    b = torch.randn(*sb)
+    out = PairedCosineSimilarityNode().execute({"tensor_a": a, "tensor_b": b}, {"dim": dim})["tensor"]
+    assert torch.allclose(out, F.cosine_similarity(a, b, dim=dim))
+    out.sum().backward()
+    assert a.grad is not None
+
+
+def test_paired_cosine_zero_vector_is_zero():
+    out = PairedCosineSimilarityNode().execute({"tensor_a": torch.zeros(2, 3), "tensor_b": torch.ones(2, 3)}, {})
+    assert torch.equal(out["tensor"], torch.zeros(2))
+
+
+def test_paired_cosine_mismatch():
+    with pytest.raises(ValueError, match=r"PairedCosineSimilarity: tensor_a \(2, 3\) and tensor_b \(2, 4\) do not broadcast"):
+        PairedCosineSimilarityNode().execute({"tensor_a": torch.ones(2, 3), "tensor_b": torch.ones(2, 4)}, {})
+
+
+@pytest.mark.parametrize("sa,sb,p,keepdim", [((4, 8), (4, 8), 2.0, False), ((2, 5, 3), (5, 3), 1.0, True)])
+def test_pairwise_distance_matches_torch(sa, sb, p, keepdim):
+    a = torch.randn(*sa, requires_grad=True)
+    b = torch.randn(*sb)
+    out = PairwiseDistanceNode().execute({"tensor_a": a, "tensor_b": b}, {"p": p, "keepdim": keepdim})["tensor"]
+    assert torch.allclose(out, F.pairwise_distance(a, b, p=p, keepdim=keepdim))
+    out.sum().backward()
+    assert a.grad is not None
+
+
+def test_pairwise_distance_mismatch():
+    with pytest.raises(ValueError, match="PairwiseDistance: .*same vector length"):
+        PairwiseDistanceNode().execute({"tensor_a": torch.ones(2, 3), "tensor_b": torch.ones(2, 4)}, {})

@@ -1418,6 +1418,25 @@ const zhTW: NodeTranslations = {
       p: 'p-範數距離的階數（2 = 歐氏距離，1 = 曼哈頓距離）',
     },
   },
+  PairwiseDistance: {
+    description: '兩個張量中對應向量的 p-範數距離',
+    details: '包裝 torch.nn.functional.pairwise_distance：沿最後一維計算 $\\|a_i - b_i + \\epsilon\\|_p$，並移除該維度（keepdim 時保留為大小 1）；其他維度會廣播。' +
+      '要算一組每一列到另一組每一列的距離請用 Cdist。',
+    params: {
+      p: '範數的階數（2 = 歐氏距離，1 = 曼哈頓距離）',
+      eps: '加到差值上的小數，避免範數為零',
+      keepdim: '是否把向量維度保留為大小 1',
+    },
+  },
+  PairedCosineSimilarity: {
+    description: '兩個張量中對應向量的餘弦相似度',
+    details: '包裝 torch.nn.functional.cosine_similarity：沿 dim 比較 a[i] 與 b[i]，$\\frac{a \\cdot b}{\\max(\\|a\\| \\|b\\|, \\epsilon)}$，並移除該維度；其他維度會廣播。' +
+      '要讓每個查詢對每個鍵計算相似度（檢索、top-k）請改用 LLM 類別的 CosineSimilarity 節點。',
+    params: {
+      dim: '存放每個向量的維度',
+      eps: '範數乘積的下限，讓零向量得到 0 而不是 NaN',
+    },
+  },
   LpNormalize: {
     description: '沿某個維度把向量縮放成單位長度',
     details: '包裝 torch.nn.functional.normalize：沿 dim 計算 $x / \\max(\\|x\\|_p, \\epsilon)$，形狀不變。p = 2 得到單位長度的列，常用於餘弦相似度之前。' +
