@@ -78,6 +78,13 @@ def test_a_diverging_run_warns_exactly_once_with_where_it_happened():
     detail = context.warnings[0][1]
     assert f"epoch {expected_epoch}, batch {expected_batch}" in detail
     assert "learning rate 5" in detail
+    # Only what is true for every optimizer: the value was SEEN there (the
+    # watcher samples), and training may be unstable. An infinite loss can
+    # still have finite gradients that improve the weights, so "no longer
+    # being improved" would be false.
+    assert "was first seen at" in detail
+    assert "may be unstable" in detail
+    assert "no longer" not in detail and "became" not in detail
 
     hint = result["__log_hint__"]
     assert hint["id"] == LOSS_NOT_FINITE
