@@ -1322,6 +1322,14 @@ const zhTW: NodeTranslations = {
     description: '克羅內克積：由 a_ij 乘上 b 組成的區塊矩陣',
     details: '包裝 torch.kron：形狀 (m, n) 與 (p, q) 的矩陣得到 (m*p, n*q)，第 [i, j] 個區塊是 $a_{ij} B$。維度數不同時會在前面補 1。',
   },
+  Einsum: {
+    description: '對一到四個張量做愛因斯坦求和',
+    details: '包裝 torch.einsum。equation 用字母標示每個輸入的維度，依埠的順序（tensor_a、tensor_b……）每個已連接的輸入各一組，以逗號分隔；' +
+      '`->` 之後的字母是輸出的維度，沒出現在輸出的字母會被加總。`ij,jk->ik` 是矩陣乘法，`bij->bji` 是轉置，`ii->` 是跡，`i,j->ij` 是外積，`...ij,...jk->...ik` 是批次乘法。',
+    params: {
+      equation: '下標式，例如 ij,jk->ik（每個已連接的輸入一組）',
+    },
+  },
   Norm: {
     description: '向量的長度（或矩陣的大小），算成一個數',
     details: '向量模式包裝 torch.linalg.vector_norm，矩陣模式包裝 torch.linalg.matrix_norm。向量範數會移除 dim 指定的維度（keepdim 時保留為大小 1），dim 留空表示所有元素。' +

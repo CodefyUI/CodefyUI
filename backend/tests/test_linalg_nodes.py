@@ -396,3 +396,42 @@ def test_mps_falls_back_to_cpu(monkeypatch):
     x = torch.ones(2)
     assert torch.equal(_linalg_common.on_cpu_if_mps(fake, x), x * 2)
     assert seen == ["cpu"]
+
+
+# ---- einsum -----------------------------------------------------------------
+
+from app.nodes.tensor_ops.einsum_node import EinsumNode  # noqa: E402
+
+
+@pytest.mark.parametrize("eq,shapes", [
+    ("ij,jk->ik", [(3, 4), (4, 5)]),
+    ("bij,bjk->bik", [(2, 3, 4), (2, 4, 2)]),
+    ("ii->", [(4, 4)]),
+    ("i,j->ij", [(3,), (2,)]),
+    ("...ij,...jk->...ik", [(2, 3, 4), (4, 2)]),
+    ("ij,jk,kl->il", [(2, 3), (3, 4), (4, 2)]),
+    (" b i j -> b j i ", [(2, 3, 4)]),
+])
+def test_einsum_matches_torch(eq, shapes):
+    ops = [torch.randn(*s, requires_grad=True) for s in shapes]
+    inputs = dict(zip(["tensor_a", "tensor_b", "tensor_c", "tensor_d"], ops))
+    out = EinsumNode().execute(inputs, {"equation": eq})["tensor"]
+    assert torch.allclose(out, torch.einsum(eq.replace(" ", ""), *ops), atol=1e-6)
+    out.sum().backward()
+    assert ops[0].grad is not None
+
+
+@pytest.mark.parametrize("eq,msg", [
+    ("ij;jk", "is not valid"),
+    ("ij,jk,kl->il", r"names 3 input\(s\) but 2"),
+    ("ijk,jk->ik", r"'ijk' name 3 dimension\(s\) but the tensor has 2"),
+    ("ij,jk->ik", r"torch refused 'ij,jk->ik' for operands ij -> \(3, 4\), jk -> \(5, 2\)"),
+])
+def test_einsum_errors(eq, msg):
+    with pytest.raises(ValueError, match=f"Einsum: .*{msg}"):
+        EinsumNode().execute({"tensor_a": torch.ones(3, 4), "tensor_b": torch.ones(5, 2)}, {"equation": eq})
+
+
+def test_einsum_metadata():
+    assert EinsumNode.CATEGORY == "Tensor Operations" and EinsumNode.KEYWORDS
+    assert len(EinsumNode.DESCRIPTION) <= 56
