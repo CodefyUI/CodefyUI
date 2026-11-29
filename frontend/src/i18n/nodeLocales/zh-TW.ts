@@ -1632,7 +1632,7 @@ const zhTW: NodeTranslations = {
     details:
       '包裝 `torch.arange(start, end, step)`。與 Python 的 `range` 一樣不含終點：start=0、end=5 得到 [0, 1, 2, 3, 4]。' +
       '形狀規則：共 `ceil((end - start) / step)` 個元素。`int64` 適合位置與索引（例如 Embedding 的輸入），' +
-      '其他情況用 `float32`。想固定點數而非間距，請改用 Linspace。',
+      '這時 start、end、step 都必須是整數；其他情況用 `float32`。想固定點數而非間距，請改用 Linspace。',
     params: {
       start: '第一個值',
       end: '終止值（不含）',

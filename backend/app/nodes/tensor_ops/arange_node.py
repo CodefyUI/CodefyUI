@@ -13,7 +13,8 @@ class ArangeNode(BaseNode):
         "Wraps `torch.arange(start, end, step)`. The stop value is NOT included, as "
         "with Python's `range`: start=0, end=5 gives [0, 1, 2, 3, 4]. Shape rule: "
         "`ceil((end - start) / step)` entries. `int64` suits positions and indices "
-        "(for example an Embedding input), `float32` everything else. Use Linspace "
+        "(for example an Embedding input) and needs whole numbers for start, end and "
+        "step; `float32` suits everything else. Use Linspace "
         "to fix the number of points instead of the step."
     )
     KEYWORDS: tuple[str, ...] = ("torch.arange", "arange", "range", "np.arange", "positions", "等差數列", "序列")
@@ -49,6 +50,17 @@ class ArangeNode(BaseNode):
         dtype = str(params.get("dtype", "float32"))
         if dtype not in _DTYPES:
             raise ValueError(f"Arange: dtype must be float32 or int64, got {dtype!r}.")
+        if dtype == "int64":
+            # torch truncates a fractional step to an integer one: step=0.5
+            # becomes 0, which gives a wrong result on some builds and kills
+            # the whole process with SIGFPE on x86. Refuse before torch sees it.
+            for name, value in (("start", start), ("end", end), ("step", step)):
+                if not math.isfinite(value) or value != int(value):
+                    raise ValueError(
+                        f"Arange: with dtype int64, {name} must be a whole number, got {value:g}; "
+                        f"use dtype float32 for fractional values.")
+        if not all(math.isfinite(v) for v in (start, end, step)):
+            raise ValueError("Arange: start, end and step must be finite numbers.")
         if step == 0:
             raise ValueError("Arange: step must not be 0.")
         if (end - start) / step < 0:
@@ -58,5 +70,8 @@ class ArangeNode(BaseNode):
             )
         if math.ceil((end - start) / step) > 100_000_000:
             raise ValueError("Arange: that would create more than 100,000,000 values; use a larger step.")
-        tensor = torch.arange(start, end, step, dtype=getattr(torch, dtype))
+        if dtype == "int64":
+            tensor = torch.arange(int(start), int(end), int(step), dtype=torch.int64)
+        else:
+            tensor = torch.arange(start, end, step, dtype=torch.float32)
         return {"tensor": to_device(tensor, context_device(context))}
