@@ -105,7 +105,7 @@ from .core.preset_registry import preset_registry
 from .core.port_stats import worker_stats_key
 from .core.run_output_store import MAX_RUNS as RUN_OUTPUT_STORE_MAX_RUNS, RunOutputStore
 from .core.run_service import RunService
-from .core.security_headers import SecurityHeadersMiddleware
+from .core.security_headers import install_outermost as install_security_headers
 from .core.ssh_launch import SshLauncher
 from .core.worker_store import WorkerStore
 from .core.workers import WorkerRegistry
@@ -781,9 +781,10 @@ async def host_guard(request: Request, call_next):
     )
 
 
-# Outermost of all, added last: anti-clickjacking / nosniff / referrer
-# headers on every response, the 421 and 403 refusals above included.
-app.add_middleware(SecurityHeadersMiddleware)
+# Outermost of all, outside Starlette's own ServerErrorMiddleware too:
+# anti-clickjacking / nosniff / referrer headers on every response, the 421
+# and 403 refusals above and an unhandled exception's 500 included.
+install_security_headers(app)
 
 
 # A refusal with a code beside its English detail (``core.coded_http``).
