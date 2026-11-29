@@ -83,7 +83,9 @@ function manualChunks(id: string, meta: ChunkMeta): string | undefined {
     return 'vendor';
   }
   if (STYLESHEET.test(id)) return undefined;
-  if (id.includes('/src/i18n/')) return 'i18n';
+  // The English table and the store only: each other locale is a chunk of
+  // its own, reached through loadLocale's import().
+  if (id.includes('/src/i18n/') && eagerIds(meta).has(id)) return 'i18n';
   // Only the statically reachable part of the layer: a store or API client
   // that later moves behind a lazy tab must not be dragged back by this rule.
   if (APP_CORE.test(id) && eagerIds(meta).has(id)) return 'app-core';
