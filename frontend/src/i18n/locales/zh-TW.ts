@@ -362,6 +362,7 @@ const zhTW: Record<TranslationKey, string> = {
   'results.trainingEmpty': '尚無訓練資料。',
   'results.clear': '清除',
   'results.empty': '執行管線後會顯示輸出。',
+  'results.logDropped': '為了保持記錄流暢，已捨棄較早的 {count} 行。',
 
   // Preset
   'preset.badge': '預設',
