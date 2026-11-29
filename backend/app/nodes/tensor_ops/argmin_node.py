@@ -12,7 +12,7 @@ class ArgminNode(BaseNode):
     @classmethod
     def define_inputs(cls) -> list[PortDefinition]:
         return [
-            PortDefinition(name="tensor", data_type=DataType.TENSOR, description="Input tensor (usually logits)."),
+            PortDefinition(name="tensor", data_type=DataType.TENSOR, description="Input tensor."),
         ]
 
     @classmethod
@@ -29,8 +29,8 @@ class ArgminNode(BaseNode):
                 param_type=ParamType.INT,
                 default=-1,
                 description=(
-                    "Dimension to take the argmin over. Use dim=1 for the classes of a "
-                    "segmentation output (N,C,H,W)."
+                    "Dimension to take the argmin over (-1 = last). For the predicted "
+                    "class of logits use Argmax: Argmin picks the lowest score."
                 ),
             ),
             ParamDefinition(

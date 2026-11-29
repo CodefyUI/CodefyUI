@@ -8,7 +8,7 @@ class CloneNode(BaseNode):
     CATEGORY = "Tensor Operations"
     DESCRIPTION = "Copy a tensor into new memory, keeping gradients"
     DETAILS = (
-        "Wraps `tensor.clone()`. The copy has the same shape, dtype, device and "
+        "Wraps `tensor.clone(memory_format=torch.contiguous_format)`. The copy has the same shape, dtype, device and "
         "values but its own memory, so changing one never changes the other, and "
         "gradients still flow back to the input. Useful after views such as Expand, "
         "Slice or Transpose when the next step needs a separate, contiguous tensor."

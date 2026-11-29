@@ -61,7 +61,7 @@ class ActivationNode(BaseNode):
                 name="dim",
                 param_type=ParamType.INT,
                 default=-1,
-                description="softmax / log_softmax: the dimension that sums to one (-1 = last)",
+                description="softmax / log_softmax: the dimension to normalise over (-1 = last)",
                 visible_when={"function": ["log_softmax", "softmax"]},
                 advanced=True,
             ),

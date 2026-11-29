@@ -221,7 +221,7 @@ const zhTW: NodeTranslations = {
       '（預設最後一個維度）；prelu 每次執行都會新建一個未訓練的斜率 0.25；hardtanh 截到 [-1, 1]。',
     params: {
       function: '要套用的活化函數',
-      dim: 'softmax / log_softmax：總和為一的維度（-1 = 最後一維）',
+      dim: 'softmax / log_softmax：沿哪一維正規化（-1 = 最後一維）',
     },
   },
   Conv1d: {
@@ -1112,10 +1112,11 @@ const zhTW: NodeTranslations = {
   Loss: {
     description: '交叉熵、MSE、BCE 等 13 種損失函數',
     details:
-      '共 13 種 torch.nn 損失函數，都是兩個參數的 loss_fn(output, target)：CrossEntropyLoss、MSELoss、' +
-      'BCEWithLogitsLoss、L1Loss、SmoothL1Loss、NLLLoss、KLDivLoss、HuberLoss、BCELoss、' +
-      'MarginRankingLoss、CosineEmbeddingLoss、HingeEmbeddingLoss（目標為 +1/-1）與 PoissonNLLLoss' +
-      '（輸出視為對數速率）。只有部分類型接受的選項（label_smoothing、類別權重、ignore_index、' +
+      '共 13 種 torch.nn 損失函數。其中 11 種接受兩個張量 loss_fn(output, target)，也就是 TrainingLoop 的呼叫方式：' +
+      'CrossEntropyLoss、MSELoss、BCEWithLogitsLoss、L1Loss、SmoothL1Loss、NLLLoss、KLDivLoss、HuberLoss、BCELoss、' +
+      'HingeEmbeddingLoss（目標為 +1/-1）與 PoissonNLLLoss（輸出視為對數速率）。' +
+      'MarginRankingLoss 與 CosineEmbeddingLoss 需要三個張量 loss_fn(input1, input2, target)，TrainingLoop 無法呼叫，' +
+      '請在 PythonScript 節點裡呼叫。只有部分類型接受的選項（label_smoothing、類別權重、ignore_index、' +
       'pos_weight、delta）只會在適用的類型下出現。在 TrainingLoop 裡，CrossEntropyLoss 與 NLLLoss 遇到逐 token 的 ' +
       'logits [B, T, V] 搭配 [B, T] 類別目標時，會對每個 token 取平均，結果與 LMCrossEntropyLoss 相同：' +
       '輸出的前兩個維度與目標相符時，類別視為在最後一維。通道在前的輸出 [B, C, L] 搭配 [B, L] 目標，' +
@@ -1145,7 +1146,7 @@ const zhTW: NodeTranslations = {
       grad_clip_norm: '最大梯度範數裁剪（0 = 停用）',
       batch_metrics: '同時把每一批的損失記錄成 train_loss_batch 這條序列（預設關閉：每批一列資料量相當可觀）',
       precision: '混合精度。bf16 在 Ampere 以後的顯卡上可以把活化值的記憶體用量大約減半，其他都不用改；fp16 則是給更舊的顯卡用的，會額外搭配損失縮放器。val_accuracy 會用跟這個相同的精度計算（不會強制轉成 fp32），才能跟 val_loss 維持可比較性，但精度較低的 logit 在接近平手時可能讓 argmax 換邊，讓量出來的準確率有些微變動。裝置做不到的話會自動退回 fp32 並記錄下來。',
-      accumulate_steps: '累積這麼多批之後才做一次最佳化器更新，同時把每一批的損失除以同一個數字。batch_size 8 搭配 4，梯度會等同於 batch_size 32，但記憶體裡同時只放 8 筆（1 = 關閉）。',
+      accumulate_steps: '累積這麼多批之後才做一次最佳化器更新，同時把每一批的損失除以同一個數字。batch_size 8 搭配 4，梯度會等同於 batch_size 32，但記憶體裡同時只放 8 筆；前提是損失取平均、每一批都是滿的，而且沒有跨批次計算的層（BatchNorm 就會跨批次計算）（1 = 關閉）。',
       max_steps: '總共跑滿這麼多次最佳化器更新後就停止，不論 epochs 設定為何。算的是最佳化器更新次數而不是批次數，所以不管 accumulate_steps 設多少意思都一樣（0 = 不限制）',
       log_interval: '開啟批次指標時，每 N 批記錄一次。長時間執行時調高可以讓圖表稀疏一點。',
       scheduler_step: '學習率排程器何時前進（#297）。epoch 是歷史行為；optimizer_step 會在每次最佳化器更新後走一步，以步數計價的排程（warmup_cosine、total_steps = max_steps 的 OneCycleLR）在步數預算的執行裡需要這個模式。ReduceLROnPlateau 由指標驅動，兩種模式下都維持每 epoch 一步。這個設定同時決定 LRScheduler 節點上每一個長度（T_max、total_steps、step_size）的單位是什麼，以及排程長度提醒是拿哪一把尺去量：epoch 模式量的是 epoch 數，optimizer_step 模式量的是這次執行的最佳化器步數預算（#308）。',
@@ -1695,7 +1696,7 @@ const zhTW: NodeTranslations = {
   Clone: {
     description: '把張量複製到新的記憶體，保留梯度',
     details:
-      '包裝 `tensor.clone()`。複本的形狀、資料型別、裝置與數值都相同，但有自己的記憶體，改動其中一個不會影響另一個，' +
+      '包裝 `tensor.clone(memory_format=torch.contiguous_format)`。複本的形狀、資料型別、裝置與數值都相同，但有自己的記憶體，改動其中一個不會影響另一個，' +
       '梯度也仍會傳回輸入。適合接在 Expand、Slice 或 Transpose 這類視圖之後，下一步需要獨立且連續的張量時使用。',
   },
   ToDevice: {
@@ -1844,8 +1845,8 @@ const zhTW: NodeTranslations = {
   },
   Solve: {
     description: '解線性方程組 A x = B，求 x',
-    details: 'exact 模式包裝 torch.linalg.solve：A 為可逆的 (..., n, n)，B 為 (..., n, k) 或 (..., n)，x 的形狀同 B，批次維度會廣播；A 奇異時停止執行並顯示說明。' +
-      'least_squares 模式包裝 torch.linalg.lstsq：A 為 (..., m, n)，B 為 (..., m, k)，x 為 (..., n, k)，使 $\\|Ax - B\\|$ 最小，也適用於過定與欠定的方程組。',
+    details: 'exact 模式包裝 torch.linalg.solve：A 為可逆的 (..., n, n)，B 為 (..., n, k) 或 (n,)，x 為 (..., n, k)（B 是向量時為 (..., n)），其中 ... 是 A 與 B 的批次維度廣播後的形狀；A 奇異時停止執行並顯示說明。' +
+      'least_squares 模式包裝 torch.linalg.lstsq：A 為 (..., m, n)，B 為 (..., m, k) 或 (m,)，x 為 (..., n, k) 或 (..., n)，使 $\\|Ax - B\\|$ 最小，也適用於過定與欠定的方程組。',
     params: {
       mode: 'exact：可逆方陣 A；least_squares：任意 A，使殘差最小',
     },
@@ -1861,14 +1862,14 @@ const zhTW: NodeTranslations = {
   QR: {
     description: 'QR 分解 A = Q R，R 為上三角',
     details: '包裝 torch.linalg.qr，輸入 (..., m, n)，k = min(m, n)。reduced：Q (..., m, k)、R (..., k, n)；complete：Q (..., m, m)、R (..., m, n)。' +
-      'Q 的各行只確定到正負號。m > n 時 complete 模式沒有梯度。輸入在 MPS 上時改在 CPU 計算。',
+      'Q 的各欄只確定到正負號。m > n 時 complete 模式沒有梯度。輸入在 MPS 上時改在 CPU 計算。',
     params: {
       mode: 'reduced：精簡的 Q；complete：方形的 Q',
     },
   },
   Cholesky: {
     description: 'Cholesky 分解因子 L，A = L L^T',
-    details: '包裝 torch.linalg.cholesky，輸入 (..., n, n)，輸出同形狀的下三角矩陣（開啟 upper 時為上三角，A = U^T U）。只讀取 A 的下三角。' +
+    details: '包裝 torch.linalg.cholesky，輸入 (..., n, n)，輸出同形狀的下三角矩陣（開啟 upper 時為上三角，A = U^T U）。只讀取 A 的一個三角：預設讀下三角，開啟 upper 時讀上三角。' +
       '矩陣不是正定時會停止執行並顯示說明。輸入在 MPS 上時改在 CPU 計算。',
     params: {
       upper: '改回傳上三角因子 U 而非 L',
@@ -1876,7 +1877,7 @@ const zhTW: NodeTranslations = {
   },
   Eigh: {
     description: '對稱矩陣的特徵值與特徵向量',
-    details: '包裝 torch.linalg.eigh，輸入為對稱（Hermitian）矩陣 (..., n, n)：特徵值 (..., n) 由小到大，特徵向量 (..., n, n) 每一行是一個特徵向量，' +
+    details: '包裝 torch.linalg.eigh，輸入為對稱（Hermitian）矩陣 (..., n, n)：特徵值 (..., n) 由小到大，特徵向量 (..., n, n) 每一欄是一個特徵向量，' +
       '因此 A = V diag(w) V^T。只讀取 uplo 指定的三角。特徵向量只確定到正負號。輸入在 MPS 上時改在 CPU 計算。',
     params: {
       uplo: '讀取輸入的哪個三角：L（下）或 U（上）',
@@ -1901,11 +1902,11 @@ const zhTW: NodeTranslations = {
   },
   PairedCosineSimilarity: {
     description: '兩個張量中對應向量的餘弦相似度',
-    details: '包裝 torch.nn.functional.cosine_similarity：沿 dim 比較 a[i] 與 b[i]，$\\frac{a \\cdot b}{\\max(\\|a\\| \\|b\\|, \\epsilon)}$，並移除該維度；其他維度會廣播。' +
+    details: '包裝 torch.nn.functional.cosine_similarity：沿 dim 比較 a[i] 與 b[i]，$\\frac{a \\cdot b}{\\max(\\|a\\|, \\epsilon) \\max(\\|b\\|, \\epsilon)}$，並移除該維度；其他維度會廣播。' +
       '要讓每個查詢對每個鍵計算相似度（檢索、top-k）請改用 LLM 類別的 CosineSimilarity 節點。',
     params: {
       dim: '存放每個向量的維度',
-      eps: '範數乘積的下限，讓零向量得到 0 而不是 NaN',
+      eps: '每個向量範數的下限，讓零向量得到 0 而不是 NaN',
     },
   },
   LpNormalize: {
@@ -2006,7 +2007,7 @@ const zhTW: NodeTranslations = {
       tensor_b: '第二個張量',
     },
     outputs: {
-      tensor: 'a - b 的結果',
+      tensor: 'a - alpha * b 的結果',
     },
   },
   Divide: {
@@ -2241,11 +2242,11 @@ const zhTW: NodeTranslations = {
   },
   Std: {
     description: '沿一或多個維度計算標準差',
-    details: '包裝 torch.std(tensor, dim, correction, keepdim)。離均差平方和除以 N - correction：correction 為 1（預設）是不偏的樣本標準差，0 是母體標準差（TensorStats 報的是母體）。指定的維度會被移除（keepdim 時保留成長度 1）；dim 留空則縮減所有元素。整數與布林輸入轉成 float32。每個切片的元素數不到 correction + 1 時直接報錯，而不是回傳 NaN。',
+    details: '包裝 torch.std(tensor, dim, correction, keepdim)。離均差平方和除以 N - correction：correction 為 1（預設）是以 N - 1 為分母的樣本標準差（不偏變異數的平方根，本身仍略有偏差），0 是母體標準差（TensorStats 報的是母體）。指定的維度會被移除（keepdim 時保留成長度 1）；dim 留空則縮減所有元素。整數與布林輸入轉成 float32。每個切片的元素數不到 correction + 1 時直接報錯，而不是回傳 NaN。',
     params: {
       dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則縮減所有元素',
       keepdim: '是否保留被縮減的維度',
-      correction: '除以 N - correction：1 為不偏（樣本），0 為母體',
+      correction: '除以 N - correction：1 為樣本（N - 1），0 為母體',
     },
     inputs: {
       tensor: '輸入張量',
@@ -2298,11 +2299,11 @@ const zhTW: NodeTranslations = {
   Argmin: {
     description: '沿指定維度取最小值的索引',
     params: {
-      dim: '沿哪一維取 argmin。分割輸出 (N,C,H,W) 取類別用 dim=1。',
+      dim: '沿哪一維取 argmin（-1 = 最後一維）。要從 logits 取預測類別請用 Argmax：Argmin 取的是分數最低的類別。',
       keepdim: '是否保留被取的那一維（長度變 1）。',
     },
     inputs: {
-      tensor: '輸入張量（通常是 logits）。',
+      tensor: '輸入張量。',
     },
     outputs: {
       tensor: 'argmin 後的索引張量（少掉被取的那一維）。',
