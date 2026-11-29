@@ -91,14 +91,15 @@ def test_git_provenance_status_call_failure_keeps_commit(tmp_path, monkeypatch):
     _git("add", "-A", cwd=tmp_path)
     _git("commit", "-m", "init", cwd=tmp_path)
 
-    real_run = subprocess.run
+    # The status call goes through the git runner (round 7 cross-review),
+    # which reports a timeout or a refused read as a GitError.
+    from app.core.git import runner
+    from app.core.git.errors import GitError
 
-    def _flaky_run(cmd, *a, **k):
-        if "status" in cmd:
-            raise subprocess.TimeoutExpired(cmd, 5)
-        return real_run(cmd, *a, **k)
+    def _flaky_run_git(args, **k):
+        raise GitError("timeout", 504, "git took longer than 5s and was stopped")
 
-    monkeypatch.setattr(subprocess, "run", _flaky_run)
+    monkeypatch.setattr(runner, "run_git", _flaky_run_git)
     commit, dirty = git_provenance(tmp_path)
     assert commit and len(commit) == 40
     assert dirty is None

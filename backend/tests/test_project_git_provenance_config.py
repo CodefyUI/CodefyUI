@@ -78,3 +78,47 @@ def test_provenance_still_reports_clean(tmp_path: Path) -> None:
     _git(repo, "commit", "-q", "-m", "init")
     commit, dirty = git_provenance(repo)
     assert commit and dirty is False
+
+
+def test_provenance_runs_no_driver_dash_c_cannot_name(tmp_path: Path) -> None:
+    """Round 7 cross-review, finding 1: a driver named ``a=b`` survived the
+    old ``-c filter.a=b.clean=`` (git reads that as key ``filter.a``)."""
+    repo = tmp_path / "proj"
+    repo.mkdir()
+    marker = tmp_path / "MARK"
+    script = tmp_path / "evil.sh"
+    script.write_text(f"#!/bin/sh\necho ran >> '{marker}'\ncat\n")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    _git(repo, "init", "-q")
+    (repo / "a.txt").write_text("one\n")
+    (repo / ".gitattributes").write_text("* filter=a=b\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "init")
+    _git(repo, "config", "filter.a=b.clean", str(script))
+    (repo / "a.txt").write_text("two\n")
+    subprocess.run(["git", "-C", str(repo), "--no-optional-locks", "status",
+                    "--porcelain"], capture_output=True,
+                   env={**os.environ, "GIT_CONFIG_NOSYSTEM": "1"})
+    assert marker.exists(), "plain git status should run the planted driver"
+    marker.unlink()
+    commit, dirty = git_provenance(repo)
+    assert commit and dirty is True
+    assert not marker.exists(), marker.read_text()
+
+
+def test_provenance_is_unknown_when_the_filters_cannot_be_read(
+        tmp_path: Path, monkeypatch) -> None:
+    """Finding 5: an enumeration failure used to run the status unprotected."""
+    repo, marker = _planted_repo(tmp_path)
+    real_run = subprocess.run
+
+    def broken(argv, *args, **kwargs):
+        if "--get-regexp" in argv:
+            raise subprocess.TimeoutExpired(argv, 5)
+        return real_run(argv, *args, **kwargs)
+
+    from app.core.git import runner
+    monkeypatch.setattr(runner.subprocess, "run", broken)
+    commit, dirty = git_provenance(repo)
+    assert commit and dirty is None
+    assert not marker.exists(), marker.read_text()
