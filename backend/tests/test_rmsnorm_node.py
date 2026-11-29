@@ -135,3 +135,83 @@ async def test_exported_script_gives_the_engine_output(test_client, tmp_path: Pa
                           _by_hand(x, [8], 1e-6, torch.ones(8)), atol=1e-5)
     results, _ = await asyncio.to_thread(_engine_run, graph, 0)
     assert answer == _engine_answer(graph, results)
+
+
+# ---- review fixes (round 7, reports 6 and 2b) --------------------------------
+
+_native = pytest.mark.skipif(not hasattr(nn, "RMSNorm"), reason="needs torch >= 2.4 for nn.RMSNorm")
+
+
+@_native
+@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16, torch.float32, torch.float64])
+@pytest.mark.parametrize("eps", [None, 1e-6])
+@pytest.mark.parametrize("affine", [True, False])
+@pytest.mark.parametrize("scale", [1e-3, 1.0, 300.0, 3e4])
+def test_fallback_matches_native_bit_for_bit(dtype, eps, affine, scale):
+    """Float16 squared in its own dtype overflowed (300^2 > 65504 gave 0), and
+    eps=None took float16's epsilon where torch uses float32's."""
+    torch.manual_seed(0)
+    native = nn.RMSNorm((3, 4), eps=eps, elementwise_affine=affine).to(dtype)
+    fallback = RMSNormFallback((3, 4), eps=eps, elementwise_affine=affine).to(dtype)
+    if affine:
+        with torch.no_grad():
+            native.weight.copy_(torch.randn(3, 4))
+        fallback.load_state_dict(native.state_dict(), strict=True)
+    x = (torch.randn(2, 3, 4) * scale).clamp(-6e4, 6e4).to(dtype)
+    xa, xb = x.clone().requires_grad_(), x.clone().requires_grad_()
+    ya, yb = native(xa), fallback(xb)
+    assert yb.dtype == ya.dtype == dtype
+    assert torch.equal(ya, yb)
+    g = torch.randn(2, 3, 4).to(dtype)
+    ya.backward(g)
+    yb.backward(g)
+    assert torch.allclose(xa.grad.double(), xb.grad.double(), rtol=1e-2, atol=1e-3)
+
+
+def test_fallback_keeps_float16_activations_alive():
+    out = RMSNormFallback(2, eps=1e-6).half()(torch.tensor([[300.0, 300.0]], dtype=torch.float16))
+    assert torch.equal(out, torch.ones(1, 2, dtype=torch.float16))
+    small = RMSNormFallback(2, elementwise_affine=False)(torch.tensor([[0.001, 0.002]], dtype=torch.float16))
+    assert torch.allclose(small.float(), torch.tensor([[0.6177, 1.2354]]), atol=1e-3)
+
+
+@pytest.mark.parametrize("affine", [True, False])
+def test_fallback_refuses_a_shape_native_refuses(affine):
+    with pytest.raises(RuntimeError, match=r"Given normalized_shape=\[2\], expected input with shape \[\*2\]"):
+        RMSNormFallback([2], elementwise_affine=affine)(torch.ones(1, 1))
+    with pytest.raises(RuntimeError, match="expected input with shape"):
+        RMSNormFallback(4, elementwise_affine=affine)(torch.ones(2, 1))
+    with pytest.raises(RuntimeError, match="expected input with shape"):
+        RMSNormFallback((3, 4), elementwise_affine=affine)(torch.ones(4))
+    if hasattr(nn, "RMSNorm"):
+        with pytest.raises(RuntimeError, match=r"Given normalized_shape=\[2\], expected input with shape \[\*2\]"):
+            nn.RMSNorm([2], elementwise_affine=affine)(torch.ones(1, 1))
+
+
+@_native
+@pytest.mark.parametrize("affine", [True, False])
+def test_state_dicts_move_both_ways(affine):
+    native = nn.RMSNorm((3, 4), elementwise_affine=affine)
+    fallback = RMSNormFallback((3, 4), elementwise_affine=affine)
+    assert list(native.state_dict()) == list(fallback.state_dict())
+    native.load_state_dict(fallback.state_dict(), strict=True)
+    fallback.load_state_dict(native.state_dict(), strict=True)
+
+
+def test_a_malformed_pickled_fallback_loads_as_data_and_forward_refuses_it():
+    """What the ModelLoader allowlist comment says: weights_only restores the
+    file's __dict__ as data (no hooks of its own), and forward raises on it."""
+    import io
+
+    module = RMSNormFallback(4)
+    module.normalized_shape = "bad shape"
+    module.extra_field = {"a": [1, 2]}
+    buf = io.BytesIO()
+    torch.save(module, buf)
+    buf.seek(0)
+    with torch.serialization.safe_globals([RMSNormFallback]):
+        loaded = torch.load(buf, weights_only=True)
+    assert "__setstate__" not in RMSNormFallback.__dict__
+    assert loaded.extra_field == {"a": [1, 2]}
+    with pytest.raises(RuntimeError, match="expected input with shape"):
+        loaded(torch.ones(2, 4))
