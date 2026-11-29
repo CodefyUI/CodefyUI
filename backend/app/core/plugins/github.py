@@ -531,7 +531,10 @@ def _zip_member_path(name: str) -> PurePosixPath | None:
     parts = PurePosixPath(name.replace("\\", "/")).parts
     if not parts or name.startswith(("/", "\\")):
         return None
-    if any(part == ".." for part in parts) or ":" in parts[0]:
+    # A colon in ANY segment, not only the first: on Windows a later segment
+    # that names a drive (``pkg/D:x``) replaces everything joined before it,
+    # and elsewhere in a name it is an NTFS alternate data stream.
+    if any(part == ".." or ":" in part for part in parts):
         return None
     return PurePosixPath(*[part for part in parts if part not in ("", ".")])
 
