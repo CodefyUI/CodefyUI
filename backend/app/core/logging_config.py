@@ -24,8 +24,12 @@ _REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(rf"((?:{_SECRET_HEADERS})[\"']?\s*[:=]\s*[\"']?"
                 r"(?:(?:bearer|basic|token)\s+)?)[^\s\"',;}\]]+",
                 re.IGNORECASE), rf"\1{REDACTED}"),
-    # ``scheme://user:pass@host`` and ``scheme://token@host``.
-    (re.compile(r"([a-z][a-z0-9+.-]*://)[^/\s@\"'<>]+@", re.IGNORECASE),
+    # ``scheme://user:pass@host`` and ``scheme://token@host``. The lookbehind
+    # makes a scheme start only at the start of its run of scheme characters:
+    # without it the scan restarts at every character of a long run (a logged
+    # base64 or hex blob) and costs quadratic time on the logging thread.
+    (re.compile(r"(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*://)[^/\s@\"'<>]+@",
+                re.IGNORECASE),
      rf"\1{REDACTED}@"),
     # ``?key=<v>``, ``&access_token=<v>``.
     (re.compile(rf"([?&;](?:{_SECRET_QUERY})=)[^&\s#\"'<>]+", re.IGNORECASE),

@@ -135,3 +135,22 @@ def test_uvicorn_websocket_accept_line_does_not_write_the_session_token(
             log.setLevel(level)
     assert "WebSocket /ws/execution?token=" in text
     assert SESSION_TOKEN not in text
+
+
+def test_redaction_scans_a_long_blob_once():
+    """A long run of scheme characters is not rescanned from every offset.
+
+    Counted in regex work, not seconds: with the lookbehind the userinfo
+    pattern can only begin a scheme at the start of a run, so a blob with no
+    ``://`` in it yields no candidate at all.
+    """
+    from app.core import logging_config
+
+    userinfo = logging_config._REDACTIONS[1][0]
+    assert userinfo.pattern.startswith("(?<![a-z0-9+.-])")
+    blob = "ab12" * 50_000  # 200 kB: minutes if rescanned per offset
+    assert logging_config.redact(blob) == blob
+    line = f"{blob} https://user:hunter2@example.com/v1"
+    assert "hunter2" not in logging_config.redact(line)
+    assert "x-https://user:hunter2@" not in logging_config.redact(
+        "x-https://user:hunter2@example.com")
