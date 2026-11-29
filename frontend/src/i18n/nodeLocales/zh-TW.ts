@@ -1342,6 +1342,19 @@ const zhTW: NodeTranslations = {
       keepdim: '是否把縮減的維度保留為大小 1',
     },
   },
+  Trace: {
+    description: '矩陣（或批次）主對角線的總和',
+    details: '對最後兩維的對角線求和，等同 `torch.diagonal(x, dim1=-2, dim2=-1).sum(-1)`：(..., m, n) 得到 (...)。單一二維矩陣時結果同 torch.trace，而 torch.trace 本身不支援批次。',
+  },
+  Diagonal: {
+    description: '取出矩陣的對角線，或由向量建立對角矩陣',
+    details: 'extract 模式包裝 `torch.diagonal(x, offset, dim1=-2, dim2=-1)`：(..., m, n) 得到 (..., k)，取主對角線往上 offset 條（負值往下）的對角線。' +
+      'build 模式包裝 torch.diag_embed：(..., k) 得到 (..., k + |offset|, k + |offset|)，向量放在該對角線上，其餘為零。',
+    params: {
+      mode: 'extract：讀取矩陣的對角線；build：把向量放到對角線上',
+      offset: '哪一條對角線：0 為主對角線，正值在上方，負值在下方',
+    },
+  },
   Inverse: {
     description: '方陣（或批次）的反矩陣或偽逆矩陣',
     details: 'inverse 模式包裝 torch.linalg.inv：輸入為 (..., n, n) 且必須可逆，奇異矩陣會停止執行並給出說明。' +

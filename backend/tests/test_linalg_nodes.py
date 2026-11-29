@@ -435,3 +435,49 @@ def test_einsum_errors(eq, msg):
 def test_einsum_metadata():
     assert EinsumNode.CATEGORY == "Tensor Operations" and EinsumNode.KEYWORDS
     assert len(EinsumNode.DESCRIPTION) <= 56
+
+
+# ---- trace / diagonal ---------------------------------------------------------
+
+from app.nodes.tensor_ops.diagonal_node import DiagonalNode  # noqa: E402
+from app.nodes.tensor_ops.trace_node import TraceNode  # noqa: E402
+
+
+@pytest.mark.parametrize("shape", [(4, 4), (3, 5), (2, 3, 3)])
+def test_trace(shape):
+    x = torch.randn(*shape, requires_grad=True)
+    out = TraceNode().execute({"tensor": x}, {})["tensor"]
+    if x.dim() == 2:
+        assert torch.allclose(out, torch.trace(x))
+    else:
+        assert torch.allclose(out, torch.stack([torch.trace(m) for m in x]))
+    out.sum().backward()
+    assert x.grad is not None
+
+
+def test_trace_rejects_vector():
+    with pytest.raises(ValueError, match="Trace: tensor must have at least 2 dimensions"):
+        TraceNode().execute({"tensor": torch.ones(3)}, {})
+
+
+@pytest.mark.parametrize("shape,offset", [((4, 4), 0), ((3, 5), 1), ((2, 4, 4), -1)])
+def test_diagonal_extract(shape, offset):
+    x = torch.randn(*shape, requires_grad=True)
+    out = DiagonalNode().execute({"tensor": x}, {"offset": offset})["tensor"]
+    assert torch.equal(out, torch.diagonal(x, offset=offset, dim1=-2, dim2=-1))
+    out.sum().backward()
+    assert x.grad is not None
+
+
+@pytest.mark.parametrize("shape,offset", [((3,), 0), ((2, 3), 1)])
+def test_diagonal_build(shape, offset):
+    x = torch.randn(*shape)
+    out = DiagonalNode().execute({"tensor": x}, {"mode": "build", "offset": offset})["tensor"]
+    assert torch.equal(out, torch.diag_embed(x, offset=offset))
+    if x.dim() == 1:
+        assert torch.equal(out, torch.diag(x, offset))
+
+
+def test_diagonal_extract_needs_matrix():
+    with pytest.raises(ValueError, match="Diagonal: extract needs a matrix.*mode to build"):
+        DiagonalNode().execute({"tensor": torch.ones(3)}, {})
