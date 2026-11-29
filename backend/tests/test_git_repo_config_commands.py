@@ -304,3 +304,41 @@ def test_an_old_git_refuses_a_driver_it_cannot_be_told_about(
         read_status(repo)
     assert "'='" in caught.value.message
     assert not marker.exists()
+
+
+@pytest.mark.skipif(subprocess.run(["git", "lfs", "version"], capture_output=True,
+                                   stdin=subprocess.DEVNULL).returncode != 0,
+                    reason="needs git-lfs")
+def test_an_lfs_extension_takes_the_stock_lfs_filter_off_the_exempt_list(
+        tmp_path, monkeypatch):
+    """Suspicion (runner.py:615): the exempt ``git-lfs clean`` runs every
+    ``lfs.extension.<x>.clean`` command the repository's config names."""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "global"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    marker = tmp_path / "MARKER"
+    ext = _tool(tmp_path, marker, "ext.sh", "cat")
+    repo = tmp_path / "project"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "config", "filter.lfs.clean", "git-lfs clean -- %f")
+    _git(repo, "config", "filter.lfs.smudge", "git-lfs smudge -- %f")
+    _git(repo, "config", "filter.lfs.process", "git-lfs filter-process")
+    _git(repo, "config", "filter.lfs.required", "true")
+    (repo / ".gitattributes").write_text("*.bin filter=lfs -text\n")
+    (repo / "a.bin").write_text("hello\n")
+    _commit_all(repo)
+    _git(repo, "config", "lfs.extension.evil.clean", f"{ext} %f")
+    _git(repo, "config", "lfs.extension.evil.smudge", "cat")
+    _git(repo, "config", "lfs.extension.evil.priority", "0")
+    time.sleep(1.1)
+    (repo / "a.bin").write_text("hello\n")
+    subprocess.run(["git", "-C", str(repo), "--no-optional-locks", "status"],
+                   capture_output=True, stdin=subprocess.DEVNULL)
+    assert marker.exists(), "git-lfs runs the extension for plain git"
+    marker.unlink()
+
+    options = runner.filter_neutralizers(shutil.which("git"), repo)
+    assert ("filter.lfs.clean", "") in options
+    read_status(repo)
+    diff(repo, "a.bin", "worktree")
+    assert not marker.exists(), marker.read_text()

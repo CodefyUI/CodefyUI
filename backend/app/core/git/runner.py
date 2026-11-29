@@ -684,7 +684,9 @@ def filter_neutralizers(git: str, cwd: Path) -> tuple[tuple[str, str], ...]:
     the user takes, and a filter is what they mean.
 
     The driver names come from ``git config --get-regexp``, which reads and
-    runs nothing. Every name counts, including the EMPTY one (``[filter
+    runs nothing. The stock LFS driver keeps its exemption only while no
+    ``lfs.extension.<x>.clean`` / ``.smudge`` is configured: ``git-lfs
+    clean`` runs those. Every name counts, including the EMPTY one (``[filter
     ""]``, selected by ``filter=`` with no value) and one holding ``=`` or
     ``.`` -- the key is everything between ``filter.`` and the last dot.
 
@@ -696,7 +698,7 @@ def filter_neutralizers(git: str, cwd: Path) -> tuple[tuple[str, str], ...]:
     try:
         proc = subprocess.run(
             [git, "-C", str(cwd.resolve()), "config", "-z", "--get-regexp",
-             r"^filter\..*\.(clean|smudge|process)$"],
+             r"^(filter\..*\.(clean|smudge|process)|lfs\.extension\..*\.(clean|smudge))$"],
             stdin=subprocess.DEVNULL, capture_output=True,
             timeout=VERSION_TIMEOUT_S, env=_base_git_env(),
             creationflags=creation_flags())
@@ -709,15 +711,21 @@ def filter_neutralizers(git: str, cwd: Path) -> tuple[tuple[str, str], ...]:
         raise _unsafe_config(
             "could not read the repository's filter configuration",
             stderr=proc.stderr.decode("utf-8", "replace")[-2000:])
+    records = [record.partition("\n")[::2] for record in
+               proc.stdout.decode("utf-8", "surrogateescape").split("\0")
+               if record]
+    # The stock git-lfs clean runs every ``lfs.extension.<x>.clean`` the
+    # config names, so an LFS driver is only stock while there are none.
+    lfs_extended = any(key.lower().startswith("lfs.extension.")
+                       for key, _ in records)
     pairs: list[tuple[str, str]] = []
     seen: set[str] = set()
-    for record in proc.stdout.decode("utf-8", "surrogateescape").split("\0"):
-        if not record:
+    for key, value in records:
+        if key.lower().startswith("lfs.extension."):
             continue
-        key, _, value = record.partition("\n")
         if not key.lower().startswith("filter.") or key.count(".") < 2:
             raise _unsafe_config(f"unexpected config record {key!r}")
-        if (key.lower(), value) in KNOWN_FILTER_COMMANDS:
+        if not lfs_extended and (key.lower(), value) in KNOWN_FILTER_COMMANDS:
             continue
         name = key[len("filter."):].rsplit(".", 1)[0]
         if name in seen:
