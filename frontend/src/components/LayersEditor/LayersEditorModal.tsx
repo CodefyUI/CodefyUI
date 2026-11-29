@@ -24,6 +24,7 @@ import { useToastStore } from '../../store/toastStore';
 import { isAnyModalOpen, type ModalName } from '../../store/modalState';
 import { useDeleteKey } from '../../hooks/useDeleteKey';
 import { useI18n, type TranslationKey } from '../../i18n';
+import { useFlowAriaLabels } from '../Canvas/flowAriaLabels';
 import { generateId } from '../../utils';
 import { CANVAS_MIN_ZOOM } from '../../styles/theme';
 import { EdgeLaneProvider } from '../Canvas/EdgeLaneContext';
@@ -623,6 +624,7 @@ function LayersFlowInner({
   onCancel: () => void;
 }) {
   const { t } = useI18n();
+  const flowAriaLabels = useFlowAriaLabels();
   const { screenToFlowPosition, fitView } = useReactFlow();
   // Delete, in place of React Flow's own binding (#501).
   useDeleteKey();
@@ -1176,6 +1178,7 @@ function LayersFlowInner({
             <EdgeLaneProvider edges={edges} nodes={nodes}>
               <ReactFlow
                 nodes={nodes}
+                ariaLabelConfig={flowAriaLabels}
                 edges={edges}
                 onNodesChange={handleNodesChange}
                 onEdgesChange={onEdgesChange}

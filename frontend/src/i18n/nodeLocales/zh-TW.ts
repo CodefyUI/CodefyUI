@@ -474,6 +474,7 @@ const zhTW: NodeTranslations = {
     params: {
       embed_dim: '模型的總維度',
       num_heads: '平行注意力頭的數量',
+      batch_first: '設為 True 時，輸入與輸出的形狀是 (batch, seq, embed)，和 RNN 節點的預設相同。關閉時是 torch transformer 的預設 (seq, batch, embed)。既有的圖都依這個排列建立，所以這裡維持它為預設。',
     },
   },
   TransformerEncoder: {
@@ -1371,10 +1372,19 @@ const zhTW: NodeTranslations = {
     details:
       'API 呼叫端以 POST /api/graph/run 提供值；在畫布上執行時改用 default 參數。要接一個 Start 節點進來，' +
       '這個節點才會執行。type=image 時 API 傳 base64，畫布則讀伺服器本機的檔案路徑。',
+    params: {
+      name: '這個輸入在契約裡的名稱。必須符合 ^[a-zA-Z_][a-zA-Z0-9_]{0,63}$（英文字母、數字、底線，不能以數字開頭）。',
+      type: 'API 呼叫端要傳給這個輸入的 JSON 型別。',
+      required: '設為 False 時，API 呼叫端可以不傳這個輸入，改用 default。影像輸入必須保持必填。',
+      default: '在畫布上執行時一律用這個測試值；只有 required=False 時，API 才把它當成備用值。依 type 解析（只有這裡會解析字串）。type=image 時是伺服器本機的檔案路徑，只供畫布執行使用。',
+    },
   },
   GraphOutput: {
     description: '宣告這張圖的具名輸出，回傳接進來的值',
     details: 'POST /api/graph/run 會以這個節點的 name 為鍵回傳該值，CLI 執行器讀的是同一份契約。',
+    params: {
+      name: '這個輸出在契約裡的名稱。必須符合 ^[a-zA-Z_][a-zA-Z0-9_]{0,63}$（英文字母、數字、底線，不能以數字開頭）。',
+    },
   },
 
   // ── Data Flow ──
@@ -2384,6 +2394,9 @@ const zhTW: NodeTranslations = {
   },
   ScalarMultiply: {
     description: '把張量的每個元素乘上一個常數',
+    params: {
+      scalar: '和輸入張量每個元素相乘的常數。',
+    },
   },
   TensorStats: {
     description: '張量的形狀、最小、最大、平均、總和與標準差',
@@ -2597,6 +2610,7 @@ const zhTW: NodeTranslations = {
       mode: 'sinusoidal = Vaswani 公式；learnable = 種子可控的隨機初始化。',
       max_len: '支援的最大序列長度。輸入超過此值會直接報錯。',
       seed: 'learnable 模式的隨機種子。sinusoidal 會忽略此值。',
+      batch_first: '三維輸入時，設為 True 代表排列是 (batch, seq, D)，和 RNN 節點的預設相同。關閉時是 (seq, batch, D)，也就是 torch transformer 的預設，既有的圖都依這個排列建立。二維輸入不論設定都是 [seq, D]。',
     },
   },
   AttentionMask: {
@@ -2855,6 +2869,17 @@ const zhTW: NodeTranslations = {
       '可用的供應商有 ChatGPT API、Codex、Claude API，以及本機 Ollama（走它的 OpenAI 相容 /v1 端點）' +
       '。API 金鑰只存在於本次工作階段：存檔時會被清掉，建議改用 OPENAI_API_KEY 或 ANTHROPIC_API_KEY ' +
       '環境變數。',
+    params: {
+      provider: '要呼叫的 LLM 後端。Ollama 走它的 OpenAI 相容 /v1 端點。',
+      model: '模型 ID，例如 gpt-5.2、claude-sonnet-4-6 或 llama3.2。',
+      prompt: '使用者提示。接進來的文字、陣列或影像會附加在這段提示後面。',
+      system_prompt: '在使用者提示之前送出的系統指示。',
+      openai_api_key: 'OpenAI API 金鑰。只存在於本次工作階段：存檔時會被清掉，不會寫入磁碟。建議改用 OPENAI_API_KEY 或 CODEFYUI_OPENAI_API_KEY。',
+      anthropic_api_key: 'Anthropic API 金鑰。只存在於本次工作階段：存檔時會被清掉，不會寫入磁碟。建議改用 ANTHROPIC_API_KEY 或 CODEFYUI_ANTHROPIC_API_KEY。',
+      ollama_base_url: 'Ollama 的 OpenAI 相容端點基底 URL。',
+      max_tokens: '輸出 token 的上限。',
+      temperature: '取樣溫度。',
+    },
   },
 
   // ── Diffusion ──

@@ -70,7 +70,7 @@ function EduKNNVizNode(props: NodeProps<AppNode>) {
         <div className={styles.tooBigHint}>
           <div>{t('attention.tooLargeInline')}</div>
           <div className={styles.metaRow}>
-            <span>view in inspector</span>
+            <span>{t('attention.viewInInspector')}</span>
           </div>
         </div>
       )}
