@@ -62,8 +62,9 @@ Mark each shape with its source when it matters, and never present a guess as fa
   clicks the node; an edge click shows type, shape, dtype, min/max/mean);
 - **from the error**: a shape quoted in a run's error message;
 - **computed**: from the input shape and the params, using the standard formulas,
-  for example `out = floor((in + 2*padding - kernel) / stride) + 1` for `Conv2d` and
-  `MaxPool2d`, `Flatten` multiplies every dimension after `start_dim`, and
+  for example `out = floor((in + 2*padding - dilation*(kernel - 1) - 1) / stride) + 1`
+  for `Conv2d` and `MaxPool2d` (dilation 1 where the node has no dilation param; a pool
+  with `ceil_mode` on rounds up instead), `Flatten` multiplies every dimension after `start_dim`, and
   `Linear` maps the last dimension `in_features -> out_features`.
 
 Layers inside a `SequentialModel` are not recorded one by one; compute them and say so.

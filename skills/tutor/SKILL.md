@@ -56,8 +56,9 @@ Where the shapes come from matters:
   real shape in the Inspector. Ask the student to click it and read it to you, or quote
   a shape from an error message.
 - **Computed**: layers inside a `SequentialModel` are not recorded one by one, so
-  compute them from the params (`out = floor((in + 2*padding - kernel) / stride) + 1`
-  for a convolution or pool) and say they are computed. Never present a guess as either.
+  compute them from the params (`out = floor((in + 2*padding - dilation*(kernel - 1) - 1) / stride) + 1`
+  for a convolution or pool, with dilation 1 where the node has no dilation param, and
+  ceiling instead of floor for a pool with `ceil_mode` on) and say they are computed. Never present a guess as either.
 
 The `explain-graph` skill has the full walkthrough format (load it if you need it);
 in tutor mode give it in pieces and ask a question after each piece.
@@ -78,7 +79,10 @@ reconsider. Do not repeat the whole explanation.
 
 Learning comes from predicting and being surprised. Propose exactly one change:
 
-1. **Change one param.** "Set `Optimizer.lr` from 0.001 to 0.1."
+1. **Change one param.** "Set `Optimizer.lr` from 0.001 to 0.1." Keep everything
+   else the same: the same data split and seed, the same number of epochs, and
+   **Persist weights between runs** off (in Settings), so each run starts from fresh
+   weights rather than from the previous run's.
 2. **Predict.** "Before you run it, what do you think the loss curve will do?" Wait for
    the answer.
 3. **Run.** The student presses **Run**, or you ask to run with your run tool.
