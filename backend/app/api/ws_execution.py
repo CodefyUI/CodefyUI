@@ -78,6 +78,7 @@ from ..core.run_service import (
     RunService,
     RunServiceUnavailable,
     RunSubmitError,
+    refusal_fields,
 )
 from ..core.run_store import EventRecord
 
@@ -433,7 +434,8 @@ class _ExecutionSocket:
             # The pre-v2 handler reported a graph the engine refused as
             # ``execution_error``; an envelope it refuses is the same class
             # of thing to a user, so it reads the same on the canvas.
-            await self._send({"type": "execution_error", "error": str(exc)})
+            await self._send({"type": "execution_error", "error": str(exc),
+                              **refusal_fields(exc)})
             return
         except RunServiceUnavailable as exc:
             # A REFUSAL, not a failure — and the difference is load-bearing
@@ -450,8 +452,12 @@ class _ExecutionSocket:
             # instead of silently doing nothing with an unknown type. The
             # attached run's id rides along so a client can confirm the
             # refusal is about the run it is already following.
+            # ``code`` / ``params`` (when the refusal has them) let the
+            # editor word it in its user's language; ``error`` stays the
+            # English for every other reader.
             await self._send({"type": "execution_error", "error": str(exc),
-                              "rejected": True, "run_id": self._run_id})
+                              "rejected": True, "run_id": self._run_id,
+                              **refusal_fields(exc)})
             return
         except asyncio.CancelledError:
             raise

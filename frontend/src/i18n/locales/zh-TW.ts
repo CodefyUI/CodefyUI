@@ -888,6 +888,11 @@ const zhTW: Record<TranslationKey, string> = {
   // Refused submit (#123). NOT a failure: nothing started, and the run this
   // tab is already following keeps going.
   'execution.rejected': '這次執行沒有啟動，因為伺服器還在執行這個分頁的上一個工作。請等它結束，或按「停止」。',
+  'execution.refusal.runLimitReached': '這次執行沒有啟動。已有 {running} 個執行正在進行，這台伺服器最多同時執行 {limit} 個。請等其中一個結束，或停止其中一個，再重新執行。（架設伺服器的人可以用 CODEFYUI_RUN_INTERACTIVE_MAX_CONCURRENT 調高上限。）',
+  'execution.refusal.sessionBusy': '這次執行沒有啟動。這個分頁的上一次執行還沒結束。請等它結束，或按停止，再重新執行。',
+  'execution.refusal.projectSwitching': '這次執行沒有啟動。CodefyUI 正在切換專案，請稍候再執行。',
+  'execution.refusal.serverShuttingDown': '這次執行沒有啟動。伺服器正在關閉，請重新啟動伺服器後再執行。',
+  'execution.refusal.graphEmpty': '畫布上沒有節點，沒有可執行的內容。請先加入節點，或開啟範例。',
 
   // Run log status lines (UI-generated). What a node prints is not here: it
   // is the graph's own output, the text the exported script prints too.
