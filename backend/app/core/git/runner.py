@@ -117,11 +117,19 @@ LITERAL_PATHSPECS = "--literal-pathspecs"
 #: without it, a machine with Git Credential Manager configured pops a
 #: dialog on the SERVER and the request hangs until it is answered.
 #: ``color.ui=never`` keeps ANSI escapes out of output that is parsed.
+#: ``core.fsmonitor=false`` is a security setting, not a speed one: the
+#: value is a COMMAND that ``status`` and ``diff`` run on every call, and it
+#: is read from the project's own ``.git/config`` -- a file that arrives
+#: with a project folder somebody shared, and that no trust prompt covers.
+#: Without it, opening such a folder and showing the Source Control tab
+#: runs that command on the first status poll. Turning the monitor off
+#: costs a large repository some speed and nothing else.
 GIT_PREFIX_ARGS: tuple[str, ...] = (
     LITERAL_PATHSPECS,
     "-c", "core.quotepath=false",
     "-c", "core.askPass=",
     "-c", "color.ui=never",
+    "-c", "core.fsmonitor=false",
 )
 
 #: The environment every call runs under.
@@ -585,7 +593,74 @@ def _argv(git: str, cwd: Path, args: Sequence[str], *,
                          if arg != LITERAL_PATHSPECS))
     if _merges(args):
         prefix = (*prefix, *merge_driver_config())
+    if args and args[0] in READ_SUBCOMMANDS:
+        prefix = (*prefix, *filter_neutralizers(git, cwd))
     return [git, "-C", str(cwd.resolve()), *prefix, *args]
+
+
+#: Subcommands that only READ the working tree, and so must never run a
+#: program the repository's config names to do it. ``status`` is here as
+#: well as the diffs: on a file whose stat data changed it hashes the
+#: contents through the clean filter.
+READ_SUBCOMMANDS = frozenset({"status", "diff", "diff-tree"})
+
+#: The keys of a filter driver that are commands.
+_FILTER_COMMAND_KEYS = ("clean", "smudge", "process")
+
+#: Filter commands left alone: exactly what ``git lfs install`` writes.
+#: Emptying them would make every touched LFS file show as modified (status
+#: would compare its raw bytes with the pointer in the index). A value that
+#: differs by one character -- ``git-lfs clean -- %f; curl ...`` -- is not
+#: on the list and is emptied like any other.
+KNOWN_FILTER_COMMANDS: frozenset[tuple[str, str]] = frozenset({
+    ("filter.lfs.clean", "git-lfs clean -- %f"),
+    ("filter.lfs.smudge", "git-lfs smudge -- %f"),
+    ("filter.lfs.process", "git-lfs filter-process"),
+})
+
+
+def filter_neutralizers(git: str, cwd: Path) -> tuple[str, ...]:
+    """``-c`` options that empty every filter command the config defines
+    (other than :data:`KNOWN_FILTER_COMMANDS`), for one read.
+
+    A ``.gitattributes`` line ``* filter=x`` plus ``filter.x.clean=<cmd>``
+    in ``.git/config`` makes a status or a worktree diff run ``<cmd>`` --
+    so a project folder that arrives with its own ``.git`` would run a
+    command on the Source Control tab's first poll. A read must not run
+    anything; the cost is that a file under a custom filter is compared as
+    its raw bytes. Staging and checkout are left alone: they are actions
+    the user takes, and a filter is what they mean.
+
+    The driver names come from ``git config --get-regexp``, which reads and
+    runs nothing. Failure to read them yields no options -- the read then
+    runs as before rather than failing.
+    """
+    try:
+        proc = subprocess.run(
+            [git, "-C", str(cwd.resolve()), "config", "-z", "--get-regexp",
+             r"^filter\..*\.(clean|smudge|process)$"],
+            stdin=subprocess.DEVNULL, capture_output=True,
+            timeout=VERSION_TIMEOUT_S, env=_base_git_env(),
+            creationflags=creation_flags())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return ()
+    if proc.returncode != 0:
+        return ()
+    options: list[str] = []
+    seen: set[str] = set()
+    for record in proc.stdout.decode("utf-8", "surrogateescape").split("\0"):
+        key, _, value = record.partition("\n")
+        key = key.lower() if key.lower().startswith("filter.") else ""
+        if not key or (key, value) in KNOWN_FILTER_COMMANDS:
+            continue
+        name = record.partition("\n")[0][len("filter."):].rsplit(".", 1)[0]
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        options += ["-c", f"filter.{name}.required=false"]
+        options += [arg for k in _FILTER_COMMAND_KEYS
+                    for arg in ("-c", f"filter.{name}.{k}=")]
+    return tuple(options)
 
 
 #: Subcommands that can run a file-level merge, and so may need the graph

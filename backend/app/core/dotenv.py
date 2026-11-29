@@ -87,6 +87,10 @@ BLOCKED_PATTERNS: tuple[str, ...] = (
     "TMPDIR", "TEMP", "TMP",
     # Where traffic goes and which certificates it trusts.
     "*_PROXY", "SSL_CERT_*", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
+    "SSLKEYLOGFILE",
+    # Libraries that load a shared object named by a variable (see
+    # ALWAYS_BLOCKED_PATTERNS).
+    "OPENSSL_*", "GCONV_PATH",
 )
 
 #: Names no project's .env may set, not even the project the operator named
@@ -95,7 +99,18 @@ BLOCKED_PATTERNS: tuple[str, ...] = (
 #: child processes (runs, workers, installs), and a cloned repository could
 #: commit them as easily as anything else. Someone who means it exports
 #: them in their own shell.
-ALWAYS_BLOCKED_PATTERNS: tuple[str, ...] = ("PYTHON*", "LD_*", "DYLD_*")
+#:
+#: ``OPENSSL_*`` and ``GCONV_PATH`` belong here for the same reason as
+#: ``LD_PRELOAD``, one library further in: ``OPENSSL_CONF`` names a config
+#: whose ``[provider_sect]`` gives a ``module = <path>`` that OpenSSL
+#: ``dlopen``\ s in every child that initialises TLS (a pip install, git
+#: over https, any ``import ssl``) -- measured: a constructor in that
+#: library ran in ``python -I -c "import ssl; ssl.create_default_context()"``.
+#: ``OPENSSL_MODULES`` / ``OPENSSL_ENGINES`` pick the directory those come
+#: from, and glibc's iconv loads its converters from ``GCONV_PATH``.
+ALWAYS_BLOCKED_PATTERNS: tuple[str, ...] = (
+    "PYTHON*", "LD_*", "DYLD_*", "OPENSSL_*", "GCONV_PATH",
+)
 
 #: Names libraries read once, at import or first use, so a value applied by
 #: a run-time switch has no effect until the server restarts. Reported back

@@ -6,7 +6,10 @@ import asyncio
 import base64
 import hashlib
 import json
+import os
 import socket
+import stat
+import sys
 import time
 from urllib.parse import parse_qs, urlparse
 
@@ -369,3 +372,49 @@ async def test_logout_during_code_exchange_cannot_restore_session():
     assert response.status_code == 400
     assert codex_auth.load_tokens() is None
     assert codex_auth.status()["status"] == "logged_out"
+
+
+# -- r7 sec-net: the token file is private from its first byte --------------
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+def test_token_file_is_created_0600_even_when_chmod_fails(tmp_path, monkeypatch):
+    """The refresh token used to be written with the umask's mode (0644
+    under the usual 022) and only then chmod-ed: between the two, and for
+    good when chmod failed, any local user could read it. The mode is now
+    given at creation, so a chmod that fails changes nothing."""
+    old = os.umask(0o022)
+    try:
+        def broken_chmod(*_a, **_k):
+            raise OSError("chmod not supported here")
+        monkeypatch.setattr(codex_auth.os, "chmod", broken_chmod)
+        codex_auth.save_tokens(seeded_tokens())
+    finally:
+        os.umask(old)
+    mode = stat.S_IMODE(codex_auth.auth_file().stat().st_mode)
+    assert mode == 0o600, oct(mode)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+def test_token_directory_is_private(tmp_path):
+    codex_auth.save_tokens(seeded_tokens())
+    mode = stat.S_IMODE(codex_auth.auth_file().parent.stat().st_mode)
+    assert mode & 0o077 == 0, oct(mode)
+
+
+def test_token_write_is_atomic(tmp_path, monkeypatch):
+    """A write that fails part way leaves the previous session readable and
+    no temporary file behind (it used to truncate the file first)."""
+    codex_auth.save_tokens(seeded_tokens(account_id="first"))
+    real_dumps = codex_auth.json.dumps
+    second = seeded_tokens(account_id="second")
+
+    def unencodable_dumps(*a, **k):
+        return "\ud800"  # fails only once the file is being written
+    monkeypatch.setattr(codex_auth.json, "dumps", unencodable_dumps)
+    with pytest.raises(UnicodeError):
+        codex_auth.save_tokens(second)
+    monkeypatch.setattr(codex_auth.json, "dumps", real_dumps)
+    assert codex_auth.load_tokens()["account_id"] == "first"
+    leftovers = [p.name for p in codex_auth.auth_file().parent.iterdir()
+                 if p.name != codex_auth.auth_file().name]
+    assert leftovers == []

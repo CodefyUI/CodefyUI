@@ -530,6 +530,12 @@ def key_location(key: str) -> Path | None:
     except ValueError:
         return None
     parts = relative.parts
+    # Every key this server writes went through file_part, which keeps no
+    # colon. One in a recorded key is a drive on a Windows server
+    # (``models/C:/x`` joins to ``C:x``, outside every data folder) or a
+    # stream; a NUL is no file name at all.
+    if any(":" in part or "\x00" in part for part in parts):
+        return None
     if parts[0] == RUNS_DIRNAME:
         return data_root().joinpath(*parts) if len(parts) >= 4 else None
     base = _data_base(parts[0])

@@ -63,6 +63,19 @@ _MEDIA_TYPES = {
 # requests with 304 when the file is unchanged.
 _REVALIDATE = {"Cache-Control": "no-cache"}
 
+# An asset is data, never a page. A pack with no [frontend] entry gets no
+# "browser code" warning on its review card, yet an assets/page.html (or an
+# SVG with a <script>) opened from this origin would run with everything the
+# editor has, the session token included. `sandbox` gives such a document an
+# opaque origin and no scripts; it does nothing to a fetch(), an <img> or a
+# download, which is how assets are used. `nosniff` stops a browser from
+# promoting an untyped file to HTML.
+_ASSET_HEADERS = {
+    **_REVALIDATE,
+    "Content-Security-Policy": "sandbox",
+    "X-Content-Type-Options": "nosniff",
+}
+
 
 def _enabled_plugin_dir(plugin_id: str) -> Path | None:
     """Where *plugin_id* is installed, if it is installed AND enabled.
@@ -158,6 +171,6 @@ async def serve_plugin_asset(plugin_id: str, resource_path: str) -> FileResponse
                 media_type=(
                     mimetypes.guess_type(str(target))[0] or "application/octet-stream"
                 ),
-                headers=_REVALIDATE,
+                headers=_ASSET_HEADERS,
             )
     raise HTTPException(status_code=404, detail="Plugin asset not found")

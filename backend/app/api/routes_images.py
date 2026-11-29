@@ -63,6 +63,10 @@ async def list_image_files():
 
     files = []
     for f in sorted(images_dir.iterdir()):
+        # A symlink that leads out of the folder is not listed: download
+        # and delete refuse it, and its size is a fact about a file outside.
+        if f.is_symlink() and resolve_under(images_dir, f.name) is None:
+            continue
         if f.is_file() and f.suffix.lower() in ALLOWED_EXTENSIONS:
             files.append({
                 "filename": f.name,

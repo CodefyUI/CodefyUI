@@ -73,10 +73,13 @@ from ...core.node_base import (
     resolve_count_param,
 )
 from ...core.plugin_validator import PluginValidationError
+from ...core.plugin_validator import forbidden_dunders, frame_introspection_attrs
 from ...core.script_policy import (
     ESCAPE_HATCH_HINT,
     SCRIPT_FILENAME,
+    SCRIPT_PROXY_DENIED_ATTRS,
     TIER0_MODULES,
+    ScriptPolicyError,
     validate_script_source,
 )
 from ...core.script_proxy import module_proxy, tier0_module_namespace
@@ -138,6 +141,68 @@ _ALLOWED_BUILTINS: tuple[str, ...] = (
 )
 
 
+#: Attribute names the script's ``getattr``/``setattr``/``delattr``/
+#: ``hasattr`` refuse at run time -- the same set the AST gate refuses as a
+#: written ``.name``.
+#: ``format``/``format_map`` are closed here (and allowed by the gate only
+#: as a direct call on a safe literal): a template built at run time walks
+#: ``'{0.__globals__[os].environ}'`` and hands back host state as text.
+_CLOSED_ATTRS: frozenset[str] = (
+    forbidden_dunders() | frame_introspection_attrs()
+    | frozenset(SCRIPT_PROXY_DENIED_ATTRS) | frozenset({"format", "format_map"})
+)
+
+
+def _check_attr_name(func: str, name: Any) -> None:
+    # An exact ``str`` only. ``name in _CLOSED_ATTRS`` on a str SUBCLASS
+    # runs the script's own ``__eq__``/``__hash__``, which can answer "not
+    # closed" once and then let the real builtin read the true text.
+    if isinstance(name, str) and type(name) is not str:
+        raise ScriptPolicyError(
+            f"{func}() takes an exact str as the attribute name in "
+            f"{SCRIPT_FILENAME}, not a {type(name).__name__}{ESCAPE_HATCH_HINT}"
+        )
+    if type(name) is str and name in _CLOSED_ATTRS:
+        raise ScriptPolicyError(
+            f"{func}(..., {name!r}) is not allowed in {SCRIPT_FILENAME}: "
+            f"the attribute is closed{ESCAPE_HATCH_HINT}"
+        )
+
+
+def _script_getattr(obj: Any, name: str, *default: Any) -> Any:
+    _check_attr_name("getattr", name)
+    return getattr(obj, name, *default)
+
+
+def _script_setattr(obj: Any, name: str, value: Any) -> None:
+    _check_attr_name("setattr", name)
+    setattr(obj, name, value)
+
+
+def _script_delattr(obj: Any, name: str) -> None:
+    _check_attr_name("delattr", name)
+    delattr(obj, name)
+
+
+def _script_hasattr(obj: Any, name: str) -> bool:
+    _check_attr_name("hasattr", name)
+    return hasattr(obj, name)
+
+
+#: The attribute builtins a script gets instead of the real ones. The AST
+#: gate checks a getattr CALL with a literal name, but a script can bind the
+#: builtin to a local first (``g = getattr``) and call that with a computed
+#: name -- ``g(np.get_printoptions, '__glob' + 'als__')`` was the host's real
+#: ``__builtins__`` and the real ``exec``. These check the name when it is
+#: finally known, whatever the builtin was called by then.
+_GUARDED_ATTR_BUILTINS: dict[str, Any] = {
+    "getattr": _script_getattr,
+    "setattr": _script_setattr,
+    "delattr": _script_delattr,
+    "hasattr": _script_hasattr,
+}
+
+
 def _script_builtins_base() -> dict[str, Any]:
     """The allowlisted builtins plus the ``Exception`` hierarchy.
 
@@ -158,6 +223,7 @@ def _script_builtins_base() -> dict[str, Any]:
         for name, value in vars(builtins).items()
         if isinstance(value, type) and issubclass(value, Exception)
     })
+    namespace.update(_GUARDED_ATTR_BUILTINS)
     return namespace
 
 
@@ -268,6 +334,10 @@ def _guarded_import(
     proxy is built from what it returned, and ``IMPORT_FROM`` then resolves
     its names through the proxy's own policy.
     """
+    if type(name) is not str or any(type(item) is not str for item in fromlist or ()):
+        # The allowlist below compares names with ``in``; a str subclass
+        # would answer with its own ``__eq__``.
+        raise ImportError(f"Module names must be exact strings{ESCAPE_HATCH_HINT}")
     if level:
         raise ImportError(f"Relative imports are not allowed.{ESCAPE_HATCH_HINT}")
     # The ROOT, deliberately, even though the policy is keyed on full module

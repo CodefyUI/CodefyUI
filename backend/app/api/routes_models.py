@@ -60,6 +60,10 @@ async def list_model_files():
 
     files = []
     for f in sorted(models_dir.iterdir()):
+        # A symlink that leads out of the folder is not listed: download
+        # and delete refuse it, and its size is a fact about a file outside.
+        if f.is_symlink() and resolve_under(models_dir, f.name) is None:
+            continue
         if f.is_file() and f.suffix.lower() in ALLOWED_EXTENSIONS \
                 and not is_incoming(f):
             files.append({

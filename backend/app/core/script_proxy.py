@@ -244,6 +244,10 @@ def module_proxy(module: types.ModuleType) -> "RestrictedModule":
 
 def _resolve(target: types.ModuleType, label: str, name: str) -> Any:
     """Apply the policy to ``target.name`` and return what a script may see."""
+    if type(name) is not str:
+        # Every check below is ``in`` / ``startswith`` on *name*; a str
+        # subclass answers those with its own methods (round 7).
+        raise _refuse(f"'{label}' attribute names must be exact strings")
     if name.startswith("__") and name.endswith("__"):
         # Dunders are interpreter machinery, and the interpreter itself probes
         # them: ``isinstance(x, T)`` consults ``x.__class__`` when the fast
@@ -412,6 +416,10 @@ class RestrictedModule:
         # the old value; that falsified a synthetic probe run during review,
         # and is worth knowing before writing one.
         _, target, label, memo = _STATE[id(self)]
+        if type(name) is not str:
+            # Before the memo as well: a str subclass would be hashed and
+            # compared by its own methods there too, and stored as a key.
+            raise _refuse(f"'{label}' attribute names must be exact strings")
         cached = memo.get(name, _MISS)
         if cached is not _MISS:
             return cached

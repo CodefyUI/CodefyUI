@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from ..config import settings
 from ..core import plugin_loader
-from ..core.data_paths import resolve_under
+from ..core.data_paths import lookup_exists, resolve_under
 from ..core.graph_engine import is_note_node
 from ..core.example_tags import DECLARABLE_MAIN_TAGS, MAIN_TAG_RANK, MAIN_TAGS, resolve_gallery, sort_key
 from ..core.plugin_loader import iter_plugin_dirs, load_lockfile
@@ -138,6 +138,20 @@ def _safe_resolve_under(base: Path, rel: str) -> Path:
     return candidate
 
 
+def _read_example(resolved: Path, path: str) -> dict:
+    """The graph at *resolved*, or a 4xx: 404 when there is no such file
+    (a name longer than the volume holds raised ENAMETOOLONG from
+    ``exists()``, and a folder named ``graph.json`` IsADirectoryError, both
+    500s on this open GET), 422 when it is not a JSON graph."""
+    if not lookup_exists(resolved) or not resolved.is_file():
+        raise HTTPException(status_code=404, detail=f"Example not found: {path}")
+    try:
+        return json.loads(resolved.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        raise HTTPException(status_code=422,
+                            detail=f"Example is not a readable graph: {path}") from None
+
+
 @router.get("/load")
 async def load_example(path: str = Query(..., description="Relative path to the example directory")):
     if ".." in path or path.startswith("/") or path.startswith("\\"):
@@ -153,12 +167,8 @@ async def load_example(path: str = Query(..., description="Relative path to the 
             if pid == plugin_id:
                 examples_root = plugin_dir / "examples"
                 resolved = _safe_resolve_under(examples_root, f"{rest}/graph.json")
-                if not resolved.exists():
-                    raise HTTPException(status_code=404, detail=f"Example not found: {path}")
-                return json.loads(resolved.read_text(encoding="utf-8"))
+                return _read_example(resolved, path)
         raise HTTPException(status_code=404, detail=f"Plugin '{plugin_id}' not installed")
 
     resolved = _safe_resolve_under(settings.EXAMPLES_DIR, f"{path}/graph.json")
-    if not resolved.exists():
-        raise HTTPException(status_code=404, detail=f"Example not found: {path}")
-    return json.loads(resolved.read_text(encoding="utf-8"))
+    return _read_example(resolved, path)

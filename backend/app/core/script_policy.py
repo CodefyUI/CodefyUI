@@ -430,6 +430,7 @@ def validate_script_source(code: str, filename: str = SCRIPT_FILENAME) -> None:
         receiver_scoped_attrs=TIER0_RECEIVER_SCOPED_ATTRS,
         library_roots=TIER0_MODULES,
         denial_hint=ESCAPE_HATCH_HINT,
+        literal_format_only=True,
     )
     _reject_async_entry_point(code, filename)
 
