@@ -172,7 +172,7 @@ describe('QuickNodeSearch', () => {
     );
     expect(getByText('張量運算')).toBeInTheDocument();
     expect(getByText('RNN')).toBeInTheDocument();
-    expect(getByText(/^LSTM 層後接一個激活函數/)).toBeInTheDocument();
+    expect(getByText(/^LSTM 層後接活化函數/)).toBeInTheDocument();
     expect(queryByText('LSTM layer followed by an activation.')).toBeNull();
   });
 

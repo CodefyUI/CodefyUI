@@ -457,7 +457,7 @@ const zhTW: NodeTranslations = {
       input_size: '輸入的預期特徵數',
       hidden_size: '隱藏狀態的特徵數',
       num_layers: '遞迴層數量',
-      nonlinearity: '每個新隱藏狀態套用的激活函數',
+      nonlinearity: '每個新隱藏狀態套用的活化函數',
       batch_first: '若為 True，輸入/輸出形狀為 (batch, seq, feature)',
       bidirectional: '若為 True，則為雙向 RNN',
     },
