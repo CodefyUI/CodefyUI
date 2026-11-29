@@ -98,7 +98,7 @@ You will test the second one with the Copilot below.
 
 :::tip Checkpoint
 You can point at the node that defines the network (`SequentialModel`), the one that
-says how wrong it is (the loss), the one that changes the weights (the optimiser) and
+says how wrong it is (the loss), the one that changes the weights (the optimizer) and
 the one that measures it on unseen data (`EvaluateModel`).
 :::
 
@@ -150,7 +150,7 @@ CodefyUI ships three teaching skills the Copilot follows:
 | Skill | What it does | Try |
 | --- | --- | --- |
 | `tutor` | Asks what you know, explains the graph through the tensor, gives a hint before the answer, suggests one experiment at a time, and does not edit the graph unless you ask | "I am learning. Teach me how this graph works, and do not change it." |
-| `explain-graph` | Walks through the open graph node by node with the shape after each step, the loss, the optimiser and what is measured, at the depth you ask for | "Explain this graph step by step." or "Explain it in one paragraph." |
+| `explain-graph` | Walks through the open graph node by node with the shape after each step, the loss, the optimizer and what is measured, at the depth you ask for | "Explain this graph step by step." or "Explain it in one paragraph." |
 | `debug-with-me` | Reads the real error or metrics, points to the node, explains the cause, suggests the smallest fix, and lets you apply it | "My run failed. Help me find out why, but let me fix it." |
 
 To pick a skill yourself, type `/` in the message box and choose it from the list; it is

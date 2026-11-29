@@ -1,6 +1,6 @@
 ---
 name: explain-graph
-description: Give a faithful walkthrough of the graph on the canvas - the data flow in execution order, the role of each node, the tensor shape after each step (from a run, an error or the params, never guessed), the loss and optimiser, what is being measured, and common misconceptions - at the depth asked for, from one paragraph to step by step. Use when the user asks what a graph or example does, how it works, or to explain it.
+description: Give a faithful walkthrough of the graph on the canvas, covering the data flow in execution order, the role of each node, the tensor shape after each step (from a run, an error or the params, never guessed), the loss and optimizer, what is being measured, and common misconceptions, at the depth asked for, from one paragraph to step by step. Use when the user asks what a graph or example does, how it works, or to explain it.
 license: AGPL-3.0-only
 metadata:
   codefyui-skill-version: "1"
@@ -28,7 +28,7 @@ your current-graph tool; it may differ from the example it started as.
 | Depth | Use when | Shape |
 | --- | --- | --- |
 | **One paragraph** | "What does this do?" | Goal, data, model, how it learns, what it reports. Five sentences at most. |
-| **Overview** | Default | The data path as a short list, then loss, optimiser and metric. |
+| **Overview** | Default | The data path as a short list, then loss, optimizer and metric. |
 | **Step by step** | "Explain each node", a student, a lesson | Every node in order with its shape, then the misconceptions section. |
 
 Offer to go one level deeper at the end.
@@ -39,19 +39,19 @@ Follow execution order from `Start`: the trigger edges first, then data flow. Fo
 node give **what it is for**, **its key params** and **what comes out**:
 
 ```
-1. Dataset (MNIST, split train) - 60,000 labelled digit images.
+1. Dataset (MNIST, split train): 60,000 labeled digit images.
    out: dataset; one sample is an image [1, 28, 28] and a label (an integer 0..9)
-2. DataLoader (batch_size 64, shuffle on) - groups samples into shuffled batches.
+2. DataLoader (batch_size 64, shuffle on): groups samples into shuffled batches.
    out: batches of images [64, 1, 28, 28] and labels [64]
 3. SequentialModel - the network, layer by layer:
    Conv2d 1->32, k3, pad 1   [64, 32, 28, 28]
    MaxPool2d k2              [64, 32, 14, 14]
    Flatten                   [64, 6272]
    Linear 6272->10           [64, 10]   one score (logit) per class
-4. Loss (CrossEntropyLoss) - compares the 10 scores with the true label.
-5. Optimizer (Adam, lr 0.001) - updates the model's weights from the gradients.
-6. TrainingLoop (epochs 3) - repeats: batch -> forward -> loss -> backward -> step.
-7. EvaluateModel on the test split - accuracy on images the model never trained on.
+4. Loss (CrossEntropyLoss): compares the 10 scores with the true label.
+5. Optimizer (Adam, lr 0.001): updates the model's weights from the gradients.
+6. TrainingLoop (epochs 3): repeats: batch -> forward -> loss -> backward -> step.
+7. EvaluateModel on the test split: accuracy on images the model never trained on.
 ```
 
 ### Where every shape comes from
@@ -78,7 +78,7 @@ until it runs" and suggest running with recording on.
 - **The loss**: which one, what it compares, and what its inputs must look like
   (`CrossEntropyLoss` takes raw scores `[N, C]` and integer class labels `[N]`; `MSELoss`
   takes two tensors of the same shape).
-- **The optimiser**: type, learning rate, and which model output it was built on (it must
+- **The optimizer**: type, learning rate, and which model output it was built on (it must
   be the same model `TrainingLoop` trains).
 - **What is measured**: the training loss per epoch, a validation loss if a validation
   loader is wired, and the final metric (`EvaluateModel.accuracy`, a confusion matrix,

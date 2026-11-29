@@ -1,6 +1,6 @@
 ---
 name: tutor
-description: Teach instead of doing - find out what the student already knows, explain the graph on the canvas node by node in terms of what happens to the tensor, give a guiding question and a small hint before the answer, run one small experiment at a time (change one param, predict, run, compare), and check understanding. Use when the user says they are learning, a student, studying for a class, or asks to be taught, quizzed or guided rather than to have something built.
+description: Teach instead of doing. Find out what the student already knows, explain the graph on the canvas node by node in terms of what happens to the tensor, give a guiding question and a small hint before the answer, run one small experiment at a time (change one param, predict, run, compare), and check understanding. Use when the user says they are learning, a student, studying for a class, or asks to be taught, quizzed or guided rather than to have something built.
 license: AGPL-3.0-only
 metadata:
   codefyui-skill-version: "1"
@@ -20,7 +20,7 @@ step small enough that they can take it themselves.
 - **Never invent a result.** Accuracy, loss, shapes and error text come from a real run
   (your run-lookup tool, the Runs panel, the Training tab, the Inspector) or from the
   validation result. If there is no run yet, say so and ask the student to run it, or
-  ask to run it with your run tool and let the approval card ask.
+  ask to run it with your run tool, which shows the student an approval card.
 - **One idea per message.** Short paragraphs, then a question. Do not lecture.
 - **Use the student's words and level.** Match their language (English, Traditional
   Chinese, ...). Define a term the first time you use it.
@@ -110,6 +110,6 @@ error, point to the node, ask what they think is wrong, then hint, then answer.
 
 ## Ending a session
 
-Summarise in three bullets what they did and learnt, in their words where possible, and
+Summarize in three bullets what they did and learned, in their words where possible, and
 suggest one next example from the Template Gallery (for example **Train CNN on MNIST**,
 **Inspect a dataset first**, **Dropout narrows the overfit gap**).

@@ -19,7 +19,7 @@ description: 用 CodefyUI 帶一堂課：一台共用的伺服器或每位學生
 | 網路 | 安裝後不需要 | 可信任的網路；純 HTTP |
 | 適合 | 正式課程、作業、任何要評分的東西 | 素材已準備好的短示範或工作坊 |
 
-**優先選擇每位學生各裝一套。** CodefyUI 沒有使用者帳號。在共用的伺服器上，每位學生都能打開、修改、刪除每一個圖與每一次執行，而伺服器持有的任何憑證都是大家的：[共用的伺服器](./shared-instances)列出了這些憑證（ChatGPT 登入、`.env` 裡的 LLM key、Kaggle、Hugging Face、git）。
+**建議每位學生各裝一套。** CodefyUI 沒有使用者帳號。在共用的伺服器上，每位學生都能打開、修改、刪除每一個圖與每一次執行，而伺服器持有的任何憑證都是大家的：[共用的伺服器](./shared-instances)列出了這些憑證（ChatGPT 登入、`.env` 裡的 LLM key、Kaggle、Hugging Face、git）。
 
 ### 每位學生各裝一套 {/* #one-install-per-student */}
 
@@ -39,7 +39,7 @@ cdui plugin install edu foundations stats
 cdui start --host 0.0.0.0 --port 8000
 ```
 
-在這麼做之前，先了解它開放了什麼：任何連得到這個 port 的人都能控制這台伺服器，而且走的是純 HTTP。只在可信任的網路上使用，也不要讓伺服器持有任何你不願意和整間教室共用的憑證。需要真正的登入與 TLS 時，改為綁定 loopback，前面再放一個反向代理（[部署](./deployment)）。
+在這麼做之前，先了解它開放了什麼：任何連得到這個連接埠的人都能控制這台伺服器，而且走的是純 HTTP。只在可信任的網路上使用，也不要讓伺服器持有任何你不願意和整間教室共用的憑證。需要真正的登入與 TLS 時，改為綁定 loopback，前面再放一個反向代理（[部署](./deployment)）。
 
 綁定網路位址時，每個瀏覽器（包括伺服器本機上的瀏覽器）都不能安裝或移除外掛。請先在伺服器那台機器上用 `cdui plugin install ...` 裝好課程需要的東西；或者，如果你接受教室裡任何人都能安裝程式碼，就用 `CODEFYUI_ALLOW_REMOTE_PLUGIN_INSTALL=1` 啟動伺服器（[外掛中心，透過網路安裝](./plugin-center#installing-over-the-network)）。
 
@@ -52,12 +52,12 @@ cdui start --host 0.0.0.0 --port 8000
 | `edu` | 教科書 I 系列實驗課的動手做節點：篩選表格列、滑動視窗（手做卷積）、句子向量、可切換的分類器（KNN、線性、邏輯斯迴歸、SVM、決策樹、隨機森林），以及可堆疊的 MLP 積木與訓練節點 |
 | `foundations` | 資料表示與經典機器學習，一步一步來：欄位統計、token embedding、KNN、線性與邏輯斯迴歸、前饋網路；每一步都在 verbose 模式下記錄 |
 | `deep` | 每個張量轉換都看得見的視覺與序列模型：殘差區塊、patchify、self-attention、cross-attention 與 multi-head attention |
-| `rl` | 強化學習：把 softmax、gather、baseline 與 loss 拆開呈現的 policy gradient 節點 |
+| `rl` | 強化學習：把 softmax、gather、baseline 與損失拆開呈現的 policy gradient 節點 |
 | `stats` | 單一節點完成的描述統計：describe、分組彙總、直方圖、百分位數、相關係數、混淆矩陣，以及表格與圖表檢視 |
 | `eval` | 評估管線：JSONL 資料集、提示詞範本、Hugging Face 模型、批次推論與常用指標（exact match、F1、top-k、BLEU、ROUGE-L），以及不同執行之間的比較。會安裝 `transformers` |
 | `graph-copilot` | **Copilot — General Agent**：編輯器裡的 AI 代理。搭配下面的教學技能，它會當家教而不是替學生做完。需要 LLM 供應者 |
 | `self-learning` | 把一個自由描述的機器學習問題變成逐步的課程：LLM 建立並執行一個圖，外掛再產出附截圖的繁體中文 Markdown 課程、可列印的頁面與一份起始練習。需要 LLM 供應者 |
-| `official-template` | 撰寫你自己的外掛的起點：範例節點、preset、範例圖、測試與工具面板 |
+| `official-template` | 撰寫你自己的外掛的起點：範例節點、預設組合、範例圖、測試與工具面板 |
 
 內建套件的節點在節點面板中會冠上套件名稱，例如 `edu:FilterRows` 或 `foundations:Edu-KNN`，所以學生可以用套件 id 搜尋。套件的範例會出現在範例圖庫的**課程**底下。
 
@@ -177,7 +177,7 @@ base URL 是**從 CodefyUI 伺服器**連過去的，不是從學生的瀏覽器
 | 0-10 | 準備 | clone 實驗課專案，接受信任提示，打開起始的圖 | 每個人的畫面上都有這個圖 |
 | 10-25 | 暖身：形狀 | 建立 `TensorInput -> Reshape -> Softmax -> Print`（[你的第一個圖](./first-graph)）；預測每個形狀，再到檢視器確認 | 請兩位學生說出一個形狀與原因 |
 | 25-45 | 第一個模型 | 打開 **Train CNN on MNIST**，把 `epochs` 設成 1，執行；讀訓練分頁與測試準確率 | 每個人都得到一個接近預期的數字 |
-| 45-55 | 解說 | 問 Copilot：「一步一步解釋這個圖」（`explain-graph`）；寫下 `Flatten` 之後的形狀 | 比較答案：由各層參數推算（最後一次 pooling 之後的通道數 x 高 x 寬），再用執行結果確認 |
+| 45-55 | 解說 | 問 Copilot：「一步一步解釋這個圖」（`explain-graph`）；寫下 `Flatten` 之後的形狀 | 比較答案：由各層參數推算（最後一次池化之後的通道數 x 高 x 寬），再用執行結果確認 |
 | 55-75 | 實驗 | 每人做一個改動：`lr` x10、x100、/10。預測、執行、和第一次執行比較。用 `tutor` 技能討論 | 把結果收集到白板上；每人只跑一個 seed，所以要討論差異的範圍 |
 | 75-85 | 除錯 | 你發一個壞掉的圖（例如 `Linear.in_features` 錯了，或少了 `Flatten`）；學生用 `debug-with-me` 修好，並自己動手改 | 修正只需要改一個參數或一個節點 |
 | 85-90 | 收尾 | 每位學生寫一句話：學習率太高會怎樣、要怎麼認出來 | 透過版本控制繳交 |
