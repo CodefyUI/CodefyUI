@@ -23,6 +23,20 @@ import { useI18n } from '../i18n';
 
 vi.mock('../components/ResultsPanel/LossChart', () => ({ LossChart: () => null }));
 vi.mock('../components/ResultsPanel/RunsPanel', () => ({ RunsPanel: () => null }));
+// Every Execution Log row with an inner node id calls `innerNodeLabel` once per
+// render, so counting the calls counts row renders (the Profiler counts commits,
+// and one commit can re-render every row).
+const rowRenders = vi.hoisted(() => ({ n: 0 }));
+vi.mock('../components/InspectorPanel/portCaptures', async (orig) => {
+  const actual = await orig<typeof import('../components/InspectorPanel/portCaptures')>();
+  return {
+    ...actual,
+    innerNodeLabel: (card: string, producer: string) => {
+      rowRenders.n += 1;
+      return actual.innerNodeLabel(card, producer);
+    },
+  };
+});
 
 // The 50,000-line cases take a minute or more in jsdom; they run when a
 // report is being made (`CDUI_PERF_OUT` set), not on every `pnpm test`.
@@ -118,8 +132,38 @@ describe('log append: Results panel on the Log tab', () => {
   }
 });
 
+describe('log rows', () => {
+  const tagged = (i: number) => ({ ...line(i), nodeId: 'card', innerNodeId: `card/inner${i}` });
+
+  it('an append renders only the new row, not the rows already on screen', () => {
+    const id = tabId();
+    for (let i = 0; i < 50; i++) useTabStore.getState().addTabLog(id, tagged(i));
+    render(<ResultsPanel />);
+    expect(rowRenders.n).toBeGreaterThanOrEqual(50);
+    rowRenders.n = 0;
+    act(() => useTabStore.getState().addTabLog(id, tagged(50)));
+    expect(rowRenders.n).toBe(1);
+    rowRenders.n = 0;
+    act(() => {
+      for (let i = 51; i < 61; i++) useTabStore.getState().addTabLog(id, tagged(i));
+    });
+    expect(rowRenders.n).toBe(10);
+  });
+
+  it('a trim re-renders no surviving row', () => {
+    const id = tabId();
+    // One short of the trim, then the append that trims.
+    for (let i = 0; i < LOG_RETAIN + 1_001; i++) useTabStore.getState().addTabLog(id, tagged(i));
+    render(<ResultsPanel />);
+    rowRenders.n = 0;
+    act(() => useTabStore.getState().addTabLog(id, tagged(LOG_RETAIN + 1_001)));
+    expect(logsOf()[0].dropped).toBeGreaterThan(0);
+    expect(rowRenders.n).toBe(1);
+  });
+});
+
 describe('log cap', () => {
-  it('keeps the newest lines and every error, behind one marker that counts the rest', SLOW, () => {
+  it('keeps the newest lines and an early error while ordinary lines remain to drop, behind one marker that counts the rest', SLOW, () => {
     const id = tabId();
     const add = useTabStore.getState().addTabLog;
     add(id, { message: 'early failure', type: 'error' });
