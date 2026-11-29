@@ -955,11 +955,12 @@ const zhTW: NodeTranslations = {
 
   // ── Training ──
   Optimizer: {
-    description: '把梯度變成權重更新：9 種演算法',
+    description: '把梯度變成權重更新：11 種演算法',
     details:
-      '共 9 種 torch 演算法。超參數只會在接受它的演算法下出現（momentum 屬於 SGD 與 RMSprop，betas 屬於 ' +
+      '共 11 種 torch.optim 演算法：Adam、SGD、AdamW、RMSprop、Adagrad、RAdam、NAdam、Rprop、ASGD、' +
+      'Adamax、Adadelta。超參數只會在接受它的演算法下出現（momentum 屬於 SGD 與 RMSprop，betas 屬於 ' +
       'Adam 家族，amsgrad 只有 Adam 與 AdamW）；weight_decay 設成非 0 卻選了沒有這個參數的演算法（如 ' +
-      'Rprop）會直接失敗，而不是悄悄忽略。',
+      'Rprop）會直接失敗，而不是悄悄忽略。不提供 LBFGS：它需要一個重新計算損失的 closure，TrainingLoop 的 step 不會傳入。',
     params: {
       type: '優化器演算法',
       lr: '學習率',
