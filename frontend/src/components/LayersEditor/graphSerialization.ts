@@ -65,7 +65,7 @@ const ORDERED_MERGE_TYPES = new Set(['Subtract', 'Concat', 'Stack']);
  * names collide; the operations do not.
  */
 const KNOWN_LAYER_TYPES = new Set([
-  'Conv2d', 'Conv1d', 'ConvTranspose2d',
+  'Conv2d', 'Conv1d', 'Conv3d', 'ConvTranspose2d', 'ConvTranspose1d',
   'BatchNorm2d', 'BatchNorm1d', 'LayerNorm', 'GroupNorm', 'InstanceNorm2d',
   'MaxPool2d', 'AvgPool2d', 'AdaptiveAvgPool2d', 'AdaptiveMaxPool2d',
   'MaxPool1d', 'AvgPool1d', 'AdaptiveAvgPool1d',
@@ -161,6 +161,7 @@ export type LayerCategory = keyof typeof LAYER_TYPE_COLORS;
 
 const LAYER_CATEGORIES: Record<string, LayerCategory> = {
   Conv2d: 'Convolution', Conv1d: 'Convolution', ConvTranspose2d: 'Convolution',
+  Conv3d: 'Convolution', ConvTranspose1d: 'Convolution',
   BatchNorm2d: 'Normalization', BatchNorm1d: 'Normalization',
   LayerNorm: 'Normalization', GroupNorm: 'Normalization',
   InstanceNorm2d: 'Normalization',

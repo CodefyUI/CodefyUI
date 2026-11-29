@@ -112,6 +112,14 @@ const LAYER_DEFS: LayerDef[] = [
     params: [p_int('in_channels', 1, 'Input channels'), p_int('out_channels', 32, 'Output channels'), p_int('kernel_size', 3, 'Kernel size'), p_int('stride', 1, 'Stride'), p_int('padding', 1, 'Padding', 0)],
   },
   {
+    type: 'Conv3d', category: 'Convolution',
+    params: [p_int('in_channels', 1, 'Input channels'), p_int('out_channels', 32, 'Output channels'), p_int('kernel_size', 3, 'Kernel size'), p_int('stride', 1, 'Stride'), p_int('padding', 1, 'Padding', 0)],
+  },
+  {
+    type: 'ConvTranspose1d', category: 'Convolution',
+    params: [p_int('in_channels', 32, 'Input channels'), p_int('out_channels', 16, 'Output channels'), p_int('kernel_size', 2, 'Kernel size'), p_int('stride', 2, 'Stride'), p_int('padding', 0, 'Padding', 0), p_int('output_padding', 0, 'Output padding', 0)],
+  },
+  {
     type: 'ConvTranspose2d', category: 'Convolution',
     params: [p_int('in_channels', 32, 'Input channels'), p_int('out_channels', 16, 'Output channels'), p_int('kernel_size', 3, 'Kernel size'), p_int('stride', 1, 'Stride'), p_int('padding', 1, 'Padding', 0)],
   },

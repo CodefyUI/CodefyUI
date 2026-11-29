@@ -204,6 +204,33 @@ const zhTW: NodeTranslations = {
       padding: '兩側的零填充',
     },
   },
+  Conv3d: {
+    description: '在深度、高度與寬度上滑動可學習的 3D 卷積核',
+    details:
+      '底層是 nn.Conv3d，用於體積資料（CT、MRI）與影片片段。輸入為 (N, C, D, H, W)，D、H、W 各自變成 ' +
+      'floor((尺寸 + 2*padding - kernel_size) / stride) + 1。in_channels 必須等於輸入的通道數。',
+    params: {
+      in_channels: '輸入通道數',
+      out_channels: '輸出通道數',
+      kernel_size: '卷積核大小',
+      stride: '卷積步幅',
+      padding: '六個面各自補上的零填充',
+    },
+  },
+  ConvTranspose1d: {
+    description: '把序列上採樣，讓長度變長',
+    details:
+      '底層是 nn.ConvTranspose1d，也稱一維反卷積。輸入為 (N, C, L)，輸出長度為 $(L-1)\\times \\text{stride} - ' +
+      '2\\,\\text{padding} + \\text{kernel\\_size} + \\text{output\\_padding}$；output_padding 必須小於 stride。',
+    params: {
+      in_channels: '輸入通道數',
+      out_channels: '輸出通道數',
+      kernel_size: '卷積核大小',
+      stride: '卷積步幅',
+      padding: '兩側的零填充',
+      output_padding: '額外加到輸出長度的大小',
+    },
+  },
   ConvTranspose2d: {
     description: '把特徵圖上採樣，放大高與寬',
     details:

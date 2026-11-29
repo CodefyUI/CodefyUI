@@ -64,6 +64,8 @@ def _build_layer(cfg: dict) -> "torch.nn.Module":
     builders: dict[str, type] = {
         "Conv2d": nn.Conv2d,
         "Conv1d": nn.Conv1d,
+        "Conv3d": nn.Conv3d,
+        "ConvTranspose1d": nn.ConvTranspose1d,
         "ConvTranspose2d": nn.ConvTranspose2d,
         "BatchNorm2d": nn.BatchNorm2d,
         "BatchNorm1d": nn.BatchNorm1d,
