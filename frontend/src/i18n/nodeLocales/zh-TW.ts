@@ -1527,6 +1527,27 @@ const zhTW: NodeTranslations = {
       num_classes: '類別數（-1：最大索引 + 1）',
     },
   },
+  Detach: {
+    description: '停止梯度：數值不變，但與自動微分斷開',
+    details:
+      '包裝 `tensor.detach()`。形狀、資料型別、裝置與數值都不變，且共用記憶體，但梯度不會從這裡往回傳。' +
+      '適用於由模型算出的目標值（目標網路、損失中的 stop-gradient），或在繪圖 / 儲存張量之前使用。',
+  },
+  Clone: {
+    description: '把張量複製到新的記憶體，保留梯度',
+    details:
+      '包裝 `tensor.clone()`。複本的形狀、資料型別、裝置與數值都相同，但有自己的記憶體，改動其中一個不會影響另一個，' +
+      '梯度也仍會傳回輸入。適合接在 Expand、Slice 或 Transpose 這類視圖之後，下一步需要獨立且連續的張量時使用。',
+  },
+  ToDevice: {
+    description: '把張量移到 CPU 或 GPU',
+    details:
+      '包裝 `tensor.to(device)`。`auto` 表示本次執行所用的裝置（圖的裝置設定）；`cpu`、`cuda` 或 `mps` 則固定指定。' +
+      '若選了這台機器沒有的裝置，會直接報錯並列出可用的裝置，而不是默默退回 CPU。數值、形狀與梯度都會一併保留。',
+    params: {
+      device: '目標裝置（auto：本次執行的裝置）',
+    },
+  },
   Add: {
     description: '兩個張量逐元素相加，支援廣播',
     params: {
