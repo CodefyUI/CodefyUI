@@ -77,6 +77,7 @@ def _build_layer(cfg: dict) -> "torch.nn.Module":
         "AdaptiveAvgPool2d": nn.AdaptiveAvgPool2d,
         "AdaptiveMaxPool2d": nn.AdaptiveMaxPool2d,
         "MaxPool1d": nn.MaxPool1d,
+        "MaxPool3d": nn.MaxPool3d,
         "AvgPool1d": nn.AvgPool1d,
         "AdaptiveAvgPool1d": nn.AdaptiveAvgPool1d,
         "Dropout": nn.Dropout,

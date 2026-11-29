@@ -173,6 +173,10 @@ const LAYER_DEFS: LayerDef[] = [
     type: 'AdaptiveAvgPool1d', category: 'Pooling',
     params: [p_int('output_size', 1, 'Output size')],
   },
+  {
+    type: 'MaxPool3d', category: 'Pooling',
+    params: [p_int('kernel_size', 2, 'Kernel size'), p_int('stride', 2, 'Stride'), p_int('padding', 0, 'Padding', 0)],
+  },
   // Regularization
   {
     type: 'Dropout', category: 'Regularization',

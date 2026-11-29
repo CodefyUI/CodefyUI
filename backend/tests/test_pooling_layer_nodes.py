@@ -16,6 +16,7 @@ from app.nodes.cnn.adaptive_avgpool1d_node import AdaptiveAvgPool1dNode
 from app.nodes.cnn.adaptive_maxpool2d_node import AdaptiveMaxPool2dNode
 from app.nodes.cnn.avgpool1d_node import AvgPool1dNode
 from app.nodes.cnn.maxpool1d_node import MaxPool1dNode
+from app.nodes.cnn.maxpool3d_node import MaxPool3dNode
 from app.nodes.utility.sequential_node import SequentialModelNode
 from tests.test_export_contract import (
     _answer_line,
@@ -118,10 +119,45 @@ def test_gradients_flow(node_cls, params, shape):
 
 @pytest.mark.parametrize("node_cls", [
     MaxPool1dNode, AvgPool1dNode, AdaptiveAvgPool1dNode, AdaptiveMaxPool2dNode,
+    MaxPool3dNode,
 ])
 def test_metadata_and_keywords(node_cls):
     assert node_cls.CATEGORY == "CNN"
     assert f"nn.{node_cls.NODE_NAME}" in node_cls.KEYWORDS
+
+
+@pytest.mark.parametrize("shape,params", [
+    ((2, 3, 8, 6, 4), {"kernel_size": 2, "stride": 2, "padding": 0}),
+    ((3, 5, 7, 9), {"kernel_size": 3, "stride": 2, "padding": 1}),
+])
+def test_maxpool3d_matches_torch(shape, params):
+    torch.manual_seed(3)
+    x = torch.randn(*shape, requires_grad=True)
+    got = MaxPool3dNode().execute({"tensor": x}, dict(params))["tensor"]
+    assert torch.equal(got, nn.MaxPool3d(**params)(x))
+    k, s, p = params["kernel_size"], params["stride"], params["padding"]
+    assert got.shape[-3:] == tuple(_out_len(n, k, s, p) for n in shape[-3:])
+    got.sum().backward()
+    assert x.grad.abs().sum() > 0
+
+
+def test_maxpool3d_errors():
+    with pytest.raises(ValueError, match="MaxPool3d: stride must be at least 1"):
+        MaxPool3dNode().execute({"tensor": torch.randn(1, 1, 4, 4, 4)}, {"stride": 0})
+    with pytest.raises(ValueError, match=r"MaxPool3d: the input must be \(C, D, H, W\)"):
+        MaxPool3dNode().execute({"tensor": torch.randn(1, 4, 4)}, {})
+
+
+def test_maxpool3d_in_a_sequential_after_conv3d():
+    spec = _chain(
+        ("Conv3d", {"in_channels": 1, "out_channels": 2, "kernel_size": 3,
+                    "stride": 1, "padding": 1}),
+        ("MaxPool3d", {"kernel_size": 2, "stride": 2, "padding": 0}),
+    )
+    model = SequentialModelNode().execute({}, {"layers": json.dumps(spec)})["model"]
+    x = torch.randn(2, 1, 4, 6, 8)
+    conv = next(m for m in model.modules() if isinstance(m, nn.Conv3d))
+    assert torch.allclose(model(x), nn.MaxPool3d(2, 2)(conv(x)))
 
 
 # ── Inside a SequentialModel ─────────────────────────────────────────────
@@ -207,8 +243,11 @@ async def test_exported_script_gives_the_same_output(test_client, tmp_path: Path
             _node("ap", "AvgPool1d", {"kernel_size": 2, "stride": 2, "padding": 0}),
             _node("aap", "AdaptiveAvgPool1d", {"output_size": 5}),
             _node("amp", "AdaptiveMaxPool2d", {"output_height": 3, "output_width": 2}),
+            _node("vol", "TensorCreate", {"shape": "1,2,5,6,4", "fill": "randn",
+                                          "value": 0.0, "requires_grad": False}),
+            _node("mp3", "MaxPool3d", {"kernel_size": 2, "stride": 2, "padding": 1}),
             *[_node(f"o-{n}", "GraphOutput", {"name": n, "description": ""})
-              for n in ("seq", "img", "mp", "ap", "aap", "amp")],
+              for n in ("seq", "img", "mp", "ap", "aap", "amp", "vol", "mp3")],
         ],
         "edges": [
             _trigger("start", "seq"),
@@ -217,8 +256,10 @@ async def test_exported_script_gives_the_same_output(test_client, tmp_path: Path
             _wire("seq", "tensor", "ap", "tensor"),
             _wire("seq", "tensor", "aap", "tensor"),
             _wire("img", "tensor", "amp", "tensor"),
+            _trigger("start", "vol"),
+            _wire("vol", "tensor", "mp3", "tensor"),
             *[_wire(n, "tensor", f"o-{n}", "value")
-              for n in ("seq", "img", "mp", "ap", "aap", "amp")],
+              for n in ("seq", "img", "mp", "ap", "aap", "amp", "vol", "mp3")],
         ],
     }
     script = await _export(test_client, graph)
@@ -254,3 +295,4 @@ async def test_exported_script_gives_the_same_output(test_client, tmp_path: Path
     ):
         assert torch.allclose(tensor(name), module(seq), atol=1e-6), name
     assert torch.allclose(tensor("amp"), nn.AdaptiveMaxPool2d((3, 2))(img), atol=1e-6)
+    assert torch.allclose(tensor("mp3"), nn.MaxPool3d(2, 2, 1)(tensor("vol")), atol=1e-6)

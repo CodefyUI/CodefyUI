@@ -288,6 +288,17 @@ const zhTW: NodeTranslations = {
       padding: '兩端的填充',
     },
   },
+  MaxPool3d: {
+    description: '取每個 3D 視窗裡的最大值，深度、高度與寬度都會縮小',
+    details:
+      '底層是 nn.MaxPool3d。輸入是 (C, D, H, W) 或 (N, C, D, H, W)，D、H、W 各自變成 ' +
+      'floor((尺寸 + 2*padding - kernel_size) / stride) + 1。用預設值（kernel_size 2、stride 2）時各減半。',
+    params: {
+      kernel_size: '最大池化視窗大小',
+      stride: '池化視窗步幅',
+      padding: '六個面各自的填充',
+    },
+  },
   AvgPool1d: {
     description: '沿長度軸取每個視窗的平均值',
     details:
