@@ -26,7 +26,7 @@
           ],
           "check": [
             {
-              "q": {"en": "A tensor of shape 4 x 6 is reshaped to 1 x 1 x 4 x 6. Did any value change?", "zh-TW": "形狀 4 x 6 的張量被重塑成 1 x 1 x 4 x 6。有任何數值改變嗎？"},
+              "q": {"en": "A tensor of shape 4 x 6 is reshaped to 1 x 1 x 4 x 6. Did any value change?", "zh-TW": "把形狀 4 x 6 的張量重塑成 1 x 1 x 4 x 6，有任何數值改變嗎？"},
               "a": {"en": "No. Reshape only changes how the same 24 numbers are indexed; the two new axes have size 1.", "zh-TW": "沒有。Reshape 只改變同樣 24 個數字的索引方式；新增的兩個軸大小都是 1。"}
             },
             {
@@ -41,8 +41,8 @@
           "title": {"en": "Where a gradient goes", "zh-TW": "梯度流向哪裡"},
           "objectives": [
             {"en": "Turn on Capture gradients (Settings > Training Behavior), run one backward pass and read the gradient of an embedding table in the Inspector's Backward tab.", "zh-TW": "開啟「擷取梯度」（設定 > 訓練行為），執行一次反向傳播，在檢視器的「反向」分頁讀出嵌入表的梯度。"},
-            {"en": "See that only the rows that were looked up receive a gradient.", "zh-TW": "看到只有被查詢到的列才會收到梯度。"},
-            {"en": "See that a row looked up twice collects the sum of both contributions.", "zh-TW": "看到被查詢兩次的列，會累加兩次的貢獻。"}
+            {"en": "See that only the rows that were looked up receive a gradient.", "zh-TW": "確認只有被查詢到的列會收到梯度。"},
+            {"en": "See that a row looked up twice collects the sum of both contributions.", "zh-TW": "確認被查詢兩次的列，會累加兩次的貢獻。"}
           ],
           "try": [
             {"en": "Change the ids so that row 4 is used. Which gradient row stops being zero?", "zh-TW": "修改 ids，讓第 4 列被使用。哪一列梯度不再是零？"},
@@ -81,7 +81,7 @@
           "example": "Usage_Example/CNN-MNIST/TrainCNN-MNIST",
           "title": {"en": "Train a first neural network", "zh-TW": "訓練第一個神經網路"},
           "objectives": [
-            {"en": "Train a small CNN on 60,000 handwritten digits and test it on 10,000 it never saw.", "zh-TW": "在 60,000 張手寫數字上訓練小型 CNN，並用沒看過的 10,000 張測試。"},
+            {"en": "Train a small CNN on 60,000 handwritten digits and test it on 10,000 it never saw.", "zh-TW": "在 60,000 張手寫數字影像上訓練小型 CNN，再用沒看過的 10,000 張測試。"},
             {"en": "Read the loss curve while it trains.", "zh-TW": "在訓練時讀懂損失曲線。"},
             {"en": "Save the trained weights to a file for later use.", "zh-TW": "把訓練好的權重存成檔案，之後再使用。"}
           ],
@@ -91,8 +91,8 @@
           ],
           "check": [
             {
-              "q": {"en": "Why test on images the model never trained on?", "zh-TW": "為什麼要用模型沒訓練過的圖片來測試？"},
-              "a": {"en": "To measure how well it generalises; accuracy on training images can be high just by memorising them.", "zh-TW": "為了衡量泛化能力；在訓練圖片上的準確率可能只是因為背下來了。"}
+              "q": {"en": "Why test on images the model never trained on?", "zh-TW": "為什麼要用模型沒訓練過的影像來測試？"},
+              "a": {"en": "To measure how well it generalises; accuracy on training images can be high just by memorising them.", "zh-TW": "為了衡量泛化能力。模型在訓練影像上的準確率高，可能只是把它們背下來了。"}
             }
           ]
         },
@@ -150,7 +150,7 @@
           "example": "Papers/Vanishing-Gradients-Glorot-2010",
           "title": {"en": "Why deep sigmoid nets stall", "zh-TW": "為什麼深層 sigmoid 網路學不動"},
           "objectives": [
-            {"en": "Train the same deep MLP with sigmoid and with ReLU activations.", "zh-TW": "用 sigmoid 和 ReLU 兩種激活函數訓練同一個深層 MLP。"},
+            {"en": "Train the same deep MLP with sigmoid and with ReLU activations.", "zh-TW": "用 sigmoid 和 ReLU 兩種活化函數訓練同一個深層 MLP。"},
             {"en": "Chart the logged grad_norm series in the Runs panel and connect them to the loss curves.", "zh-TW": "在執行任務面板畫出記錄的 grad_norm 序列，並連結到損失曲線。"}
           ],
           "try": [
@@ -170,11 +170,11 @@
           "title": {"en": "Batch normalisation", "zh-TW": "批次正規化"},
           "objectives": [
             {"en": "Train the same MLP at a high learning rate (0.5) with and without BatchNorm.", "zh-TW": "用高學習率（0.5）訓練同一個 MLP，比較有無 BatchNorm。"},
-            {"en": "Recognise a loss that starts near 2.30 and barely falls as a model still close to a uniform guess over 10 classes.", "zh-TW": "看出一開始就在 2.30 附近、之後幾乎降不下來的損失，代表模型仍接近對 10 類平均亂猜。"}
+            {"en": "Read a loss that starts near 2.30 and barely falls as a sign that the model is still close to a uniform guess over 10 classes.", "zh-TW": "把一開始就在 2.30 附近、之後幾乎降不下來的損失，看成模型仍接近對 10 類平均亂猜的徵兆。"}
           ],
           "try": [
-            {"en": "Set the plain model's optimizer to lr 0.05 and run again. Does it learn now?", "zh-TW": "把沒有 BN 的模型的 optimizer 設成 lr 0.05 再執行。它現在學得會嗎？"},
-            {"en": "Lower the batch size to 8. What happens to the BatchNorm arm, and why?", "zh-TW": "把 batch size 降到 8。有 BatchNorm 的那組怎麼了？為什麼？"}
+            {"en": "Set the plain model's optimizer to lr 0.05 and run again. Does it learn now?", "zh-TW": "把沒有 BatchNorm 的模型的最佳化器設成 lr 0.05 再執行。它現在學得會嗎？"},
+            {"en": "Lower the batch size to 8. What happens to the BatchNorm arm, and why?", "zh-TW": "把批次大小降到 8。有 BatchNorm 的那組怎麼了？為什麼？"}
           ],
           "check": [
             {
@@ -189,7 +189,7 @@
           "title": {"en": "Skip connections", "zh-TW": "跳躍連接"},
           "objectives": [
             {"en": "Compare a 20-layer plain MLP with the same net plus identity shortcuts.", "zh-TW": "比較 20 層的普通 MLP，以及加上恆等捷徑的同一個網路。"},
-            {"en": "Tell degradation (cannot fit the training set) apart from overfitting.", "zh-TW": "分辨退化（連訓練集都擬合不好）與過擬合的不同。"}
+            {"en": "Tell degradation (cannot fit the training set) apart from overfitting.", "zh-TW": "分辨退化（連訓練集都擬合不好）與過擬合。"}
           ],
           "try": [
             {"en": "Open the residual model's layer editor and find the shortcut edges: each one skips a Linear and its BatchNorm and enters an Add node. How many are there, and which layers would be left if you took every shortcut away?", "zh-TW": "打開殘差模型的層編輯器，找出捷徑連線：每一條都跳過一個 Linear 和它的 BatchNorm，接進一個 Add 節點。總共有幾條？如果把所有捷徑都拿掉，剩下的會是哪些層？"},
@@ -207,16 +207,16 @@
           "example": "Papers/Dropout-Srivastava-2014",
           "title": {"en": "Dropout against overfitting", "zh-TW": "用 Dropout 對抗過擬合"},
           "objectives": [
-            {"en": "Train the same MLP on 2,000 images with and without dropout 0.5.", "zh-TW": "在 2,000 張圖片上訓練同一個 MLP，比較有無 dropout 0.5。"},
+            {"en": "Train the same MLP on 2,000 images with and without dropout 0.5.", "zh-TW": "在 2,000 張影像上訓練同一個 MLP，比較有無 dropout 0.5。"},
             {"en": "Measure the gap between training and test accuracy.", "zh-TW": "量測訓練與測試準確率之間的差距。"}
           ],
           "try": [
-            {"en": "Raise the subset from 2,000 to 10,000 images. Does dropout still help as much?", "zh-TW": "把 subset 從 2,000 提高到 10,000 張。dropout 還一樣有幫助嗎？"},
+            {"en": "Raise the subset from 2,000 to 10,000 images. Does dropout still help as much?", "zh-TW": "把 subset 從 2,000 提高到 10,000 張影像。dropout 還一樣有幫助嗎？"},
             {"en": "In the dropout model's layer editor, set p to 0.9 on both Dropout layers. What happens to its training and test accuracy?", "zh-TW": "在 dropout 模型的層編輯器裡，把兩個 Dropout 層的 p 都設成 0.9。它的訓練與測試準確率怎麼變？"}
           ],
           "check": [
             {
-              "q": {"en": "Is dropout active when the model is evaluated?", "zh-TW": "模型評估時 dropout 還會作用嗎？"},
+              "q": {"en": "Is dropout active when the model is evaluated?", "zh-TW": "評估模型時，dropout 還會作用嗎？"},
               "a": {"en": "No. In eval mode every unit is kept; dropout only randomises training.", "zh-TW": "不會。評估模式下所有單元都保留；dropout 只在訓練時隨機作用。"}
             }
           ]
@@ -237,7 +237,7 @@
           "example": "RNN/RNN-OneStep",
           "title": {"en": "An RNN, unrolled", "zh-TW": "展開的 RNN"},
           "objectives": [
-            {"en": "See one RNN cell applied three times with the same weights.", "zh-TW": "看到同一組權重的 RNN 單元被套用三次。"},
+            {"en": "See one RNN cell applied three times with the same weights.", "zh-TW": "觀察同一組權重的 RNN 單元連續套用三次。"},
             {"en": "Follow the hidden state from one step into the next.", "zh-TW": "追蹤隱藏狀態如何從一步傳到下一步。"}
           ],
           "try": [
@@ -261,7 +261,7 @@
           ],
           "try": [
             {"en": "Raise seq_len to 30 on both generators and rerun. Is it harder to remember?", "zh-TW": "把兩個產生器的 seq_len 都提高到 30 再執行。變得更難記住了嗎？"},
-            {"en": "Set kind to recall_last on both generators. Both versions reach full test accuracy here, so compare the loss curves: how much sooner does recall_last get there, and why is it the easier task?", "zh-TW": "把兩個產生器的 kind 都設成 recall_last。兩種版本在這裡的測試準確率都能達到滿分，所以請比較損失曲線：recall_last 早多少到達？為什麼它是比較簡單的任務？"}
+            {"en": "Set kind to recall_last on both generators. Both versions reach full test accuracy here, so compare the loss curves. How much sooner does recall_last get there, and why is it the easier task?", "zh-TW": "把兩個產生器的 kind 都設成 recall_last。兩種版本的測試準確率在這裡都能達到滿分，所以改比較損失曲線。recall_last 早多少到達？為什麼它是比較簡單的任務？"}
           ],
           "check": [
             {
