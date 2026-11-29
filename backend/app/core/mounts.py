@@ -232,4 +232,10 @@ def translate(backend: str | None, mount_label: str | None,
     relative = PurePosixPath(path)
     if relative.is_absolute() or ".." in relative.parts:
         return None
+    # The same refusal on every OS, for what a Windows server reads as more
+    # than a name: a backslash is a separator there (``..\\..\\x`` climbs),
+    # a colon a drive (``C:/x`` joins to ``C:x``, off the mount) or a
+    # stream, and no file name holds a NUL.
+    if any(c in part for part in relative.parts for c in "\\:\x00"):
+        return None
     return str(control_plane_root().joinpath(*relative.parts))

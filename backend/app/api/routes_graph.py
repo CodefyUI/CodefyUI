@@ -55,7 +55,13 @@ def _sanitize_name(name: str) -> str:
 
 def _check_new_stem(stem: str) -> None:
     """A stem a save or rename may CREATE: not empty, and not past
-    ``NAME_LIMIT`` (a 300-character name used to end in a 500)."""
+    ``NAME_LIMIT`` (a 300-character name used to end in a 500).
+
+    Empty was not refused: the stem ``""`` addresses the graphs folder
+    itself, and a save wrote a graph's folder form into ``graphs/`` (project
+    mode) or a hidden ``graphs/.json`` (flat mode)."""
+    if not stem:
+        raise HTTPException(status_code=400, detail="A graph name cannot be empty")
     if len(stem) > NAME_LIMIT:
         raise HTTPException(status_code=400, detail=(
             f"A graph name can be at most {NAME_LIMIT} characters; "
