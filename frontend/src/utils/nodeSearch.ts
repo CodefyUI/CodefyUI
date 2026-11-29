@@ -114,24 +114,35 @@ function startsAtWord(name: string, query: string): boolean {
  * RegressionMetrics.
  */
 function isWordSubsequence(query: string, words: readonly string[]): boolean {
+  // Too long for the letters the words hold: no split can fit.
+  if (query.length > words.reduce((n, w) => n + w.length, 0)) return false;
+  // Each (query position, word) state is tried once: without the memo a
+  // repetitive name (`A-A-A-...`) made the search exponential (review 4).
+  const failed = new Set<number>();
+  const stride = words.length + 1;
   const from = (qi: number, wi: number): boolean => {
     if (qi === query.length) return true;
+    const key = qi * stride + wi;
+    if (failed.has(key)) return false;
     for (let w = wi; w < words.length; w++) {
       const word = words[w];
       for (let k = Math.min(word.length, query.length - qi); k >= 1; k--) {
         if (word.startsWith(query.slice(qi, qi + k)) && from(qi + k, w + 1)) return true;
       }
-      if (w === wi && qi === 0) return false; // the first piece starts the name
+      if (w === wi && qi === 0) break; // the first piece starts the name
     }
+    failed.add(key);
     return false;
   };
   return from(0, 0);
 }
 
 /**
- * Optimal-string-alignment (Damerau-Levenshtein) distance of `a` and `b`, or
- * `limit + 1` as soon as it is sure to exceed `limit`. Bounded so a search
- * over hundreds of names stays a few thousand cell updates per name.
+ * Optimal-string-alignment (Damerau-Levenshtein) distance of `a` and `b`. With
+ * a `limit`, any answer over `limit` only means "too far": it stops early with
+ * `limit + 1` when the lengths differ by more than the limit or a whole row
+ * exceeds it. Not banded: two long similar strings still cost their product,
+ * which node names (a few dozen characters) keep small.
  */
 export function editDistance(a: string, b: string, limit = Infinity): number {
   if (Math.abs(a.length - b.length) > limit) return limit + 1;
@@ -192,20 +203,20 @@ function aliasTier(alias: string, q: string): MatchTier | null {
   return null;
 }
 
-/** Whether `q` is one or two typos (by its length) from a word of the name or an alias. */
-function isNearMiss(name: string, aliases: readonly string[], q: string): boolean {
+/**
+ * Whether `q` is one or two typos (by its length) from a word of the name or
+ * an alias: null when not, else the match, naming the alias it came through.
+ */
+function nearMiss(name: string, aliases: readonly string[], q: string): TokenMatch | null {
   // Unqualified: "torch.sub" is not one typo-pair from "torch.mul".
   const cq = compact(unqualified(q));
   const limit = typoBudget(cq.length);
-  if (!limit) return false;
+  if (!limit) return null;
+  const near = (c: string) => c.length >= 3 && editDistance(cq, c, limit) <= limit;
   const bare = name.slice(name.lastIndexOf(':') + 1);
-  const candidates = [compact(bare), ...wordsOf(bare)];
-  for (const alias of aliases) {
-    candidates.push(compact(unqualified(alias.toLowerCase())));
-  }
-  return candidates.some(
-    (c) => c.length >= 3 && editDistance(cq, c, limit) <= limit,
-  );
+  if ([compact(bare), ...wordsOf(bare)].some(near)) return { tier: MatchTier.Fuzzy };
+  const alias = aliases.find((a) => near(compact(unqualified(a.toLowerCase()))));
+  return alias !== undefined ? { tier: MatchTier.Fuzzy, alias } : null;
 }
 
 interface TokenMatch {
@@ -230,7 +241,13 @@ function tokenMatch(
     const tier = nameTier(name, f);
     if (tier !== null) consider({ tier });
     for (const alias of aliases) {
-      const at = aliasTier(alias, f);
+      let at = aliasTier(alias, f);
+      // `torch.add` read as `add` against an alias of another namespace
+      // (`numpy.add`): still found, but after the alias the query names
+      // literally and every name match.
+      if (at !== null && f !== q && unqualified(alias) !== alias) {
+        at = Math.max(at, MatchTier.AliasSubstring) as MatchTier;
+      }
       if (at !== null) consider({ tier: at, alias });
     }
   }
@@ -240,8 +257,7 @@ function tokenMatch(
     return { tier: MatchTier.Subsequence };
   }
   if (lowerTexts.some((text) => text.includes(q))) return { tier: MatchTier.Text };
-  if (isNearMiss(name, aliases, q)) return { tier: MatchTier.Fuzzy };
-  return null;
+  return nearMiss(name, aliases, q);
 }
 
 /** How well a query matched, and through which alias if any. */
@@ -268,15 +284,24 @@ export function matchDetail(
   const q = query.trim().toLowerCase();
   if (!q) return null;
   const lowerTexts = texts.filter((t): t is string => !!t).map((t) => t.toLowerCase());
-  const whole = tokenMatch(name, aliases, lowerTexts, q);
+  let whole = tokenMatch(name, aliases, lowerTexts, q);
   const tokens = q.split(/\s+/).filter(Boolean);
   if (tokens.length < 2) return whole;
-  const each = tokens.map((token) => tokenMatch(name, aliases, lowerTexts, token));
+  // A typo of the whole query does not count for several words: "linear z"
+  // is one edit from "linearz", but its "z" matches nothing (review 4).
+  if (whole?.tier === MatchTier.Fuzzy) whole = null;
+  // Stop at the first word that matches nothing, and fold rather than spread
+  // (a pasted query of many words overflowed `Math.max(...)`).
   let worst: TokenMatch | null = null;
-  if (each.every((m) => m !== null)) {
-    const matched = each as TokenMatch[];
-    const tier = Math.max(...matched.map((m) => m.tier)) as MatchTier;
-    const alias = matched.find((m) => m.alias)?.alias;
+  let alias: string | undefined;
+  for (const token of tokens) {
+    const m = tokenMatch(name, aliases, lowerTexts, token);
+    if (m === null) {
+      worst = null;
+      break;
+    }
+    if (alias === undefined && m.alias) alias = m.alias;
+    const tier: MatchTier = worst && worst.tier > m.tier ? worst.tier : m.tier;
     worst = alias ? { tier, alias } : { tier };
   }
   if (whole && (!worst || whole.tier <= worst.tier)) return whole;
@@ -347,16 +372,18 @@ export function rankMatches<T>(
 /**
  * When nothing matched: the `count` names closest to `query` by edit
  * distance, closest first, for a "Did you mean" line. Names more than half
- * the query's length away are not suggestions.
+ * the query's length away (rounded up) are not suggestions, nor is anything
+ * for a query with no letter or digit.
  */
 export function closestNames(names: readonly string[], query: string, count = 3): string[] {
   const cq = compact(unqualified(query.trim().toLowerCase()));
-  if (!cq) return [];
-  const limit = Math.max(2, Math.ceil(cq.length / 2));
+  if (!/[\p{L}\p{N}]/u.test(cq)) return [];
+  const limit = Math.ceil(cq.length / 2);
   const scored: { name: string; d: number; index: number }[] = [];
   names.forEach((name, index) => {
     const bare = name.slice(name.lastIndexOf(':') + 1);
-    const forms = [compact(bare), ...wordsOf(bare)];
+    // Words of fewer than three letters (`d` in Conv2d) are near everything.
+    const forms = [compact(bare), ...wordsOf(bare).filter((w) => w.length >= 3)];
     const d = Math.min(...forms.map((f) => editDistance(cq, f, limit)));
     if (d <= limit) scored.push({ name, d, index });
   });
