@@ -1475,6 +1475,17 @@ class _RunExclusion:
             finally:
                 self._waiting_writers -= 1
             self._writer = True
+        # A cancelled run's dataset call may still be finishing in the
+        # background (graph_engine._await_node_call). It holds no gate, so
+        # this run is not made to wait for a download that may never end,
+        # but it could draw from the global RNGs: say so.
+        from .graph_engine import abandoned_node_calls
+        if abandoned_node_calls():
+            logger.warning(
+                "seeded run starting while %d node call(s) abandoned by a "
+                "Stop are still finishing in the background; if one draws "
+                "random numbers this run may not be reproducible",
+                abandoned_node_calls())
         try:
             yield
         finally:
