@@ -415,3 +415,15 @@ def test_nan_to_num_refuses_a_replacement_the_dtype_cannot_hold():
     assert torch.isfinite(out).all()
     # float32 still takes 1e9.
     assert node.execute({"tensor": x.float()}, {"use_posinf": True, "posinf": 1e9})["tensor"][0].item() == 1e9
+
+
+# ── Slice: a trailing comma, as in Python ────────────────────────────
+
+
+def test_slice_trailing_comma_is_python_indexing():
+    node = _node("slice_node", "SliceNode")
+    x = torch.tensor([1.0, 2.0, 3.0])
+    assert node.execute({"tensor": x}, {"slices": "0,"})["tensor"].item() == x[0,].item()
+    assert node.execute({"tensor": x}, {"slices": "-2:2"})["tensor"].tolist() == x[-2:2].tolist() == [2.0]
+    with pytest.raises(ValueError, match="trailing comma"):
+        node.execute({"tensor": x}, {"slices": "0,,"})

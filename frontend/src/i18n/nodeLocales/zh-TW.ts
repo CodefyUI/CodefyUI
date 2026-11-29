@@ -1454,8 +1454,9 @@ const zhTW: NodeTranslations = {
       'Python / torch 的基本索引（`x[...]`）。`slices` 從第 0 維開始，每一維寫一項並以逗號分隔：' +
       '`start:stop:step`（任何部分都可省略）、`:` 或 `all` 表示保留整維、單一索引如 `0` 或 `-1`' +
       '（會移除該維，等同 `x[:, 0]`），以及 `...` 代表所有沒列出的維度。負數的 start / stop 從尾端算起，' +
-      '沒列出的維度保持完整。輸出形狀：每個被切的維度變成 `len(range(start, stop, step))`；' +
-      '結果是與輸入共用記憶體的視圖（view）。',
+      '超出範圍的邊界會被截到範圍內。沒列出的維度保持完整。輸出形狀：大小為 n 的維度被切後變成 ' +
+      '`len(range(*slice(start, stop, step).indices(n)))`，例如 n=3 時 `-2:2` 只留 1 個元素。' +
+      'step 必須是正數，要反轉某一維請用 Flip。結果是與輸入共用記憶體的視圖（view）。',
     params: {
       slices: '每一維一項，例如 \':, 1:3\' 或 \'..., -1\'（start:stop:step）',
     },
