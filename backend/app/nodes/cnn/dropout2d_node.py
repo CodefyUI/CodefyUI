@@ -12,7 +12,10 @@ class Dropout2dNode(BaseNode):
         "or (C, H, W) input is zeroed as a whole with probability p and the kept "
         "channels are scaled by $1/(1-p)$. As a standalone node it is rebuilt in "
         "training mode on every run; inside SequentialModel it follows the "
-        "model's train/eval state."
+        "model's train/eval state. A 3-D input also differs: this node reads "
+        "it as one (C, H, W) image, while the SequentialModel layer gets a "
+        "batch and reads it as (N, C, L), zeroing one length-L row per sample "
+        "and channel (torch warns)."
     )
     KEYWORDS: tuple[str, ...] = (
         "nn.Dropout2d", "dropout2d", "F.dropout2d", "spatial dropout",

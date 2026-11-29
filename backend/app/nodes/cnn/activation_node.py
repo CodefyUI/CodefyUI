@@ -75,12 +75,15 @@ class ActivationNode(BaseNode):
         function = params.get("function", "relu")
         dim = -1
         if function in ("softmax", "log_softmax"):
+            from ...core.param_values import _as_whole_number
+
             raw = params.get("dim", -1)
-            try:
-                dim = int(raw)
-            except (TypeError, ValueError):
+            # int() truncated 1.9 to 1 and read True as 1; a fraction is refused.
+            parsed = _as_whole_number(raw)
+            if parsed is None:
                 raise ValueError(
-                    f"Activation dim: {raw!r} is not a whole number") from None
+                    f"Activation dim: {raw!r} is not a whole number")
+            dim = parsed
             ndim = max(tensor.dim(), 1)
             if not -ndim <= dim < ndim:
                 raise ValueError(

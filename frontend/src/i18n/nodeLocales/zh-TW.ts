@@ -198,7 +198,9 @@ const zhTW: NodeTranslations = {
     description: '隨機把整個通道歸零，其餘按比例放大',
     details:
       '底層是 nn.Dropout2d（空間 Dropout）：(N, C, H, W) 或 (C, H, W) 輸入的每個通道以機率 p 整個歸零，' +
-      '留下的通道乘上 $1/(1-p)$。單獨當節點用時每次都以訓練模式重建；放進 SequentialModel 則跟隨模型的訓練／評估狀態。',
+      '留下的通道乘上 $1/(1-p)$。單獨當節點用時每次都以訓練模式重建；放進 SequentialModel 則跟隨模型的訓練／評估狀態。' +
+      '三維輸入的讀法也不同：這個節點把它當成一張 (C, H, W) 影像；SequentialModel 中的層收到的是批次，會讀成 (N, C, L)，' +
+      '對每個樣本的每個通道把長度 L 的那一列整列歸零（torch 會發出警告）。',
     params: {
       p: '通道被歸零的機率',
     },
@@ -369,7 +371,9 @@ const zhTW: NodeTranslations = {
     details:
       '底層是 nn.RMSNorm（torch 沒有時改用等價的模組）：在最後 normalized_shape 個維度上計算 ' +
       '$y = \\frac{x}{\\sqrt{\\mathrm{mean}(x^2) + \\epsilon}} \\gamma$。和 LayerNorm 不同，它不減平均也不加偏差，' +
-      'LLaMA 類的 Transformer 使用它。normalized_shape 以逗號分隔整數，例如 512 或 64,32。',
+      'LLaMA 類的 Transformer 使用它。normalized_shape 以逗號分隔整數，例如 512 或 64,32。' +
+      '這個節點的 eps 預設為 1e-6；層編輯器的 RMSNorm 沒有 eps 欄位，使用 nn.RMSNorm 的預設值，也就是 float32 的機器精度（約 1.2e-7）。' +
+      '把這個節點匯入編輯器時會保留它的 eps。',
     params: {
       normalized_shape: '要正規化的維度形狀（逗號分隔整數）',
       eps: '數值穩定性的 Epsilon',
@@ -1110,13 +1114,13 @@ const zhTW: NodeTranslations = {
     },
   },
   Loss: {
-    description: '交叉熵、MSE、BCE 等 13 種損失函數',
+    description: '交叉熵、MSE、BCE 等 11 種損失函數',
     details:
-      '共 13 種 torch.nn 損失函數。其中 11 種接受兩個張量 loss_fn(output, target)，也就是 TrainingLoop 的呼叫方式：' +
+      '共 11 種 torch.nn 損失函數，都接受兩個張量 loss_fn(output, target)，也就是 TrainingLoop 的呼叫方式：' +
       'CrossEntropyLoss、MSELoss、BCEWithLogitsLoss、L1Loss、SmoothL1Loss、NLLLoss、KLDivLoss、HuberLoss、BCELoss、' +
       'HingeEmbeddingLoss（目標為 +1/-1）與 PoissonNLLLoss（輸出視為對數速率）。' +
-      'MarginRankingLoss 與 CosineEmbeddingLoss 需要三個張量 loss_fn(input1, input2, target)，TrainingLoop 無法呼叫，' +
-      '請在 PythonScript 節點裡呼叫。只有部分類型接受的選項（label_smoothing、類別權重、ignore_index、' +
+      '需要三個張量的損失（MarginRankingLoss、CosineEmbeddingLoss）不在選項裡，因為 TrainingLoop 無法呼叫；' +
+      '要用的話請在 PythonScript 節點裡呼叫。只有部分類型接受的選項（label_smoothing、類別權重、ignore_index、' +
       'pos_weight、delta）只會在適用的類型下出現。在 TrainingLoop 裡，CrossEntropyLoss 與 NLLLoss 遇到逐 token 的 ' +
       'logits [B, T, V] 搭配 [B, T] 類別目標時，會對每個 token 取平均，結果與 LMCrossEntropyLoss 相同：' +
       '輸出的前兩個維度與目標相符時，類別視為在最後一維。通道在前的輸出 [B, C, L] 搭配 [B, L] 目標，' +
@@ -1788,7 +1792,7 @@ const zhTW: NodeTranslations = {
   Tensordot: {
     description: '對兩個張量指定的維度做乘積加總',
     details: '包裝 torch.tensordot。dims = N 時，a 的最後 N 維與 b 的前 N 維縮併，結果為 a 剩下的維度接上 b 剩下的維度。' +
-      '設定 dims_a 與 dims_b（長度相同的清單）時改為縮併指定的維度，每一對大小必須相同。兩個矩陣取 dims = 1 就是矩陣乘法。',
+      '設定 dims_a 與 dims_b（長度相同的清單）時改為縮併指定的維度，每一對大小必須相同，或其中一個為 1。兩個矩陣取 dims = 1 就是矩陣乘法。',
     params: {
       dims: 'a 的最後幾維與 b 的前幾維相接（設定 dims_a 時忽略）',
       dims_a: '要縮併的 a 的維度，例如 1,2',
@@ -1809,7 +1813,7 @@ const zhTW: NodeTranslations = {
   },
   Trace: {
     description: '矩陣（或批次）主對角線的總和',
-    details: '對最後兩維的對角線求和，等同 `torch.diagonal(x, dim1=-2, dim2=-1).sum(-1)`：(..., m, n) 得到 (...)。單一二維矩陣時結果同 torch.trace，而 torch.trace 本身不支援批次。',
+    details: '對最後兩維的對角線求和，等同 `torch.diagonal(x, dim1=-2, dim2=-1).sum(-1)`：(..., m, n) 得到 (...)。單一二維矩陣時結果同 torch.trace，而 torch.trace 本身不支援批次。整數輸入得到精確的整數總和。',
   },
   Diagonal: {
     description: '取出矩陣的對角線，或由向量建立對角矩陣',
@@ -1831,7 +1835,8 @@ const zhTW: NodeTranslations = {
   Determinant: {
     description: '方陣（或批次）的行列式，可改取對數',
     details: '包裝 torch.linalg.det，輸入 (..., n, n)，輸出形狀為 (...)。開啟 log 時改用 torch.linalg.slogdet，' +
-      '在 tensor 輸出 $\\log|\\det A|$、在 sign 輸出正負號（-1、0 或 1），在行列式本身會溢位或下溢時仍保持有限。未開啟 log 時，sign 是 det 的正負號。',
+      '在 tensor 輸出 $\\log|\\det A|$，在行列式本身會溢位或下溢時仍保持有限。sign 一律由 slogdet 計算：實數矩陣為 -1、0 或 1，' +
+      'det 下溢成 0 時仍然正確；複數矩陣為 $\\det A / |\\det A|$（長度為 1 的複數，或 0）。',
     params: {
       log: '改輸出 log|det|（以 slogdet 計算）而非 det',
     },
@@ -1848,8 +1853,10 @@ const zhTW: NodeTranslations = {
   },
   Solve: {
     description: '解線性方程組 A x = B，求 x',
-    details: 'exact 模式包裝 torch.linalg.solve：A 為可逆的 (..., n, n)，B 為 (..., n, k) 或 (n,)，x 為 (..., n, k)（B 是向量時為 (..., n)），其中 ... 是 A 與 B 的批次維度廣播後的形狀；A 奇異時停止執行並顯示說明。' +
-      'least_squares 模式包裝 torch.linalg.lstsq：A 為 (..., m, n)，B 為 (..., m, k) 或 (m,)，x 為 (..., n, k) 或 (..., n)，使 $\\|Ax - B\\|$ 最小，也適用於過定與欠定的方程組。',
+    details: 'exact 模式包裝 torch.linalg.solve：A 為可逆的 (..., n, n)，B 為 (..., n, k) 或 (..., n)，x 的形狀同 B，批次維度會廣播；A 奇異時停止執行並顯示說明。' +
+      'B 是一維，或形狀等於 A 去掉最後一維時，視為（一批）向量，規則與 torch 相同。' +
+      'least_squares 模式以 SVD 為基礎的 gelsd 驅動程式包裝 torch.linalg.lstsq：A 為 (..., m, n)，B 為 (..., m, k) 或 (..., m)，x 為 (..., n, k)，' +
+      '使 $\\|Ax - B\\|$ 最小，也適用於過定、欠定與秩不足的方程組。在 GPU 上，最小平方這一步改在 CPU 計算，因為 GPU 的驅動程式要求 A 滿秩。',
     params: {
       mode: 'exact：可逆方陣 A；least_squares：任意 A，使殘差最小',
     },
@@ -1871,8 +1878,9 @@ const zhTW: NodeTranslations = {
     },
   },
   Cholesky: {
-    description: 'Cholesky 分解因子 L，A = L L^T',
-    details: '包裝 torch.linalg.cholesky，輸入 (..., n, n)，輸出同形狀的下三角矩陣（開啟 upper 時為上三角，A = U^T U）。只讀取 A 的一個三角：預設讀下三角，開啟 upper 時讀上三角。' +
+    description: 'Cholesky 分解因子 L，A = L L^H',
+    details: '包裝 torch.linalg.cholesky，輸入為對稱（複數時為 Hermitian）矩陣 (..., n, n)，輸出同形狀的下三角矩陣，A = L L^H' +
+      '（開啟 upper 時為上三角，A = U^H U）。L^H 是共軛轉置，實數矩陣就是 L^T。只讀取 A 中與因子相同的那個三角：預設讀下三角，開啟 upper 時讀上三角。' +
       '矩陣不是正定時會停止執行並顯示說明。輸入在 MPS 上時改在 CPU 計算。',
     params: {
       upper: '改回傳上三角因子 U 而非 L',
@@ -1881,7 +1889,7 @@ const zhTW: NodeTranslations = {
   Eigh: {
     description: '對稱矩陣的特徵值與特徵向量',
     details: '包裝 torch.linalg.eigh，輸入為對稱（Hermitian）矩陣 (..., n, n)：特徵值 (..., n) 由小到大，特徵向量 (..., n, n) 每一欄是一個特徵向量，' +
-      '因此 A = V diag(w) V^T。只讀取 uplo 指定的三角。特徵向量只確定到正負號。輸入在 MPS 上時改在 CPU 計算。',
+      '因此 A = V diag(w) V^H（V^H 是共軛轉置，實數矩陣就是 V^T）。只讀取 uplo 指定的三角。特徵向量只確定到正負號，複數輸入則只確定到一個複數相位。輸入在 MPS 上時改在 CPU 計算。',
     params: {
       uplo: '讀取輸入的哪個三角：L（下）或 U（上）',
     },
@@ -1905,21 +1913,22 @@ const zhTW: NodeTranslations = {
   },
   PairedCosineSimilarity: {
     description: '兩個張量中對應向量的餘弦相似度',
-    details: '包裝 torch.nn.functional.cosine_similarity：沿 dim 比較 a[i] 與 b[i]，$\\frac{a \\cdot b}{\\max(\\|a\\|, \\epsilon) \\max(\\|b\\|, \\epsilon)}$，並移除該維度；其他維度會廣播。' +
+    details: '包裝 torch.nn.functional.cosine_similarity：沿 dim 比較 a[i] 與 b[i]，$\\frac{a \\cdot b}{\\max(\\|a\\|, \\epsilon) \\max(\\|b\\|, \\epsilon)}$，並移除該維度；' +
+      '其他維度會廣播，dim 以廣播後的形狀計算。float16 與 bfloat16 輸入改以 float32 計算再轉回。' +
       '要讓每個查詢對每個鍵計算相似度（檢索、top-k）請改用 LLM 類別的 CosineSimilarity 節點。',
     params: {
       dim: '存放每個向量的維度',
-      eps: '每個向量範數的下限，讓零向量得到 0 而不是 NaN',
+      eps: '每個向量範數的下限，須大於 0，讓零向量得到 0 而不是 NaN',
     },
   },
   LpNormalize: {
     description: '沿某個維度把向量縮放成單位長度',
     details: '包裝 torch.nn.functional.normalize：沿 dim 計算 $x / \\max(\\|x\\|_p, \\epsilon)$，形狀不變。p = 2 得到單位長度的列，常用於餘弦相似度之前。' +
-      '這不是資料集的 Normalize 節點（那個是減去平均再除以標準差）。',
+      'float16 與 bfloat16 輸入改以 float32 計算再轉回，因為 eps 在 float16 會變成 0；eps 須大於 0。資料集的 Normalize 節點是另一種工具：它在表格資料上計算統計量（zscore、minmax 或 unit_norm），並輸出統計量給另一個分割重複使用。',
     params: {
       p: '範數的階數（2 = 歐氏長度）',
       dim: '存放每個向量的維度',
-      eps: '範數的下限，讓全為零的向量維持為零而不是 NaN',
+      eps: '範數的下限，須大於 0，讓全為零的向量維持為零而不是 NaN',
     },
   },
   Interpolate: {

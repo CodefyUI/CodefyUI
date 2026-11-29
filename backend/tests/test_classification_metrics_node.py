@@ -83,3 +83,17 @@ def test_metrics_are_logged():
     out = ClassificationMetricsNode().execute(
         {"predictions": [0, 1], "labels": [0, 0]}, {}, context=_Ctx())
     assert logged == {"precision": out["precision"], "recall": out["recall"], "f1": out["f1"]}
+
+
+def test_class_order_does_not_depend_on_set_order():
+    """"1", "01" and "1.0" are distinct classes with one numeric value; the
+    order used to follow set iteration, which changes between processes."""
+    from app.nodes.classical.classification_metrics_node import _sort_key
+
+    labels = ["1.0", "01", "1", "nan", "b", "2", "inf"]
+    want = ["01", "1", "1.0", "2", "b", "inf", "nan"]
+    for perm in (labels, labels[::-1], sorted(labels)):
+        assert sorted(perm, key=_sort_key) == want
+    # At node level "1.0" is read as "1" (label_strings), so use "1e0".
+    out = _run(["1", "01", "1e0"], ["1e0", "1", "01"])
+    assert out["classes"] == ["01", "1", "1e0"]

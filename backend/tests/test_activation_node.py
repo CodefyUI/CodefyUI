@@ -158,3 +158,16 @@ def test_a_hidden_dim_leftover_does_not_break_relu():
     x = torch.randn(2, 3)
     out = ActivationNode().execute({"tensor": x}, {"function": "relu", "dim": 99})["tensor"]
     assert torch.equal(out, torch.relu(x))
+
+
+@pytest.mark.parametrize("raw", [1.9, "0.5", True])
+def test_softmax_dim_refuses_a_fraction_instead_of_truncating(raw):
+    with pytest.raises(ValueError, match="Activation dim: .* not a whole number"):
+        ActivationNode().execute({"tensor": torch.randn(2, 3)}, {"function": "softmax", "dim": raw})
+
+
+def test_softmax_dim_takes_a_whole_float_or_string():
+    x = torch.randn(2, 3)
+    for raw in (0, 0.0, "0"):
+        out = ActivationNode().execute({"tensor": x}, {"function": "softmax", "dim": raw})["tensor"]
+        assert torch.allclose(out.sum(dim=0), torch.ones(3))

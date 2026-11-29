@@ -48,8 +48,11 @@ class EinsumNode(BaseNode):
     def execute(self, inputs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
         import torch
 
-        equation = re.sub(r"\s+", "", str(params.get("equation") or ""))
-        if not equation or not _EQUATION.match(equation):
+        raw = params.get("equation")
+        # An empty equation is valid torch: "" sums nothing and returns a scalar
+        # operand unchanged. Only a missing parameter is an error.
+        equation = re.sub(r"\s+", "", "" if raw is None else str(raw))
+        if raw is None or not _EQUATION.match(equation):
             raise ValueError(
                 f"Einsum: equation {params.get('equation')!r} is not valid; use letters, "
                 "one comma-separated group per input and an optional '->' output, e.g. ij,jk->ik.")

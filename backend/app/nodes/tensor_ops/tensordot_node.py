@@ -13,7 +13,8 @@ class TensordotNode(BaseNode):
         "contract with the first N of b, and the result has a's remaining "
         "dimensions followed by b's. With `dims_a` and `dims_b` (equal-length "
         "lists) those named dimensions contract instead; each pair must have "
-        "the same size. dims = 1 on two matrices is a matrix product."
+        "the same size, or one of the two must be 1. dims = 1 on two matrices "
+        "is a matrix product."
     )
     KEYWORDS: tuple[str, ...] = ("torch.tensordot", "tensordot", "tensor contraction", "contract", "np.tensordot", "張量縮併")
 
@@ -60,14 +61,16 @@ class TensordotNode(BaseNode):
                     if not -t.dim() <= d < t.dim():
                         raise ValueError(f"{node}: {name} has {d}, out of range for shape {tuple(t.shape)}.")
             for x, y in zip(da, db):
-                if a.shape[x] != b.shape[y]:
+                if a.shape[x] != b.shape[y] and 1 not in (a.shape[x], b.shape[y]):
                     raise ValueError(
                         f"{node}: dim {x} of tensor_a {tuple(a.shape)} has size {a.shape[x]} but dim {y} "
                         f"of tensor_b {tuple(b.shape)} has size {b.shape[y]}.")
             return {"tensor": torch.tensordot(a, b, dims=(list(da), list(db)))}
         n = int_param(params, "dims", node=node, default=1, min_value=0)
-        if n > a.dim() or n > b.dim() or tuple(a.shape[a.dim() - n:]) != tuple(b.shape[:n]):
+        # torch broadcasts a contracted dimension of size 1 against any size.
+        if n > a.dim() or n > b.dim() or any(
+                x != y and 1 not in (x, y) for x, y in zip(a.shape[a.dim() - n:], b.shape[:n])):
             raise ValueError(
-                f"{node}: dims={n} needs the last {n} dims of tensor_a {tuple(a.shape)} to equal the "
+                f"{node}: dims={n} needs the last {n} dims of tensor_a {tuple(a.shape)} to equal (or be 1 against) the "
                 f"first {n} dims of tensor_b {tuple(b.shape)}.")
         return {"tensor": torch.tensordot(a, b, dims=n)}

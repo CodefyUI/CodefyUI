@@ -1,7 +1,7 @@
 from typing import Any
 
 from ...core.node_base import BaseNode, DataType, ParamDefinition, ParamType, PortDefinition
-from ._linalg_common import require_float
+from ._linalg_common import common_dtype, require_float
 
 
 class PairwiseDistanceNode(BaseNode):
@@ -52,8 +52,7 @@ class PairwiseDistanceNode(BaseNode):
         p = float_param(params, "p", node=node, default=2.0, min_value=0.0)
         eps = float_param(params, "eps", node=node, default=1e-6, min_value=0.0)
         keepdim = bool_param(params, "keepdim", node=node, default=False)
-        if b.dtype != a.dtype:
-            b = b.to(a.dtype)
+        a, b = common_dtype(a, b, node=node, real_only=True)
         if a.dim() == 0 or b.dim() == 0 or a.shape[-1] != b.shape[-1]:
             raise ValueError(
                 f"{node}: tensor_a {tuple(a.shape)} and tensor_b {tuple(b.shape)} must end in the "

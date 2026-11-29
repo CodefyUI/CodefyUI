@@ -48,7 +48,7 @@ def test_unsupported_loss_raises():
 @pytest.mark.parametrize(
     "loss_type",
     ["CrossEntropyLoss", "MSELoss", "BCEWithLogitsLoss", "L1Loss", "SmoothL1Loss",
-     "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss", "MarginRankingLoss", "CosineEmbeddingLoss",
+     "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss",
      "HingeEmbeddingLoss", "PoissonNLLLoss"],
 )
 def test_all_supported_losses_create(loss_type):
@@ -107,8 +107,7 @@ def test_a_param_the_type_hides_is_ignored_rather_than_fatal(param, value):
 @pytest.mark.parametrize("loss_type", [
     "CrossEntropyLoss", "MSELoss", "BCEWithLogitsLoss", "L1Loss",
     "SmoothL1Loss", "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss",
-    "MarginRankingLoss", "CosineEmbeddingLoss", "HingeEmbeddingLoss",
-    "PoissonNLLLoss",
+    "HingeEmbeddingLoss", "PoissonNLLLoss",
 ])
 def test_reduction_reaches_every_loss(loss_type):
     assert _loss({"type": loss_type, "reduction": "sum"}).reduction == "sum"
@@ -199,8 +198,7 @@ def test_pos_weight_rebalances_binary_logits():
 @pytest.mark.parametrize("loss_type", [
     "CrossEntropyLoss", "MSELoss", "BCEWithLogitsLoss", "L1Loss",
     "SmoothL1Loss", "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss",
-    "MarginRankingLoss", "CosineEmbeddingLoss", "HingeEmbeddingLoss",
-    "PoissonNLLLoss",
+    "HingeEmbeddingLoss", "PoissonNLLLoss",
 ])
 def test_defaults_reproduce_the_pre_change_loss_exactly(loss_type):
     """An existing graph carries only ``type`` and must be unaffected."""
@@ -321,8 +319,6 @@ _TORCH_LOSS_KWARGS = {
     "KLDivLoss": {"log_target", "reduce", "reduction", "size_average"},
     "HuberLoss": {"delta", "reduction"},
     "BCELoss": {"reduce", "reduction", "size_average", "weight"},
-    "MarginRankingLoss": {"margin", "reduce", "reduction", "size_average"},
-    "CosineEmbeddingLoss": {"margin", "reduce", "reduction", "size_average"},
     "HingeEmbeddingLoss": {"margin", "reduce", "reduction", "size_average"},
     "PoissonNLLLoss": {"eps", "full", "log_input", "reduce", "reduction",
                        "size_average"},
@@ -391,3 +387,38 @@ def test_huber_delta_must_be_positive():
 
 def test_a_hidden_delta_leftover_is_ignored():
     assert isinstance(_loss({"type": "MSELoss", "delta": 0}), nn.MSELoss)
+
+
+# ── review round 7: every option must work in TrainingLoop ──────────────
+
+_TARGETS = {
+    "CrossEntropyLoss": lambda: torch.tensor([0, 1, 2, 0]),
+    "NLLLoss": lambda: torch.tensor([0, 1, 2, 0]),
+    "KLDivLoss": lambda: torch.softmax(torch.randn(4, 3), -1),
+    "BCELoss": lambda: torch.rand(4, 3),
+    "HingeEmbeddingLoss": lambda: torch.tensor([1.0, -1.0, 1.0, -1.0]).repeat(3, 1).T.contiguous(),
+    "PoissonNLLLoss": lambda: torch.rand(4, 3) * 3,
+}
+
+
+@pytest.mark.parametrize("loss_type", loss_node.LOSS_TYPES)
+def test_every_offered_loss_runs_the_way_training_loop_calls_it(loss_type):
+    """MarginRankingLoss and CosineEmbeddingLoss were offered and raised a
+    TypeError at the first batch: their forward takes three tensors."""
+    from app.nodes.training.training_loop_node import _compute_loss, _is_elementwise_loss
+
+    fn = LossNode().execute({}, {"type": loss_type})["loss_fn"]
+    out = torch.randn(4, 3, requires_grad=True)
+    pred = torch.sigmoid(out) if loss_type == "BCELoss" else out
+    target = _TARGETS.get(loss_type, lambda: torch.randn(4, 3))()
+    loss = _compute_loss(fn, pred, target, "train", elementwise=_is_elementwise_loss(fn))
+    loss.backward()
+    assert torch.isfinite(loss) and out.grad is not None
+
+
+@pytest.mark.parametrize("loss_type", ["MarginRankingLoss", "CosineEmbeddingLoss"])
+def test_three_tensor_losses_are_not_offered_and_a_saved_choice_is_explained(loss_type):
+    options = next(p.options for p in LossNode.define_params() if p.name == "type")
+    assert loss_type not in options
+    with pytest.raises(ValueError, match=f"Loss: {loss_type} .* needs three tensors"):
+        LossNode().execute({}, {"type": loss_type})

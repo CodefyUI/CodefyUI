@@ -11,9 +11,11 @@ class DeterminantNode(BaseNode):
     DETAILS = (
         "Wraps `torch.linalg.det` for an input of shape (..., n, n); the "
         "output has shape (...). With log on it wraps `torch.linalg.slogdet` "
-        "and returns $\\log|\\det A|$ on `tensor` and the sign (-1, 0 or 1) on "
-        "`sign`, which stays finite where the determinant itself would "
-        "overflow or underflow. Without log, `sign` is the sign of det."
+        "and returns $\\log|\\det A|$ on `tensor`, which stays finite where "
+        "the determinant itself would overflow or underflow. `sign` always "
+        "comes from slogdet: -1, 0 or 1 for a real matrix, so it stays right "
+        "when det underflows to 0, and $\\det A / |\\det A|$ (a complex number "
+        "of length 1, or 0) for a complex matrix."
     )
     KEYWORDS: tuple[str, ...] = (
         "torch.det", "torch.linalg.det", "torch.linalg.slogdet", "torch.logdet", "det", "determinant",
@@ -28,7 +30,7 @@ class DeterminantNode(BaseNode):
     def define_outputs(cls) -> list[PortDefinition]:
         return [
             PortDefinition(name="tensor", data_type=DataType.TENSOR, description="det(A), or log|det(A)| when log is on"),
-            PortDefinition(name="sign", data_type=DataType.TENSOR, description="Sign of det(A): -1, 0 or 1"),
+            PortDefinition(name="sign", data_type=DataType.TENSOR, description="Sign of det(A): -1, 0 or 1 (unit phase for complex)"),
         ]
 
     @classmethod
@@ -48,4 +50,7 @@ class DeterminantNode(BaseNode):
             sign, logabs = on_cpu_if_mps(torch.linalg.slogdet, x)
             return {"tensor": logabs, "sign": sign}
         det = on_cpu_if_mps(torch.linalg.det, x)
-        return {"tensor": det, "sign": torch.sign(det.detach())}
+        # The sign of a det that underflowed to 0 is 0, so take it from slogdet,
+        # which also handles complex input (torch.sign does not).
+        sign, _ = on_cpu_if_mps(torch.linalg.slogdet, x.detach())
+        return {"tensor": det, "sign": sign}

@@ -41,26 +41,48 @@ def require_matrix(value: Any, *, node: str, port: str, square: bool = False) ->
     return tensor
 
 
-def on_cpu_if_mps(fn: Callable[..., Any], *tensors: Any) -> Any:
-    """``fn(*tensors)``, computed on the CPU when any input lives on MPS."""
+def common_dtype(a: Any, b: Any, *, node: str, real_only: bool = False) -> tuple[Any, Any]:
+    """Cast *a* and *b* to ``torch.promote_types`` of their dtypes.
+
+    Converting only one operand to the other's dtype dropped the imaginary
+    part of a complex operand and the extra precision of a float64 one.
+    With ``real_only`` a complex operand is refused instead, for the torch
+    functions that do not take complex input.
+    """
     import torch
 
-    devices = {t.device for t in tensors if isinstance(t, torch.Tensor)}
-    mps = next((d for d in devices if d.type == "mps"), None)
-    if mps is None:
+    if real_only and (a.is_complex() or b.is_complex()):
+        raise ValueError(
+            f"{node}: complex tensors are not supported, got {a.dtype} and {b.dtype}.")
+    dtype = torch.promote_types(a.dtype, b.dtype)
+    return a.to(dtype), b.to(dtype)
+
+
+def on_cpu_if_mps(fn: Callable[..., Any], *tensors: Any, devices: tuple[str, ...] = ("mps",)) -> Any:
+    """``fn(*tensors)``, computed on the CPU when any input lives on MPS.
+
+    *devices* names the device types that are sent to the CPU (Solve's
+    least squares adds ``cuda``, whose lstsq driver needs full rank).
+    """
+    import torch
+
+    found = {t.device for t in tensors if isinstance(t, torch.Tensor)}
+    away = next((d for d in found if d.type in devices), None)
+    if away is None:
         return fn(*tensors)
     result = fn(*(t.cpu() if isinstance(t, torch.Tensor) else t for t in tensors))
     if isinstance(result, torch.Tensor):
-        return result.to(mps)
-    return tuple(r.to(mps) if isinstance(r, torch.Tensor) else r for r in result)
+        return result.to(away)
+    return tuple(r.to(away) if isinstance(r, torch.Tensor) else r for r in result)
 
 
-def run_linalg(fn: Callable[..., Any], *tensors: Any, node: str, what: str) -> Any:
+def run_linalg(fn: Callable[..., Any], *tensors: Any, node: str, what: str,
+               devices: tuple[str, ...] = ("mps",)) -> Any:
     """Run *fn* and translate a LinAlgError into a message about the input."""
     import torch
 
     try:
-        return on_cpu_if_mps(fn, *tensors)
+        return on_cpu_if_mps(fn, *tensors, devices=devices)
     except torch.linalg.LinAlgError as exc:
         shapes = ", ".join(str(tuple(t.shape)) for t in tensors if isinstance(t, torch.Tensor))
         raise ValueError(

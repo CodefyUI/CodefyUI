@@ -662,7 +662,7 @@ _SEQUENCE_LAYERS = frozenset({
 })
 #: Layer types whose params say what input they take.
 _SHAPED_LAYERS = frozenset({
-    "Linear", "Conv1d", "ConvTranspose1d", "Conv2d", "ConvTranspose2d", "BatchNorm2d",
+    "Linear", "Conv1d", "ConvTranspose1d", "Conv2d", "ConvTranspose2d", "Conv3d", "BatchNorm2d",
     "BatchNorm1d", "InstanceNorm2d", "GroupNorm", "LayerNorm", "RMSNorm", "Embedding",
     "LSTM", "GRU", "RNN", "TransformerEncoder", "TransformerDecoder",
     "MultiHeadAttention", "PositionalEncoding",
@@ -714,6 +714,11 @@ def _layer_inputs(layer: Mapping[str, Any], sides: list[int],
                 "GroupNorm"):
         channels = get("in_channels", "num_features", "num_channels") or 1
         return [(("float", (channels, s, s)), s in hinted_sides)
+                for s in image]
+    if kind == "Conv3d":
+        # A volume (C, D, H, W): one side for all three, as for images.
+        channels = get("in_channels") or 1
+        return [(("float", (channels, s, s, s)), s in hinted_sides)
                 for s in image]
     if kind == "BatchNorm1d":
         width = get("num_features") or 1

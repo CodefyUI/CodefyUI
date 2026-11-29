@@ -1,3 +1,4 @@
+import math
 from typing import Any
 
 from ...core.node_base import BaseNode, DataType, ParamDefinition, ParamType, PortDefinition
@@ -39,11 +40,13 @@ def _plateau_mode(raw: Any) -> str:
 
 
 def _positive_int(raw: Any, name: str) -> int:
-    try:
-        value = int(raw)
-    except (TypeError, ValueError):
+    from ...core.param_values import _as_whole_number
+
+    # int() truncated 2.9 to 2 and read True as 1; a fraction is refused.
+    value = _as_whole_number(raw)
+    if value is None:
         raise ValueError(
-            f"LRScheduler {name}: {raw!r} is not a whole number") from None
+            f"LRScheduler {name}: {raw!r} is not a whole number")
     if value < 1:
         raise ValueError(f"LRScheduler {name}: {value} must be at least 1")
     return value
@@ -414,8 +417,9 @@ class LRSchedulerNode(BaseNode):
                 except (TypeError, ValueError):
                     raise ValueError(
                         f"LRScheduler power: {params.get('power')!r} is not a number") from None
-                if power < 0:
-                    raise ValueError(f"LRScheduler power: {power} must be 0 or more")
+                # NaN passes "power < 0" and made every later lr NaN.
+                if not math.isfinite(power) or power < 0:
+                    raise ValueError(f"LRScheduler power: {power} must be a finite number, 0 or more")
                 sched = lr_scheduler.PolynomialLR(
                     optimizer, total_iters=total_iters, power=power)
         elif sched_type in ("warmup_cosine", "warmup_linear", "constant_with_warmup"):

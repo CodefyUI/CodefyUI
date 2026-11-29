@@ -10,13 +10,20 @@ from ...core.node_base import (
 from ...core.param_values import parse_float_sequence
 
 #: The select vocabulary. Every entry accepts ``reduction``; the sets below
-#: say which accept anything else.
+#: say which accept anything else. Every entry is callable as
+#: ``loss_fn(output, target)``, the only way TrainingLoop (the one consumer
+#: of this node's port) calls it.
 LOSS_TYPES = [
     "CrossEntropyLoss", "MSELoss", "BCEWithLogitsLoss", "L1Loss",
     "SmoothL1Loss", "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss",
-    "MarginRankingLoss", "CosineEmbeddingLoss", "HingeEmbeddingLoss",
-    "PoissonNLLLoss",
+    "HingeEmbeddingLoss", "PoissonNLLLoss",
 ]
+
+#: Offered until round 7, refused now: their forward takes three tensors
+#: (input1, input2, target), so TrainingLoop's two-argument call raised a
+#: TypeError at the first batch. A saved graph that selects one gets this
+#: message when the node runs instead.
+_THREE_TENSOR_TYPES = frozenset({"MarginRankingLoss", "CosineEmbeddingLoss"})
 
 #: Losses taking a per-class (or per-element) ``weight`` tensor.
 _WEIGHT_TYPES = frozenset({
@@ -193,6 +200,11 @@ class LossNode(BaseNode):
         import torch.nn as nn
 
         loss_type = params.get("type", "CrossEntropyLoss")
+        if loss_type in _THREE_TENSOR_TYPES:
+            raise ValueError(
+                f"Loss: {loss_type} compares two predictions with a target, so it "
+                "needs three tensors, and TrainingLoop calls loss_fn(output, target) "
+                "with two. It is no longer offered; pick another loss type.")
 
         loss_map = {
             "CrossEntropyLoss": nn.CrossEntropyLoss,
@@ -204,8 +216,6 @@ class LossNode(BaseNode):
             "KLDivLoss": nn.KLDivLoss,
             "HuberLoss": nn.HuberLoss,
             "BCELoss": nn.BCELoss,
-            "MarginRankingLoss": nn.MarginRankingLoss,
-            "CosineEmbeddingLoss": nn.CosineEmbeddingLoss,
             "HingeEmbeddingLoss": nn.HingeEmbeddingLoss,
             "PoissonNLLLoss": nn.PoissonNLLLoss,
         }

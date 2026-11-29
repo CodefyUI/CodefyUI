@@ -11,8 +11,10 @@ class EighNode(BaseNode):
     DETAILS = (
         "Wraps `torch.linalg.eigh` on a symmetric (Hermitian) input (..., n, "
         "n): eigenvalues (..., n) in ascending order, eigenvectors (..., n, n) "
-        "with one eigenvector per column, so A = V diag(w) V^T. Only the "
-        "triangle chosen by uplo is read. Eigenvectors are defined up to sign. "
+        "with one eigenvector per column, so A = V diag(w) V^H (V^H is the "
+        "conjugate transpose, plain V^T for a real matrix). Only the triangle "
+        "chosen by uplo is read. Eigenvectors are defined up to sign, or up to "
+        "a complex phase for complex input. "
         "Runs on the CPU when the input is on MPS."
     )
     KEYWORDS: tuple[str, ...] = (

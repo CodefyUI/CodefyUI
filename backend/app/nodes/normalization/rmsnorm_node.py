@@ -13,7 +13,10 @@ class RMSNormNode(StatefulModuleMixin, BaseNode):
         "$y = \\frac{x}{\\sqrt{\\mathrm{mean}(x^2) + \\epsilon}} \\gamma$ over the "
         "trailing normalized_shape dims. Unlike LayerNorm it neither subtracts "
         "the mean nor adds a bias; LLaMA-style transformers use it. "
-        "normalized_shape is comma-separated integers such as 512 or 64,32."
+        "normalized_shape is comma-separated integers such as 512 or 64,32. "
+        "eps defaults to 1e-6 here; the layer editor's RMSNorm has no eps "
+        "field and uses nn.RMSNorm's default, the machine epsilon of float32 "
+        "(about 1.2e-7). Importing this node into the editor keeps its eps."
     )
     KEYWORDS: tuple[str, ...] = (
         "nn.RMSNorm", "rms_norm", "F.rms_norm", "root mean square norm",

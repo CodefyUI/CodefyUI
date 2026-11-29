@@ -7,6 +7,7 @@ the per-class view next to it, with the same label handling as Accuracy.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from ...core.node_base import (
@@ -22,12 +23,20 @@ from ._labels import label_strings
 AVERAGES = ["macro", "micro", "weighted"]
 
 
-def _sort_key(label: str) -> tuple[int, Any]:
-    """Numeric labels in numeric order, then everything else as text."""
+def _sort_key(label: str) -> tuple[Any, ...]:
+    """Numeric labels in numeric order, then everything else as text.
+
+    The label itself breaks ties, so "1", "01" and "1.0" (distinct classes,
+    equal as numbers) always come out in the same order; "nan" and "inf"
+    sort as text, since NaN has no numeric order.
+    """
     try:
-        return (0, float(label))
+        value = float(label)
     except ValueError:
         return (1, label)
+    if not math.isfinite(value):
+        return (1, label)
+    return (0, value, label)
 
 
 class ClassificationMetricsNode(BaseNode):
