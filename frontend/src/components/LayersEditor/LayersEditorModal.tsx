@@ -149,6 +149,22 @@ const LAYER_DEFS: LayerDef[] = [
     type: 'AdaptiveAvgPool2d', category: 'Pooling',
     params: [p_int('output_size', 1, 'Output size')],
   },
+  {
+    type: 'AdaptiveMaxPool2d', category: 'Pooling',
+    params: [p_int('output_size', 1, 'Output size')],
+  },
+  {
+    type: 'MaxPool1d', category: 'Pooling',
+    params: [p_int('kernel_size', 2, 'Kernel size'), p_int('stride', 2, 'Stride'), p_int('padding', 0, 'Padding', 0)],
+  },
+  {
+    type: 'AvgPool1d', category: 'Pooling',
+    params: [p_int('kernel_size', 2, 'Kernel size'), p_int('stride', 2, 'Stride'), p_int('padding', 0, 'Padding', 0)],
+  },
+  {
+    type: 'AdaptiveAvgPool1d', category: 'Pooling',
+    params: [p_int('output_size', 1, 'Output size')],
+  },
   // Regularization
   {
     type: 'Dropout', category: 'Regularization',

@@ -240,6 +240,47 @@ const zhTW: NodeTranslations = {
       output_width: '目標輸出寬度',
     },
   },
+  AdaptiveMaxPool2d: {
+    description: '取每個通道在指定高與寬上的最大值',
+    details:
+      '底層是 nn.AdaptiveMaxPool2d，池化窗口由輸入尺寸反推，因此任何輸入都會得到 (N, C, output_height, ' +
+      'output_width)。預設的 1x1 會保留每個通道的最大值（全域最大池化）。',
+    params: {
+      output_height: '目標輸出高度',
+      output_width: '目標輸出寬度',
+    },
+  },
+  MaxPool1d: {
+    description: '沿長度軸取每個視窗裡的最大值',
+    details:
+      '底層是 nn.MaxPool1d。輸入是 (C, L) 或 (N, C, L)，輸出長度為 ' +
+      'floor((L + 2*padding - kernel_size) / stride) + 1。用預設值（kernel_size 2、stride 2）時長度減半。',
+    params: {
+      kernel_size: '最大池化視窗大小',
+      stride: '池化視窗步幅',
+      padding: '兩端的填充',
+    },
+  },
+  AvgPool1d: {
+    description: '沿長度軸取每個視窗的平均值',
+    details:
+      '底層是 nn.AvgPool1d。輸入是 (C, L) 或 (N, C, L)，輸出長度為 ' +
+      'floor((L + 2*padding - kernel_size) / stride) + 1。用預設值（kernel_size 2、stride 2）時長度減半。',
+    params: {
+      kernel_size: '池化視窗大小',
+      stride: '池化視窗步幅',
+      padding: '兩端的零填充',
+    },
+  },
+  AdaptiveAvgPool1d: {
+    description: '把每個通道平均縮到指定長度',
+    details:
+      '底層是 nn.AdaptiveAvgPool1d，池化窗口由輸入尺寸反推，因此任何 (N, C, L) 輸入都會得到 ' +
+      '(N, C, output_size)。預設的 1 會把每個通道壓成一個數字（全域平均池化）。',
+    params: {
+      output_size: '目標輸出長度',
+    },
+  },
 
   // ── Normalization ──
   LayerNorm: {

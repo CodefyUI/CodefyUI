@@ -67,7 +67,8 @@ const ORDERED_MERGE_TYPES = new Set(['Subtract', 'Concat', 'Stack']);
 const KNOWN_LAYER_TYPES = new Set([
   'Conv2d', 'Conv1d', 'ConvTranspose2d',
   'BatchNorm2d', 'BatchNorm1d', 'LayerNorm', 'GroupNorm', 'InstanceNorm2d',
-  'MaxPool2d', 'AvgPool2d', 'AdaptiveAvgPool2d',
+  'MaxPool2d', 'AvgPool2d', 'AdaptiveAvgPool2d', 'AdaptiveMaxPool2d',
+  'MaxPool1d', 'AvgPool1d', 'AdaptiveAvgPool1d',
   'Dropout', 'Dropout2d',
   'Linear', 'Embedding',
   'LSTM', 'GRU', 'RNN',
@@ -164,6 +165,8 @@ const LAYER_CATEGORIES: Record<string, LayerCategory> = {
   LayerNorm: 'Normalization', GroupNorm: 'Normalization',
   InstanceNorm2d: 'Normalization',
   MaxPool2d: 'Pooling', AvgPool2d: 'Pooling', AdaptiveAvgPool2d: 'Pooling',
+  AdaptiveMaxPool2d: 'Pooling', MaxPool1d: 'Pooling', AvgPool1d: 'Pooling',
+  AdaptiveAvgPool1d: 'Pooling',
   Dropout: 'Regularization', Dropout2d: 'Regularization',
   Linear: 'Linear', Embedding: 'Linear',
   LSTM: 'Recurrent', GRU: 'Recurrent', RNN: 'Recurrent',
@@ -358,7 +361,8 @@ function translateCanvasParams(
       out.normalized_shape = dims.length === 1 ? dims[0] : dims;
       return out;
     }
-    case 'AdaptiveAvgPool2d': {
+    case 'AdaptiveAvgPool2d':
+    case 'AdaptiveMaxPool2d': {
       // The canvas has output_height / output_width; the builder takes output_size.
       const h = Number(out.output_height ?? 1);
       const w = Number(out.output_width ?? 1);

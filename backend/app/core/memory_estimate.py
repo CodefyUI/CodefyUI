@@ -658,6 +658,7 @@ def _first_layers(spec: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
 _SEQUENCE_LAYERS = frozenset({
     "LSTM", "GRU", "RNN", "TransformerEncoder", "TransformerDecoder",
     "MultiHeadAttention", "PositionalEncoding", "Embedding", "Conv1d",
+    "MaxPool1d", "AvgPool1d", "AdaptiveAvgPool1d",
 })
 #: Layer types whose params say what input they take.
 _SHAPED_LAYERS = frozenset({
