@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import contextlib
 import copy
 import functools
@@ -2786,10 +2787,22 @@ _CONTAINER_RANK_STATUS: dict[int, str] = {
 #: thread is blocked. Short against "I pressed Stop", long against a spin.
 _ABANDON_POLL_S = 0.2
 
+#: Threads set aside for nodes that may be abandoned at Stop. They are NOT
+#: the event loop's default executor, which every other node runs on: an
+#: abandoned call keeps its thread until the library gives up, and with a
+#: shared pool enough Stops on hung downloads would leave no thread for any
+#: node at all, so every later run would wait forever. Here they can only
+#: use up their own pool, and once every thread in it is held by an
+#: abandoned call the next such node fails at once with
+#: :class:`AbandonedCallsBusy` instead of queueing behind them.
+ABANDONABLE_MAX_THREADS = 4
+
 #: Executor calls abandoned by a Stop and not yet returned. Process-wide;
-#: read by :func:`abandoned_node_calls` for logging and tests.
+#: read by :func:`abandoned_node_calls` for admission, the seeded-run
+#: notice and tests.
 _abandoned_lock = threading.Lock()
 _abandoned: set[str] = set()
+_abandonable_executor: concurrent.futures.ThreadPoolExecutor | None = None
 
 
 def abandoned_node_calls() -> int:
@@ -2798,10 +2811,39 @@ def abandoned_node_calls() -> int:
         return len(_abandoned)
 
 
+def _abandonable_pool() -> concurrent.futures.ThreadPoolExecutor:
+    global _abandonable_executor
+    with _abandoned_lock:
+        if _abandonable_executor is None:
+            _abandonable_executor = concurrent.futures.ThreadPoolExecutor(
+                max_workers=ABANDONABLE_MAX_THREADS,
+                thread_name_prefix="codefyui-abandonable")
+        return _abandonable_executor
+
+
+class AbandonedCallsBusy(RuntimeError):
+    """Every thread for abandonable nodes is held by a call a Stop left behind.
+
+    ``code`` and ``params`` follow the coded-refusal shape
+    (``run_service._CodedRefusal``) so a client can word it itself.
+    """
+
+    code = "background_calls_busy"
+
+    def __init__(self, running: int, limit: int) -> None:
+        super().__init__(
+            f"{running} dataset download(s) or preparation(s) stopped earlier "
+            f"are still running in the background and hold every thread set "
+            f"aside for them (limit {limit}). This node needs one of those "
+            "threads. Run again once they finish (a network call ends when "
+            "its library gives up), or restart the server to end them now.")
+        self.params = {"running": running, "limit": limit}
+
+
 async def _await_node_call(loop: asyncio.AbstractEventLoop, fn: Any,
                            context: ExecutionContext | None,
                            abandon_on_cancel: bool, node_id: str) -> Any:
-    """Run *fn* in the default executor; give up on it at Stop if allowed.
+    """Run *fn* in an executor; give up on it at Stop if allowed.
 
     A node whose class sets ``ABANDON_ON_CANCEL = True`` is one stuck in a
     single blocking call that never reads ``should_stop()`` and holds
@@ -2819,40 +2861,68 @@ async def _await_node_call(loop: asyncio.AbstractEventLoop, fn: Any,
     never written anywhere. What it can still hold is its own: memory, a
     socket, a partial file in the dataset cache (the libraries write to a
     temporary name and rename, so a half download is not read as whole),
-    and one default-executor thread. It does NOT hold the run's queue slot
-    or the seeded-run gate, which are released by the unwind. It can still
-    draw from the process-global RNGs if the library does, so a seeded run
-    that starts while it is alive is logged with a warning.
+    and one thread of the separate abandonable pool
+    (:data:`ABANDONABLE_MAX_THREADS`), never one of the default executor's.
+    It does NOT hold the run's queue slot or the seeded-run gate, which are
+    released by the unwind. It can still draw from the process-global RNGs
+    if the library does, so a seeded run that runs while one is alive is
+    told so in its own log (see ``execute_graph``).
+
+    Stop wins a tie. If the call finished in the same poll interval in
+    which the stop flag was set, its result (or its exception) is dropped
+    and ``CancellationError`` raised, as if it had not finished: the user
+    pressed Stop and the run is filed ``cancelled`` either way, and a
+    dataset call's real product (the files in the dataset cache) is on disk
+    regardless. Only an abandonable node is treated so; a cooperative node
+    returns what it has, flagged ``interrupted``.
 
     Every other node keeps the cooperative wait: a training loop polls the
     flag and writes an interrupt checkpoint on its way out, and abandoning
     it would lose that checkpoint.
     """
-    future = loop.run_in_executor(None, fn)
     if not abandon_on_cancel or context is None:
-        return await future
+        return await loop.run_in_executor(None, fn)
+    if context.cancelled:
+        raise CancellationError()
+    busy = abandoned_node_calls()
+    if busy >= ABANDONABLE_MAX_THREADS:
+        raise AbandonedCallsBusy(busy, ABANDONABLE_MAX_THREADS)
+    work = _abandonable_pool().submit(fn)
+    future = asyncio.wrap_future(work, loop=loop)
     while True:
         done, _pending = await asyncio.wait({future}, timeout=_ABANDON_POLL_S)
+        if not context.cancelled:
+            if done:
+                return future.result()
+            continue
         if done:
-            return future.result()
-        if context.cancelled:
-            token = f"{id(future)}:{node_id}"
-            with _abandoned_lock:
-                _abandoned.add(token)
-
-            def _drop_late_result(fut: Any, token: str = token) -> None:
-                with _abandoned_lock:
-                    _abandoned.discard(token)
-                if not fut.cancelled():
-                    fut.exception()  # retrieved so asyncio does not log it
-                logger.info("abandoned node %s returned after its run was "
-                            "cancelled; its result was dropped", node_id)
-
-            future.add_done_callback(_drop_late_result)
-            logger.warning(
-                "node %s did not return after Stop; the run is cancelled "
-                "and the call is left to finish in the background", node_id)
+            if not future.cancelled():
+                future.exception()  # retrieved and dropped: Stop wins a tie
             raise CancellationError()
+        # Late outcome copied onto the asyncio future: retrieve it so asyncio
+        # does not log "exception was never retrieved".
+        future.add_done_callback(
+            lambda fut: None if fut.cancelled() else fut.exception())
+        # A call still queued behind busy threads never starts at all, and
+        # holds nothing.
+        if work.cancel():
+            raise CancellationError()
+        token = f"{id(work)}:{node_id}"
+        with _abandoned_lock:
+            _abandoned.add(token)
+
+        def _drop_late_result(_work: Any, token: str = token) -> None:
+            # Runs in the worker thread when the call finally returns.
+            with _abandoned_lock:
+                _abandoned.discard(token)
+            logger.info("abandoned node %s returned after its run was "
+                        "cancelled; its result was dropped", node_id)
+
+        work.add_done_callback(_drop_late_result)
+        logger.warning(
+            "node %s did not return after Stop; the run is cancelled "
+            "and the call is left to finish in the background", node_id)
+        raise CancellationError()
 
 
 def aliases_by_target(
@@ -3388,6 +3458,35 @@ async def execute_graph(
                 await output_store.put(
                     run_id, alias_node, alias_port, CaptureAlias(node_id, port))
 
+    # Said at most once per run: see ``_note_unreproducible_seed``.
+    seed_notice_sent = False
+
+    def _note_unreproducible_seed() -> None:
+        """Tell a seeded run, in its own log, when its numbers may not repeat.
+
+        A dataset call a Stop abandoned (``_await_node_call``) runs on
+        outside every gate and may draw from the process-global RNGs while
+        this seeded run uses them. Waiting for it is not offered, because
+        it can be a download hanging for many minutes, which is what
+        abandoning it was for; so the run goes ahead and says so where the
+        user reads it (the Runs panel's warning line, kind
+        ``seed_not_guaranteed``), not only in the server log.
+        """
+        nonlocal seed_notice_sent
+        if seed_notice_sent or context is None:
+            return
+        busy = abandoned_node_calls()
+        if not busy:
+            return
+        seed_notice_sent = True
+        context.log_warning(
+            "seed_not_guaranteed",
+            f"{busy} dataset call(s) stopped in an earlier run were still "
+            "running in the background when this seeded run used its "
+            "random numbers. If one of them drew random numbers too, this "
+            "run's results may not repeat exactly with the same seed. Run "
+            "it again once they finish to be sure.")
+
     async def _execute_single_node(node_id: str) -> None:
         """Execute one node with cancellation, caching, and error recovery."""
         if context and context.cancelled:
@@ -3545,6 +3644,7 @@ async def execute_graph(
                     # rather than continuing the failed attempt's stream.
                     if context is not None and context.seed is not None:
                         _seed_node_rngs(context.derive_seed(node_id))
+                        _note_unreproducible_seed()
 
                     fn = functools.partial(
                         invoke_node,
