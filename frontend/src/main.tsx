@@ -4,6 +4,7 @@ import './App.css';
 import App from './App';
 import { getSessionToken } from './api/_auth';
 import { AppErrorBoundary } from './components/AppErrorBoundary/AppErrorBoundary';
+import { loadLocale, useI18n } from './i18n';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Root element not found');
@@ -21,10 +22,20 @@ getSessionToken().catch((err) => {
 
 // Outside everything App mounts, so a render error anywhere in the app leaves
 // the recovery screen (Reload, Download backup) instead of a blank page.
-createRoot(rootElement).render(
-  <StrictMode>
-    <AppErrorBoundary>
-      <App />
-    </AppErrorBoundary>
-  </StrictMode>
-);
+function render() {
+  createRoot(rootElement!).render(
+    <StrictMode>
+      <AppErrorBoundary>
+        <App />
+      </AppErrorBoundary>
+    </StrictMode>
+  );
+}
+
+// Only English ships in the entry chunk. A page that starts in another
+// language waits for that one chunk before the first render, so it never
+// paints English (or raw keys) and then flips. If the chunk cannot load, the
+// app still renders, in English.
+loadLocale(useI18n.getState().locale).catch((err) => {
+  console.error('[CodefyUI] Could not load the saved language, showing English:', err);
+}).finally(render);
