@@ -198,7 +198,9 @@ const zhTW: NodeTranslations = {
     description: '隨機把整個通道歸零，其餘按比例放大',
     details:
       '底層是 nn.Dropout2d（空間 Dropout）：(N, C, H, W) 或 (C, H, W) 輸入的每個通道以機率 p 整個歸零，' +
-      '留下的通道乘上 $1/(1-p)$。單獨當節點用時每次都以訓練模式重建；放進 SequentialModel 則跟隨模型的訓練／評估狀態。',
+      '留下的通道乘上 $1/(1-p)$。單獨當節點用時每次都以訓練模式重建；放進 SequentialModel 則跟隨模型的訓練／評估狀態。' +
+      '三維輸入的讀法也不同：這個節點把它當成一張 (C, H, W) 影像；SequentialModel 中的層收到的是批次，會讀成 (N, C, L)，' +
+      '對每個樣本的每個通道把長度 L 的那一列整列歸零（torch 會發出警告）。',
     params: {
       p: '通道被歸零的機率',
     },
@@ -369,7 +371,9 @@ const zhTW: NodeTranslations = {
     details:
       '底層是 nn.RMSNorm（torch 沒有時改用等價的模組）：在最後 normalized_shape 個維度上計算 ' +
       '$y = \\frac{x}{\\sqrt{\\mathrm{mean}(x^2) + \\epsilon}} \\gamma$。和 LayerNorm 不同，它不減平均也不加偏差，' +
-      'LLaMA 類的 Transformer 使用它。normalized_shape 以逗號分隔整數，例如 512 或 64,32。',
+      'LLaMA 類的 Transformer 使用它。normalized_shape 以逗號分隔整數，例如 512 或 64,32。' +
+      '這個節點的 eps 預設為 1e-6；層編輯器的 RMSNorm 沒有 eps 欄位，使用 nn.RMSNorm 的預設值，也就是 float32 的機器精度（約 1.2e-7）。' +
+      '把這個節點匯入編輯器時會保留它的 eps。',
     params: {
       normalized_shape: '要正規化的維度形狀（逗號分隔整數）',
       eps: '數值穩定性的 Epsilon',
