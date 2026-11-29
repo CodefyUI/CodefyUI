@@ -702,17 +702,44 @@ def _worker_override_key(entry: str, key: str) -> str | None:
     return None
 
 
-class RunSubmitError(ValueError):
+class _CodedRefusal:
+    """A refusal's stable ``code`` and the ``params`` its sentence names.
+
+    The English text stays the exception's message, for the API, the CLI
+    and older clients; the editor words a code it knows in its user's
+    language (``frontend/src/utils/runReasons.ts`` ``runRefusalText``). A
+    refusal without a code has ``code`` None and is shown as written.
+    """
+
+    code: str | None
+    params: dict[str, Any]
+
+    def __init__(self, message: str, *, code: str | None = None,
+                 **params: Any) -> None:
+        super().__init__(message)
+        self.code = code
+        self.params = params
+
+
+class RunSubmitError(_CodedRefusal, ValueError):
     """Malformed submit envelope or options. REST maps this to 400."""
 
 
-class RunServiceUnavailable(RuntimeError):
+class RunServiceUnavailable(_CodedRefusal, RuntimeError):
     """The service cannot take work right now. REST maps this to 503.
 
     Distinct from a bare ``RuntimeError`` on purpose: "the server is
     shutting down, retry" and "something inside broke" are different answers
     and must not share a status code.
     """
+
+
+def refusal_fields(exc: BaseException) -> dict[str, Any]:
+    """``{code, params}`` of a coded refusal, for a frame; ``{}`` without one."""
+    code = getattr(exc, "code", None)
+    if not code:
+        return {}
+    return {"code": code, "params": dict(getattr(exc, "params", None) or {})}
 
 
 class SubmitResult(NamedTuple):
@@ -1285,7 +1312,7 @@ def normalize_graph(raw: Any) -> dict[str, Any]:
     if not isinstance(nodes, list):
         raise RunSubmitError("graph.nodes must be a list")
     if not nodes:
-        raise RunSubmitError("graph.nodes is empty")
+        raise RunSubmitError("graph.nodes is empty", code="graph_empty")
     if not isinstance(edges, list):
         raise RunSubmitError("graph.edges must be a list")
     if not isinstance(presets, list):
@@ -2268,7 +2295,8 @@ class RunService:
         changes the data roots under a run between its checks and its row.
         """
         if self._switch_closed is not None:
-            raise RunServiceUnavailable(self._switch_closed)
+            raise RunServiceUnavailable(self._switch_closed,
+                                        code="project_switching")
         self._submits_in_flight += 1
         try:
             return await self._submit(graph, **kwargs)
@@ -2419,7 +2447,8 @@ class RunService:
             # await. A submit parked in that window would otherwise join a
             # queue that has already been drained and wait for a pump that
             # will never run again.
-            raise RunServiceUnavailable(SHUTDOWN_AFTER_PERSIST)
+            raise RunServiceUnavailable(SHUTDOWN_AFTER_PERSIST,
+                                        code="server_shutting_down")
         # After the shutdown re-check, before the run can possibly be
         # promoted: the next three statements do not await, and ``_pump`` is
         # what starts a run, so the vault is populated by the time anything
@@ -2467,9 +2496,11 @@ class RunService:
         it is.
         """
         if self._shutting_down:
-            raise RunServiceUnavailable("run service is shutting down")
+            raise RunServiceUnavailable("run service is shutting down",
+                                        code="server_shutting_down")
         if self._switch_closed is not None:
-            raise RunServiceUnavailable(self._switch_closed)
+            raise RunServiceUnavailable(self._switch_closed,
+                                        code="project_switching")
         normalized_graph = normalize_graph(graph)
         normalized_options = normalize_options(
             apply_graph_settings(normalized_graph, options))
@@ -3078,15 +3109,19 @@ class RunService:
         if self._interactive_inflight >= cap:
             raise RunServiceUnavailable(
                 f"{self._interactive_inflight} interactive run(s) already in "
-                f"flight (limit {cap}); wait for one to finish or raise "
-                "CODEFYUI_RUN_INTERACTIVE_MAX_CONCURRENT")
+                f"flight (limit {cap}). Wait for one to finish, or stop one, "
+                "then run again. Whoever runs the server can raise the limit "
+                "with CODEFYUI_RUN_INTERACTIVE_MAX_CONCURRENT.",
+                code="run_limit_reached",
+                running=self._interactive_inflight, limit=cap)
         key = self._session_key(session)
         if key is not None and key in self._interactive_sessions:
             busy = self._interactive_sessions[key]
             raise RunServiceUnavailable(
                 "this editor session already has a run in flight"
                 + (f" ({busy})" if busy else "")
-                + "; two runs cannot share one session's cache and weights")
+                + "; two runs cannot share one session's cache and weights",
+                code="session_busy", run=busy or None)
         self._interactive_inflight += 1
         if key is not None:
             # Empty string until ``_start`` knows the id: the KEY is what
@@ -3524,7 +3559,8 @@ class RunService:
         recovery, exactly like a cancelled submit.
         """
         if self._shutting_down:
-            raise RunServiceUnavailable(SHUTDOWN_AFTER_PERSIST)
+            raise RunServiceUnavailable(SHUTDOWN_AFTER_PERSIST,
+                                        code="server_shutting_down")
         # Where it executes: the first device of its placement (#772) --
         # for a run placed in this process by ``LocalScheduler`` that is its
         # queue key, as it always was -- else (the interactive lane) the
