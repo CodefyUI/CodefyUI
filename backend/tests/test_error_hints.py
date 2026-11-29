@@ -307,7 +307,9 @@ async def test_engine_attaches_hint_to_the_node_error_payload():
         )
     finally:
         registry._nodes.pop(_LinearLike.NODE_NAME, None)
-    assert captured["error"].startswith("mat1 and mat2 shapes cannot be multiplied")
+    # Not startswith: newer torch names the kernel first
+    # ("addmm: mat1 and mat2 shapes cannot be multiplied ...").
+    assert "mat1 and mat2 shapes cannot be multiplied" in captured["error"]
     assert captured["error_type"] == "RuntimeError"
     # Not a node called "Linear", so the generic matmul explanation.
     assert captured["hint"]["id"] == "matmul_shape"
