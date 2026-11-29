@@ -11,10 +11,10 @@ const zhTW: NodeTranslations = {
 
   // ── Classical (sklearn) ──
   Accuracy: {
-    description: '比對預測標籤與真實標籤，輸出正確率、答對數與總數',
+    description: '比對預測標籤與真實標籤，輸出準確率、答對數與總數',
     details:
-      '正確率是答對數除以總數，範圍在 [0, 1]。標籤會轉成字串比對，所以 0 和 \'0\' 算相同；兩份清單長度必須一致，兩邊都空的時候回傳 0。' +
-      '正確率也會記錄為 run metric accuracy，讓 sweep 可以依此排序。',
+      '準確率是答對數除以總數，範圍在 [0, 1]。標籤會轉成字串比對，所以 0 和 \'0\' 算相同；兩份清單長度必須一致，兩邊都空的時候回傳 0。' +
+      '準確率也會記錄為執行指標 accuracy，讓參數掃描可以依此排序。',
   },
   RegressionMetrics: {
     description: '比對預測值與真實值，輸出 MSE、MAE 與 R²',
@@ -22,16 +22,16 @@ const zhTW: NodeTranslations = {
       'MSE 是均方誤差，MAE 是平均絕對誤差，R² 是 1 - SS_res / SS_tot，其中 SS_tot 是目標值相對其平均的離散程度：' +
       '1 代表完全擬合，0 代表和直接預測平均值一樣，低於 0 則更差。[N] 與 [N, 1] 逐元素比較。' +
       '有多個輸出時（預測值與目標值都是相同形狀的 [N, T]），R² 會逐欄計算後取平均，讓尺度不同的輸出權重相同；MSE 與 MAE 則對所有數值取平均。' +
-      '某一欄的目標值全部相同時 R² 為 NaN。三個數值也會記錄為 run metric mse、mae 與 r2，讓 sweep 可以依此排序。',
+      '某一欄的目標值全部相同時 R² 為 NaN。三個數值也會記錄為執行指標 mse、mae 與 r2，讓參數掃描可以依此排序。',
   },
   ClassificationMetrics: {
     description: '計算精確率、召回率、F1 與混淆矩陣',
     details:
       '數值與 sklearn.metrics 的 precision_recall_fscore_support 和 confusion_matrix 相同，直接計算。標籤和 Accuracy ' +
       '一樣轉成字串比對，類別是兩份清單中出現過的所有標籤，依排序排列。average 決定逐類分數如何合併：macro（各類別單純平均）、' +
-      'weighted（依各類別真實數量加權平均）或 micro（由合併後的計數算出；單一標籤資料時等於正確率）。從未被預測的類別精確率為 0，' +
-      '同 sklearn 的 zero_division=0。confusion_matrix 是 [C, C] 張量：列是真實類別，行是預測類別。precision、recall 與 f1 ' +
-      '也會記錄為 run metric。',
+      'weighted（依各類別真實數量加權平均）或 micro（由合併後的計數算出；單一標籤資料時等於準確率）。從未被預測的類別精確率為 0，' +
+      '同 sklearn 的 zero_division=0。confusion_matrix 是 [C, C] 張量：列是真實類別，欄是預測類別。precision、recall 與 f1 ' +
+      '也會記錄為執行指標。',
     params: {
       average: '逐類分數合併成一個數值的方式',
     },
@@ -90,7 +90,7 @@ const zhTW: NodeTranslations = {
       '機率與最後的訓練損失。介面與線性分類器相同，換成這個節點不必重接線路。',
     params: {
       hidden_sizes: '逗號分隔的隱藏層大小。「16,16」代表兩層、每層 16 個神經元。',
-      activation: '隱藏層激活函數。「identity」會讓整個網路退化成線性 — 用來示範為什麼需要非線性激活。',
+      activation: '隱藏層活化函數。「identity」會讓整個網路退化成線性，用來示範為什麼需要非線性活化。',
       max_iter: '最大訓練迭代次數（在整個資料集上跑幾輪）。',
       learning_rate_init: 'Adam 的初始學習率。',
       seed: '可重現用的隨機種子。',
@@ -145,7 +145,7 @@ const zhTW: NodeTranslations = {
       padding: '兩側的零填充',
       dilation: '卷積核元素之間的間距（1 = 一般卷積）',
       groups:
-        '把通道分成這麼多個獨立的組。in_channels 與 out_channels 都必須能被它整除；groups = in_channels 就是 depthwise 卷積。',
+        '把通道分成這麼多個獨立的組。in_channels 與 out_channels 都必須能被它整除；groups = in_channels 就是逐通道（depthwise）卷積。',
       bias: '每個輸出通道加上可學習的偏差。後面緊接 BatchNorm 時通常關掉。',
     },
   },
@@ -154,12 +154,12 @@ const zhTW: NodeTranslations = {
     details:
       '沒有可學參數，也沒有隨機初始化。內建預設為 EdgeDetection3x3、Sharpen3x3、VerticalEdge3x3；把 ' +
       'preset 設成 Custom 就能自填 NxN 矩陣，元素數量必須剛好是 kernel_size × kernel_size。' +
-      '同一個卷積核以分組卷積（也就是 depthwise 卷積）逐通道套用，通道數不變。' +
+      '同一個卷積核以分組卷積（也就是逐通道（depthwise）卷積）逐通道套用，通道數不變。' +
       '整數或布林輸入會先轉成 float32，輸出也是 float32。',
     params: {
-      preset: '內建的 3×3 kernel，或選 Custom 自己寫一個矩陣。',
-      kernel_size: 'NxN kernel 的邊長 N（只有 Custom 會用到）。',
-      weights: '自訂的 kernel 矩陣（NxN）；格子大小跟著 kernel_size 走。',
+      preset: '內建的 3×3 卷積核，或選 Custom 自己寫一個矩陣。',
+      kernel_size: 'NxN 卷積核的邊長 N（只有 Custom 會用到）。',
+      weights: '自訂的卷積核矩陣（NxN）；格子大小跟著 kernel_size 走。',
       stride: '卷積步幅',
       padding: '空間維度兩側的零填充',
     },
@@ -202,7 +202,7 @@ const zhTW: NodeTranslations = {
       'hardsigmoid、relu6、logsigmoid、tanhshrink。形狀不變。softmax 與 log_softmax 沿 dim 正規化' +
       '（預設最後一個維度）；prelu 每次執行都會新建一個未訓練的斜率 0.25；hardtanh 截到 [-1, 1]。',
     params: {
-      function: '要套用的激活函數',
+      function: '要套用的活化函數',
       dim: 'softmax / log_softmax：總和為一的維度（-1 = 最後一維）',
     },
   },
@@ -343,7 +343,7 @@ const zhTW: NodeTranslations = {
       '\\gamma + \\beta$。normalized_shape 以逗號分隔整數，例如 512 或 64,32，必須與輸入最後幾個維度相符。',
     params: {
       normalized_shape: '要正規化的維度形狀（逗號分隔整數）',
-      eps: '數值穩定性的 Epsilon',
+      eps: '加在分母上、維持數值穩定的小常數 epsilon',
     },
   },
   GroupNorm: {
@@ -371,7 +371,7 @@ const zhTW: NodeTranslations = {
     details:
       '底層是 nn.BatchNorm1d。輸入為 (N, C) 或 (N, C, L)，num_features 必須等於 C；(N, C, ' +
       'H, W) 的影像張量請改用 BatchNorm2d。正規化後會再做一次可學的縮放與平移。統計量一律取自這次' +
-      '執行的批次（不保留 running 平均），所以每個特徵至少要有兩個值。',
+      '執行的批次（不保留移動平均），所以每個特徵至少要有兩個值。',
     params: {
       num_features: '要正規化的特徵數',
     },
@@ -387,7 +387,7 @@ const zhTW: NodeTranslations = {
     params: {
       input_size: '每個時間步的輸入向量維度。',
       hidden_size: '隱藏狀態的維度。',
-      nonlinearity: '套用在遞迴輸出上的激活函式。',
+      nonlinearity: '套用在遞迴輸出上的活化函式。',
       seed: 'W_ih / W_hh / 偏置初始化的隨機種子。',
     },
   },
@@ -466,10 +466,10 @@ const zhTW: NodeTranslations = {
       '都採用這個路由結構。',
     params: {
       num_experts: '專家 FFN 的數量。',
-      top_k: '每個 token 路由到的專家數（會 clamp 在 num_experts 內）。',
-      hidden_dim: 'Token 的隱藏維度 H。',
+      top_k: '每個 token 路由到的專家數（上限為 num_experts）。',
+      hidden_dim: '每個 token 的隱藏維度 H。',
       expert_hidden_dim: '每個專家 FFN 內部的寬度。',
-      seed: '初始化的隨機種子，確保可重現。',
+      seed: '初始化的隨機種子，固定後結果可重現。',
     },
   },
 
@@ -526,7 +526,7 @@ const zhTW: NodeTranslations = {
     params: {
       input_dim: '隱藏狀態的維度 H。',
       hidden_dim: 'MLP 中間層的寬度。',
-      seed: '初始化的隨機種子，確保可重現。',
+      seed: '初始化的隨機種子，固定後結果可重現。',
     },
   },
   GridWorldEnv: {
@@ -538,7 +538,7 @@ const zhTW: NodeTranslations = {
     params: {
       size: '格子邊長。4 就是課本畫的 4×4。',
       traps: "陷阱格，寫成 '列,行'，多個用 ';' 分隔（例如 '1,1; 2,3'）。留空表示沒有陷阱。",
-      step_reward: '沒有結束回合的那一步給多少獎勵。0 讓獎勵保持稀疏 — 整個回合只在最後結算。',
+      step_reward: '沒有結束回合的那一步給多少獎勵。0 讓獎勵保持稀疏，整個回合只在最後結算。',
       goal_reward: '走到終點的獎勵（回合結束）。',
       trap_reward: '踩到陷阱的獎勵（回合結束）。',
       max_steps: '步數上限。走滿就結束回合，算沒走到終點。',
@@ -547,38 +547,38 @@ const zhTW: NodeTranslations = {
   PolicyRollout: {
     description: '讓策略跑 N 個回合，輸出狀態、動作與獎勵',
     details:
-      '動作是從 softmax(logits / temperature) 抽樣而來，所以同一顆策略跑兩次不會一樣；seed 固定整批。' +
+      '動作是從 softmax(logits / temperature) 抽樣而來，所以同一個策略跑兩次不會一樣；seed 固定整批。' +
       '另外會輸出 logits、抽樣當下記錄的 log_probs（PPO 的 log_probs_old）、每回合的回報、長度與 ' +
       'episode_ids，以及文字報告和第一個回合的逐步表格。env 只需要提供 reset() 與 step(action)：' +
       'GridWorldEnv 的，或 EnvWrapper 產生的 Gymnasium 環境（觀測會轉成浮點張量，terminated 或 ' +
-      'truncated 時回合結束）。成功率與平均回合回報也會記錄為 run metric：success_rate 與 mean_return，' +
-      '讓 sweep 可以依此排序。env 若不回報回合結果（Gymnasium 環境沒有終點），就沒有成功率：' +
+      'truncated 時回合結束）。成功率與平均回合回報也會記錄為執行指標：success_rate 與 mean_return，' +
+      '讓參數掃描可以依此排序。env 若不回報回合結果（Gymnasium 環境沒有終點），就沒有成功率：' +
       '該輸出為空、報告會註明，只記錄 mean_return。',
     params: {
       episodes: '要走幾個回合。設成 1 看單一軌跡；設成 K 就是 GRPO 的一組樣本。',
       temperature: '抽樣溫度。低 = 偏向利用（每次都挑機率最高的動作）、高 = 偏向探索。',
-      seed: '抽樣的隨機種子，確保可重現。',
+      seed: '抽樣的隨機種子，固定後結果可重現。',
     },
   },
   RLTrainingLoop: {
-    description: '訓練智能體：REINFORCE、DQN、PPO',
+    description: '訓練代理人：REINFORCE、DQN、PPO',
     details:
       '反覆執行「在環境中行動、更新網路」共 episodes 個回合，或在最近 20 個回合的平均回報達到 target_return 時提早結束。' +
-      'REINFORCE 每個回合做一次策略梯度更新；DQN 每走一步就從 replay buffer 抽樣更新一次，並使用 target network；' +
+      'REINFORCE 每個回合做一次策略梯度更新；DQN 每走一步就從經驗回放緩衝區抽樣更新一次，並使用目標網路；' +
       'PPO 每收集 steps_per_update 步，就以 GAE 優勢最佳化 clipped objective。REINFORCE 與 DQN 需要每個動作輸出一個分數的模型' +
       '（DQN 或 SequentialModel）；PPO 需要回傳 (policy, value) 的 actor-critic，例如 PPO 節點的模型。env 可用 GridWorldEnv，' +
       '或 EnvWrapper 產生、動作空間為離散的 Gymnasium 環境。所有隨機性都來自 seed，所以相同權重重跑會得到相同結果。' +
       '一次只走一步的小型策略網路通常在 cpu 上最快。' +
-      '訓練時即時更新 loss 曲線，mean_return（達標後再加上 solved_at_episode）會記錄為 run metric，讓 sweep 可以依此排序。',
+      '訓練時即時更新損失曲線，mean_return（達標後再加上 solved_at_episode）會記錄為執行指標，讓參數掃描可以依此排序。',
     inputs: {
-      model: '智能體。REINFORCE 與 DQN 用每個動作的 Q 值或 logits；PPO 用 (policy, value)。',
+      model: '代理人。REINFORCE 與 DQN 用每個動作的 Q 值或 logits；PPO 用 (policy, value)。',
       env: 'GridWorldEnv 或 EnvWrapper 產生的環境（離散動作）。',
-      optimizer: '最佳化模型參數的 optimizer（使用它的學習率）。',
+      optimizer: '最佳化模型參數的最佳化器（使用它的學習率）。',
     },
     outputs: {
       model: '訓練後的模型。',
       episode_returns: '[episodes] 每個回合未折扣的總回報。',
-      losses: '每次更新一個 loss：REINFORCE 每次策略梯度更新、DQN 每個梯度步、PPO 每次 rollout（其 minibatch 的平均）。',
+      losses: '每次更新一個損失：REINFORCE 每次策略梯度更新、DQN 每個梯度步、PPO 每次 rollout（其 minibatch 的平均）。',
       metrics:
         'Dict：episodes、env_steps、updates、mean_return_last_20、best_return、solved_at_episode（未達標為 None）、wall_time。',
       report: '這次訓練的簡短摘要。',
@@ -601,16 +601,16 @@ const zhTW: NodeTranslations = {
       minibatch_size: '每個 PPO 梯度步使用的步數。',
       clip_eps: 'ratio 的裁剪範圍 ε。',
       gae_lambda: 'GAE 的 λ：1 是 Monte Carlo 回報，0 是一步 TD。',
-      value_coef: 'value loss 的權重。',
+      value_coef: '價值損失的權重。',
       entropy_coef: 'entropy 獎勵的權重，讓策略持續探索。',
-      replay_size: 'replay buffer 的容量（轉移筆數）。',
+      replay_size: '經驗回放緩衝區的容量（轉移筆數）。',
       batch_size: '每個梯度步使用的轉移筆數。',
       epsilon_start: '第一個回合的探索率。',
       epsilon_end: '衰減結束後的探索率。',
       epsilon_decay_episodes: 'epsilon 在這麼多個回合內線性降到 epsilon_end。',
-      target_update_every: '每 N 個環境步把模型複製到 target network。',
+      target_update_every: '每 N 個環境步把模型複製到目標網路。',
       learning_starts: '第一次更新前要先收集多少環境步的經驗。',
-      double_dqn: '用模型挑下一個動作，再用 target network 評分（Double DQN）。',
+      double_dqn: '用模型挑下一個動作，再用目標網路評分（Double DQN）。',
     },
   },
   Discount: {
@@ -619,7 +619,7 @@ const zhTW: NodeTranslations = {
       '由後往前摺疊，所以每一步只算一次。獎勵只落在第 T 步時，G_0 = γ^(T-1)。接上 episode_ids 就會在回合邊界重新起算，' +
       '沒接時整個張量當成一個回合。',
     params: {
-      gamma: '折扣因子。1 = 完全不折扣；越小則越晚拿到的獎勵越不值錢，智能體也就越偏好快點達成目標。',
+      gamma: '折扣因子。1 = 完全不折扣；越小則越晚拿到的獎勵越不值錢，代理人也就越偏好快點達成目標。',
     },
   },
   PPOClipObjective: {
@@ -654,7 +654,7 @@ const zhTW: NodeTranslations = {
       feature_dim: '一個回答的特徵維度。',
       signal_dims: '有幾個維度承載真實品質。越多越分散，也就越難贏過那條捷徑。',
       shortcut_strength: '捷徑維度在訓練集裡有多響亮。設 0 等於整條拿掉，也就是對照組（保留集準確率會維持在高點）。',
-      seed: '資料生成的隨機種子，確保可重現。',
+      seed: '資料生成的隨機種子，固定後結果可重現。',
     },
   },
   BradleyTerryLoss: {
@@ -669,12 +669,12 @@ const zhTW: NodeTranslations = {
     details:
       '以 Bradley-Terry 目標訓練一個兩層 MLP，每個 epoch 記錄損失與兩個準確率。兩個準確率之間的落差就是獎勵作弊：' +
       '模型可以在訓練過的那批資料上拿到滿分 1.000，學到的卻是捷徑而不是偏好。保留集輸入是選填的，沒接時保留集的數字是 NaN。' +
-      '每個 epoch 也會記錄為 run metric：train_loss、train_accuracy，接了保留集時還有 holdout_accuracy，讓 sweep 可以依此排序。',
+      '每個 epoch 也會記錄為執行指標：train_loss、train_accuracy，接了保留集時還有 holdout_accuracy，讓參數掃描可以依此排序。',
     params: {
       epochs: '在偏好對上跑幾輪。夠把訓練集完全學起來即可。',
       hidden_dim: '獎勵頭中間層的寬度。',
       lr: '學習率。',
-      seed: '訓練的隨機種子，確保可重現。',
+      seed: '訓練的隨機種子，固定後結果可重現。',
     },
   },
 
@@ -722,7 +722,7 @@ const zhTW: NodeTranslations = {
     params: {
       kind: 'circles 同心圓（線性不可分）；moons 雙交錯半月；blobs 等向高斯群聚（線性可分）；classification 通用 sklearn make_classification。',
       n_samples: '要生成的樣本總數。',
-      noise: 'circles/moons：加在點上的高斯噪聲標準差。blobs：群集的分散程度（cluster_std = 5 × noise，至少 0.1）。classification：隨機翻轉標籤的比例（sklearn 的 flip_y）。',
+      noise: 'circles/moons：加在點上的高斯雜訊標準差。blobs：群集的分散程度（cluster_std = 5 × noise，至少 0.1）。classification：隨機翻轉標籤的比例（sklearn 的 flip_y）。',
       factor: 'circles 內外圈半徑比，介於 0 與 1 之間。其他 kind 會忽略。',
       centers: 'blob 群聚的中心數（只在 kind=blobs 時使用）。',
       seed: '可重現用的隨機種子。',
@@ -738,7 +738,7 @@ const zhTW: NodeTranslations = {
       kind: 'recall_first 答案在第 1 個位置（依賴距離 = seq_len）；recall_last 答案在最後一個位置（依賴距離 = 1）。',
       seq_len: '每條序列的長度 T。調大就是把依賴距離拉遠。',
       n_samples: '要生成幾筆序列。太少模型會直接背下來，建議上萬筆。',
-      n_classes: '答案有幾種（也就是類別數）。亂猜的準確率是 1/n_classes、亂猜的 loss 是 ln(n_classes)。',
+      n_classes: '答案有幾種（也就是類別數）。亂猜的準確率是 1/n_classes、亂猜的損失是 ln(n_classes)。',
       n_distractors: '干擾 Token 有幾種。它們不帶任何資訊，只負責把答案和輸出隔開。',
       seed: '可重現用的隨機種子。訓練集與測試集請用不同的 seed。',
     },
@@ -768,8 +768,8 @@ const zhTW: NodeTranslations = {
       'kaggle.json。類別資料夾不在下載內容的根目錄時，用 subdir 指到真正的起點。' +
       '資料夾裡只有分割資料夾（train、val、test）時會停止執行並要求設定 subdir，否則這些分割會被當成類別。',
     params: {
-      dataset_slug: 'Kaggle dataset 的 owner/slug（例：puneet6060/intel-image-classification）',
-      subdir: '下載後資料夾內，包含 class 子資料夾的相對路徑',
+      dataset_slug: 'Kaggle 資料集的 owner/slug（例：puneet6060/intel-image-classification）',
+      subdir: '下載後資料夾內，包含類別子資料夾的相對路徑',
       cache_dir: '覆寫 kagglehub 快取位置（空=用預設）',
     },
   },
@@ -794,7 +794,7 @@ const zhTW: NodeTranslations = {
       '自己就能接變換鏈。接在 DatasetSplit 的輸出上時，流程只套用在那一份切分。' +
       'SyntheticShapes 與 SyntheticSegmentation 會忽略裝上去的流程，執行紀錄會提示這一點。',
     params: {
-      resize: '調整大小維度（0 表示不調整）。接上變換鏈時會被忽略。',
+      resize: '縮放後正方形的邊長（0 表示不縮放）。接上變換鏈時會被忽略。',
       normalize: '套用正規化（mean=0.5, std=0.5）。接上變換鏈時會被忽略；資料集統計值的預設組合在 NormalizeTransform。',
       to_tensor: '將 PIL 影像轉為張量。接上變換鏈時會被忽略。',
     },
@@ -1007,11 +1007,11 @@ const zhTW: NodeTranslations = {
       names: '逗號分隔的列名稱，每個名稱選出所有帶有該標籤的列。設定時優先於 `indices`，且需要連上 `labels` 輸入。',
     },
     inputs: {
-      tensor: '輸入的 2D tensor [rows, cols]。',
-      labels: '可選的列標籤清單——用 `names` 選列時需要連上。',
+      tensor: '輸入的 2D 張量 [rows, cols]。',
+      labels: '可選的列標籤清單，用 `names` 選列時需要連上。',
     },
     outputs: {
-      tensor: 'shape [len(selected_rows), cols] 的 tensor。',
+      tensor: '形狀為 [len(selected_rows), cols] 的張量。',
     },
   },
   SyntheticSegmentation: {
@@ -1053,7 +1053,7 @@ const zhTW: NodeTranslations = {
       'Adam 家族，amsgrad 只有 Adam 與 AdamW）；weight_decay 設成非 0 卻選了沒有這個參數的演算法（如 ' +
       'Rprop）會直接失敗，而不是悄悄忽略。不提供 LBFGS：它需要一個重新計算損失的 closure，TrainingLoop 的 step 不會傳入。',
     params: {
-      type: '優化器演算法',
+      type: '最佳化器演算法',
       lr: '學習率',
       weight_decay: '權重衰減（L2 懲罰）',
       momentum: '動量係數（0 = 單純的梯度下降）',
@@ -1096,18 +1096,18 @@ const zhTW: NodeTranslations = {
       device: '此節點的裝置。auto 跟隨這次執行的裝置。送到 worker 且拿到多個裝置的執行，會依列出的順序把它們看成 cuda:0..N-1，所以可以用這個位置把節點固定在其中任一個。',
       early_stopping_patience: '監控的指標未改善 N 個 epoch 後停止（0 = 停用）',
       monitor: '早停監控的指標。val_loss：越低越好（預設）。val_accuracy：越高越好，僅在使用分類損失函數（CrossEntropyLoss/NLLLoss，或單一輸出模型搭配 BCEWithLogitsLoss）且有接上 val_dataloader 時才會記錄；兩者缺一就會退回 val_loss 並記錄警告，而不是去監控一個從未被算出來的數值。',
-      checkpoint_every: '每 N 個完整 epoch 存一次檢查點，讓伺服器當機時最多只損失 N 個 epoch，而不是整次執行。與 CheckpointSaver 互相獨立，恢復方式也相同：把 CheckpointLoader.epoch 接到 start_epoch。每個檢查點大小大約是模型加上優化器狀態（常常是模型本身的好幾倍），而且是在訓練執行緒上同步寫入；大模型搭配偏低的 N、跑很長的訓練，執行完之前可能會用掉好幾 GB 磁碟空間，因為執行中的任務目前沒有機制限制這件事（0 = 停用）',
+      checkpoint_every: '每 N 個完整 epoch 存一次檢查點，讓伺服器當機時最多只損失 N 個 epoch，而不是整次執行。與 CheckpointSaver 互相獨立，恢復方式也相同：把 CheckpointLoader.epoch 接到 start_epoch。每個檢查點大小大約是模型加上最佳化器狀態（常常是模型本身的好幾倍），而且是在訓練執行緒上同步寫入；大模型搭配偏低的 N、跑很長的訓練，執行完之前可能會用掉好幾 GB 磁碟空間，因為執行中的任務目前沒有機制限制這件事（0 = 停用）',
       grad_clip_norm: '最大梯度範數裁剪（0 = 停用）',
       batch_metrics: '同時把每一批的損失記錄成 train_loss_batch 這條序列（預設關閉：每批一列資料量相當可觀）',
-      precision: '混合精度。bf16 在 Ampere 以後的顯卡上可以把 activation 記憶體用量大約減半，其他都不用改；fp16 則是給更舊的顯卡用的，會額外搭配 loss scaler。val_accuracy 會用跟這個相同的精度計算（不會強制轉成 fp32），才能跟 val_loss 維持可比較性——但精度較低的 logit 在接近平手時可能讓 argmax 換邊，讓量出來的準確率有些微變動。裝置做不到的話會自動退回 fp32 並記錄下來。',
-      accumulate_steps: '累積這麼多批之後才做一次優化器更新，同時把每一批的損失除以同一個數字。batch_size 8 搭配 4，梯度會等同於 batch_size 32，但記憶體裡同時只放 8 筆（1 = 關閉）。',
-      max_steps: '總共跑滿這麼多次優化器更新後就停止，不論 epochs 設定為何。算的是優化器更新次數而不是批次數，所以不管 accumulate_steps 設多少意思都一樣（0 = 不限制）',
+      precision: '混合精度。bf16 在 Ampere 以後的顯卡上可以把活化值的記憶體用量大約減半，其他都不用改；fp16 則是給更舊的顯卡用的，會額外搭配損失縮放器。val_accuracy 會用跟這個相同的精度計算（不會強制轉成 fp32），才能跟 val_loss 維持可比較性，但精度較低的 logit 在接近平手時可能讓 argmax 換邊，讓量出來的準確率有些微變動。裝置做不到的話會自動退回 fp32 並記錄下來。',
+      accumulate_steps: '累積這麼多批之後才做一次最佳化器更新，同時把每一批的損失除以同一個數字。batch_size 8 搭配 4，梯度會等同於 batch_size 32，但記憶體裡同時只放 8 筆（1 = 關閉）。',
+      max_steps: '總共跑滿這麼多次最佳化器更新後就停止，不論 epochs 設定為何。算的是最佳化器更新次數而不是批次數，所以不管 accumulate_steps 設多少意思都一樣（0 = 不限制）',
       log_interval: '開啟批次指標時，每 N 批記錄一次。長時間執行時調高可以讓圖表稀疏一點。',
-      scheduler_step: '學習率排程器何時前進（#297）。epoch 是歷史行為；optimizer_step 會在每次優化器更新後走一步 — 以步數計價的排程（warmup_cosine、total_steps = max_steps 的 OneCycleLR）在步數預算的執行裡需要這個模式。ReduceLROnPlateau 由指標驅動，兩種模式下都維持每 epoch 一步。這個設定同時決定 LRScheduler 節點上每一個長度（T_max、total_steps、step_size）的單位是什麼，以及排程長度提醒是拿哪一把尺去量：epoch 模式量的是 epoch 數，optimizer_step 模式量的是這次執行的優化器步數預算（#308）。',
-      log_grad_norm: '每 log_interval 個優化器步記錄一次裁剪前的全域梯度範數（grad_norm 序列；設定 grad_clip_norm 時另記 grad_norm_clipped）— loss 突波與穩定性鑑識的原料（#298）。',
-      log_update_ratio: '每 log_interval 個優化器步記錄 ||lr×grad|| / ||weights||（全域近似）為 update_ratio 序列 — 學習率健康度的經典訊號，約 1e-3 是常見的健康量級（#298）。',
-      val_every_steps: '每 N 個優化器步在接入的 val_dataloader 上做一次訓練中途驗證，記錄 val_loss_step 序列（0 = 關閉）。epochs=1 + max_steps 的跑法裡，這是取得驗證「曲線」而非單一終點的唯一方式（#298）。',
-      checkpoint_every_steps: '每 N 個優化器步存一個週期檢查點（0 = 關閉）。步數里程碑快照是研究能力湧現的原料；單 epoch 的跑法裡每 epoch 檢查點永遠不會觸發（#298）。每個檔案存的是已完成的 epoch 數，從它續訓會重跑存檔當下那個 epoch。檔案大小警告同 checkpoint_every。',
+      scheduler_step: '學習率排程器何時前進（#297）。epoch 是歷史行為；optimizer_step 會在每次最佳化器更新後走一步，以步數計價的排程（warmup_cosine、total_steps = max_steps 的 OneCycleLR）在步數預算的執行裡需要這個模式。ReduceLROnPlateau 由指標驅動，兩種模式下都維持每 epoch 一步。這個設定同時決定 LRScheduler 節點上每一個長度（T_max、total_steps、step_size）的單位是什麼，以及排程長度提醒是拿哪一把尺去量：epoch 模式量的是 epoch 數，optimizer_step 模式量的是這次執行的最佳化器步數預算（#308）。',
+      log_grad_norm: '每 log_interval 個最佳化器步記錄一次裁剪前的全域梯度範數（grad_norm 序列；設定 grad_clip_norm 時另記 grad_norm_clipped）— 損失突波與穩定性鑑識的原料（#298）。',
+      log_update_ratio: '每 log_interval 個最佳化器步記錄 ||lr×grad|| / ||weights||（全域近似）為 update_ratio 序列，學習率健康度的經典訊號，約 1e-3 是常見的健康量級（#298）。',
+      val_every_steps: '每 N 個最佳化器步在接入的 val_dataloader 上做一次訓練中途驗證，記錄 val_loss_step 序列（0 = 關閉）。epochs=1 + max_steps 的跑法裡，這是取得驗證「曲線」而非單一終點的唯一方式（#298）。',
+      checkpoint_every_steps: '每 N 個最佳化器步存一個週期檢查點（0 = 關閉）。步數里程碑快照是研究能力湧現的原料；單 epoch 的跑法裡每 epoch 檢查點永遠不會觸發（#298）。每個檔案存的是已完成的 epoch 數，從它續訓會重跑存檔當下那個 epoch。檔案大小警告同 checkpoint_every。',
       deterministic: '要求 PyTorch 使用決定性的運算核心。沒有決定性實作的運算會發出警告，而不會讓執行失敗。',
       tensorboard: '同時把指標寫成 TensorBoard 事件檔，放在這次執行專屬的資料夾裡。用 `tensorboard --logdir <路徑>` 開啟；該路徑會列在這次執行的產出檔案中。',
       strategy:
@@ -1115,10 +1115,10 @@ const zhTW: NodeTranslations = {
     },
     outputs: {
       optimizer:
-        '這次執行實際用來訓練的優化器。接到 CheckpointSaver.optimizer，存檔來源就是畫面上看得到的連線（#148）：輸入的優化器可用時就是同一個物件，' +
+        '這次執行實際用來訓練的最佳化器。接到 CheckpointSaver.optimizer，存檔來源就是畫面上看得到的連線（#148）：輸入的最佳化器可用時就是同一個物件，' +
         '參數對不上模型時則是重新建立的那一個；這種情況下從 Optimizer 節點接到 CheckpointSaver 會存到從未訓練過的狀態。' +
-        '早停還原最佳權重之後，優化器狀態仍是最後一個 epoch 的。',
-      grad_norms: '這次呼叫每一個優化器步裁剪前的全域梯度範數，一步一個值（不受 log_interval 稀疏化影響）。log_grad_norm 關閉時為空張量。',
+        '早停還原最佳權重之後，最佳化器狀態仍是最後一個 epoch 的。',
+      grad_norms: '這次呼叫每一個最佳化器步裁剪前的全域梯度範數，一步一個值（不受 log_interval 稀疏化影響）。log_grad_norm 關閉時為空張量。',
     },
   },
   EvaluateModel: {
@@ -1130,7 +1130,7 @@ const zhTW: NodeTranslations = {
     params: {
       batch_size: '評估時每批跑幾筆（不影響結果，只影響速度/記憶體）。',
       device: '此節點的裝置。auto 跟隨這次執行的裝置。送到 worker 且拿到多個裝置的執行，會依列出的順序把它們看成 cuda:0..N-1，所以可以用這個位置把節點固定在其中任一個。',
-      precision: '前向傳播用的混合精度。bf16 在 Ampere 以後的顯卡上可以把 activation 記憶體用量大約減半，其他都不用改；fp16 則是給更舊的顯卡用的。不論選哪一種，參數都維持 fp32；但降精度的前向傳播仍可能讓量出來的準確率有些微變動（精度較低的 logit 在接近平手時可能讓 argmax 換邊），所以要回報的準確率應該用 fp32 這個數字。裝置做不到的話會自動退回 fp32 並記錄下來。',
+      precision: '前向傳播用的混合精度。bf16 在 Ampere 以後的顯卡上可以把活化值的記憶體用量大約減半，其他都不用改；fp16 則是給更舊的顯卡用的。不論選哪一種，參數都維持 fp32；但降精度的前向傳播仍可能讓量出來的準確率有些微變動（精度較低的 logit 在接近平手時可能讓 argmax 換邊），所以要回報的準確率應該用 fp32 這個數字。裝置做不到的話會自動退回 fp32 並記錄下來。',
       step: 'eval_accuracy 這個指標記錄時使用的 step 值。同一張圖裡有多個 EvaluateModel 節點時（例如微調前後的比較），需要各自設定不同的 step，否則會在圖表上互相覆蓋。',
     },
   },
@@ -1159,18 +1159,18 @@ const zhTW: NodeTranslations = {
       '共 12 種排程，含 torch.optim.lr_scheduler 的 StepLR、MultiStepLR、ExponentialLR、' +
       'CosineAnnealingLR、CosineAnnealingWarmRestarts、ReduceLROnPlateau、OneCycleLR、LinearLR、' +
       'PolynomialLR，以及用 SequentialLR 組成的 warmup 系列。step_size、T_max、total_steps 的單位由 TrainingLoop 的 ' +
-      'scheduler_step 決定：預設是輪數，另一種是優化器步數。長度大於整段訓練時排程跑不完。',
+      'scheduler_step 決定：預設是輪數，另一種是最佳化器步數。長度大於整段訓練時排程跑不完。',
     params: {
       type: '排程器類型',
       step_size:
-        'StepLR：每隔多久降一次學習率。MultiStepLR（milestones 留空時）：在此值的 1、2、3、4 倍處各降一次。單位跟著 TrainingLoop.scheduler_step 走（#308）：預設的 epoch 模式算的是 epoch（不是 batch），optimizer_step 模式算的是優化器步數。兩種模式下都必須小於整次執行在該單位下的長度，否則第一次下降永遠不會發生，整次執行都在同一個學習率上跑。',
+        'StepLR：每隔多久降一次學習率。MultiStepLR（milestones 留空時）：在此值的 1、2、3、4 倍處各降一次。單位跟著 TrainingLoop.scheduler_step 走（#308）：預設的 epoch 模式算的是 epoch（不是 batch），optimizer_step 模式算的是最佳化器步數。兩種模式下都必須小於整次執行在該單位下的長度，否則第一次下降永遠不會發生，整次執行都在同一個學習率上跑。',
       gamma:
         'StepLR、MultiStepLR、ExponentialLR 的衰減因子；ReduceLROnPlateau 也拿它當 factor。',
       T_max:
-        'CosineAnnealingLR：一個 cosine 週期的長度。單位跟著 TrainingLoop.scheduler_step 走（#308）：預設的 epoch 模式單位是 epoch，要設成和 TrainingLoop.epochs 一樣；optimizer_step 模式單位是優化器步數，要改成設成整次執行的步數預算（有設 max_steps 就是它，否則是 epochs × 每個 epoch 的批次數 ÷ accumulate_steps）。兩種模式下設小了會讓週期提早結束、cosine 曲線再往上翻，執行的尾段學習率反而是升的；設大了則是只走到曲線中途、結束時學習率還很高。兩者通常會少掉幾個百分點的準確率，而且畫面上完全看不出來是排程造成的。這裡刻意不強制：截斷的排程本來就是合理選擇。CosineAnnealingWarmRestarts 會把這個值當成 T_0（第一次重啟前的週期長度），那種情況下設成和整次執行的長度一樣反而永遠不會重啟。',
+        'CosineAnnealingLR：一個餘弦週期的長度。單位跟著 TrainingLoop.scheduler_step 走（#308）：預設的 epoch 模式單位是 epoch，要設成和 TrainingLoop.epochs 一樣；optimizer_step 模式單位是最佳化器步數，要改成設成整次執行的步數預算（有設 max_steps 就是它，否則是 epochs × 每個 epoch 的批次數 ÷ accumulate_steps）。兩種模式下設小了會讓週期提早結束、餘弦曲線再往上翻，執行的尾段學習率反而是升的；設大了則是只走到曲線中途、結束時學習率還很高。兩者通常會少掉幾個百分點的準確率，而且畫面上完全看不出來是排程造成的。這裡刻意不強制：截斷的排程本來就是合理選擇。CosineAnnealingWarmRestarts 會把這個值當成 T_0（第一次重啟前的週期長度），那種情況下設成和整次執行的長度一樣反而永遠不會重啟。',
       milestones:
         'MultiStepLR：以逗號分隔的降速點，例如 "30, 80"，單位與 step_size 相同。留空則沿用舊規則：step_size 的 1、2、3、4 倍。',
-      eta_min: 'CosineAnnealingLR / CosineAnnealingWarmRestarts：cosine 曲線降到的最低學習率。',
+      eta_min: 'CosineAnnealingLR / CosineAnnealingWarmRestarts：餘弦曲線降到的最低學習率。',
       T_mult: 'CosineAnnealingWarmRestarts：每次重啟後的週期是前一個的幾倍長。1 表示每個週期都是 T_max。',
       mode:
         'ReduceLROnPlateau：監看的指標應該下降還是上升。min 跟著驗證損失（沒有接 val_dataloader 時改看訓練損失）；max 跟著 val_accuracy，需要接 val_dataloader 並使用分類損失。',
@@ -1181,13 +1181,13 @@ const zhTW: NodeTranslations = {
       pct_start: 'OneCycleLR：整個週期中把學習率升到 max_lr 所佔的比例，之後開始退火。',
       total_iters:
         'LinearLR / PolynomialLR：學習率到達最終值所需的排程器步數，之後維持不變。單位與 step_size 相同（TrainingLoop.scheduler_step）。',
-      start_factor: 'LinearLR：起始學習率佔優化器學習率的比例（須大於 0）。小於 end_factor 即為暖身。',
-      end_factor: 'LinearLR：最終學習率佔優化器學習率的比例。',
+      start_factor: 'LinearLR：起始學習率佔最佳化器學習率的比例（須大於 0）。小於 end_factor 即為暖身。',
+      end_factor: 'LinearLR：最終學習率佔最佳化器學習率的比例。',
       power: 'PolynomialLR：衰減曲線的指數；1 表示在 total_iters 內直線降到 0。',
       total_steps:
         'OneCycleLR：整個 one-cycle 排程的長度；warmup 家族也用這個值當總長（暖身斜坡 + 衰減）。單位跟著 TrainingLoop.scheduler_step 走（#308）：預設的 epoch 模式是 epoch 數，要填 TrainingLoop.epochs，不是 batch 數（OneCycleLR 官方文件講的 step 是 batch）；optimizer_step 模式下它就是那個步數，要填整次執行的步數預算：有設 max_steps 就是它，否則是 epochs × 每個 epoch 的批次數 ÷ accumulate_steps。預設值 1000 遠大於一般的 epoch 數，在 epoch 模式照著不改就只會走到週期的開頭：學習率稍微升上去，然後從來不會退火下來。',
       warmup_steps:
-        'warmup_cosine / warmup_linear / constant_with_warmup：先以線性斜坡從 ~0 升到優化器學習率的步數，之後才進入衰減段。以「排程器步」計價 — 搭配 TrainingLoop 的 scheduler_step=optimizer_step 並把 total_steps 設成該跑的 max_steps，「暖身 100 步再在 1500 步內退火」才是字面意思（#297）。預設的 scheduler_step=epoch 模式下一個排程器步就是一個 epoch，所以預設的 100 在只跑 5 個 epoch 的執行裡斜坡根本爬不完，整次執行都不會用到你設定的學習率（#308）。',
+        'warmup_cosine / warmup_linear / constant_with_warmup：先以線性斜坡從 ~0 升到最佳化器學習率的步數，之後才進入衰減段。以「排程器步」計價，搭配 TrainingLoop 的 scheduler_step=optimizer_step 並把 total_steps 設成該跑的 max_steps，「暖身 100 步再在 1500 步內退火」才是字面意思（#297）。預設的 scheduler_step=epoch 模式下一個排程器步就是一個 epoch，所以預設的 100 在只跑 5 個 epoch 的執行裡斜坡根本爬不完，整次執行都不會用到你設定的學習率（#308）。',
     },
   },
 
@@ -1289,13 +1289,13 @@ const zhTW: NodeTranslations = {
     params: {
       path: '權重檔案路徑（.pt、.pth 或 .safetensors）',
       load_mode:
-        '載入模式：state_dict（需要模型輸入）或 full_model 完整模型。full_model 會重建存檔中的模組本身，並且在 torch 的受限解序列化器下讀取，因此只接受由標準 torch.nn 層與 CodefyUI 自己的層組成的模型，其餘一律拒絕 —— 包含來自自訂節點或外掛的類別，以及除了 transformer 層會存下的那兩個 torch 啟動函式以外的任何函式',
+        '載入模式：state_dict（需要模型輸入）或 full_model 完整模型。full_model 會重建存檔中的模組本身，並且在 torch 的受限解序列化器下讀取，因此只接受由標準 torch.nn 層與 CodefyUI 自己的層組成的模型，其餘一律拒絕 ， 包含來自自訂節點或外掛的類別，以及除了 transformer 層會存下的那兩個 torch 啟動函式以外的任何函式',
       device: '此節點的裝置。auto 跟隨這次執行的裝置。送到 worker 且拿到多個裝置的執行，會依列出的順序把它們看成 cuda:0..N-1，所以可以用這個位置把節點固定在其中任一個。',
       strict: '是否嚴格要求 state_dict 中的鍵值匹配（僅 state_dict 模式）',
     },
   },
   CheckpointSaver: {
-    description: '存下模型、優化器、epoch 與損失歷史',
+    description: '存下模型、最佳化器、epoch 與損失歷史',
     details: '學習率排程與 fp16 損失縮放狀態在對應輸入有接線時也會一併存入。相對路徑會寫到 models 目錄，CheckpointLoader 讀的是同一種格式。',
     params: {
       path: '輸出檢查點檔案路徑',
@@ -1303,7 +1303,7 @@ const zhTW: NodeTranslations = {
     },
   },
   CheckpointLoader: {
-    description: '還原模型與優化器，輸出存檔時的 epoch',
+    description: '還原模型與最佳化器，輸出存檔時的 epoch',
     details:
       'epoch 輸出接到 TrainingLoop.start_epoch，損失歷史與 fp16 損失縮放狀態也會一併輸出。只有 ' +
       'lr_scheduler 接上 LRScheduler 時才會還原排程位置；沒接就丟棄並提示，改由 TrainingLoop 重放 ' +
