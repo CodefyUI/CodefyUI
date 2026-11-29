@@ -12,11 +12,11 @@ on:
       - '.github/workflows/docs-deploy.yml'
   workflow_dispatch:
 
-# Least-privilege token plus the permissions the Pages deployment needs.
+# Least-privilege token. The write permissions the Pages deployment needs
+# sit on the deploy job alone, so the build job, which runs third-party
+# install scripts (pnpm install), cannot mint an OIDC token or deploy.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Allow only one concurrent Pages deployment; let an in-flight run finish.
 concurrency:
@@ -28,6 +28,9 @@ jobs:
     name: Build (Docusaurus)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read   # actions/configure-pages reads the Pages site settings
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -62,6 +65,9 @@ jobs:
     name: Deploy to GitHub Pages
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
