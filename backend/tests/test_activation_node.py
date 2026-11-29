@@ -93,3 +93,68 @@ def test_preserves_shape():
     x = torch.randn(2, 3, 4)
     res = _run(x, function="relu")
     assert res["tensor"].shape == x.shape
+
+
+# ── round 7: the eight added functions and softmax's dim ─────────────────
+
+_ADDED = {
+    "log_softmax": lambda x: torch.nn.functional.log_softmax(x, dim=-1),
+    "softplus": torch.nn.functional.softplus,
+    "softsign": torch.nn.functional.softsign,
+    "hardtanh": torch.nn.functional.hardtanh,
+    "hardsigmoid": torch.nn.functional.hardsigmoid,
+    "relu6": torch.nn.functional.relu6,
+    "logsigmoid": torch.nn.functional.logsigmoid,
+    "tanhshrink": torch.nn.functional.tanhshrink,
+}
+
+
+@pytest.mark.parametrize("function", sorted(_ADDED))
+@pytest.mark.parametrize("shape", [(7,), (2, 3, 5)])
+def test_added_function_matches_torch(function, shape):
+    torch.manual_seed(0)
+    x = torch.randn(*shape) * 4
+    out = ActivationNode().execute({"tensor": x}, {"function": function})["tensor"]
+    assert out.shape == x.shape
+    assert torch.allclose(out, _ADDED[function](x))
+
+
+@pytest.mark.parametrize("function", sorted(_ADDED))
+def test_added_function_passes_gradients(function):
+    torch.manual_seed(1)
+    x = (torch.randn(4, 3) * 2).requires_grad_()
+    ActivationNode().execute({"tensor": x}, {"function": function})["tensor"].sum().backward()
+    assert x.grad is not None and torch.isfinite(x.grad).all()
+
+
+def test_every_option_is_implemented():
+    options = [p for p in ActivationNode.define_params() if p.name == "function"][0].options
+    x = torch.randn(2, 3)
+    for function in options:
+        ActivationNode().execute({"tensor": x}, {"function": function})
+
+
+@pytest.mark.parametrize("function", ["softmax", "log_softmax"])
+def test_softmax_dim_is_applied(function):
+    torch.manual_seed(2)
+    x = torch.randn(2, 3, 4)
+    out = ActivationNode().execute({"tensor": x}, {"function": function, "dim": 1})["tensor"]
+    ref = getattr(torch.nn.functional, function)(x, dim=1)
+    assert torch.allclose(out, ref)
+
+
+def test_softmax_default_dim_is_still_the_last():
+    x = torch.randn(3, 4)
+    out = ActivationNode().execute({"tensor": x}, {"function": "softmax"})["tensor"]
+    assert torch.allclose(out.sum(dim=-1), torch.ones(3))
+
+
+def test_softmax_dim_out_of_range_names_the_param():
+    with pytest.raises(ValueError, match="Activation dim: 5"):
+        ActivationNode().execute({"tensor": torch.randn(2, 3)}, {"function": "softmax", "dim": 5})
+
+
+def test_a_hidden_dim_leftover_does_not_break_relu():
+    x = torch.randn(2, 3)
+    out = ActivationNode().execute({"tensor": x}, {"function": "relu", "dim": 99})["tensor"]
+    assert torch.equal(out, torch.relu(x))

@@ -185,10 +185,13 @@ const zhTW: NodeTranslations = {
   Activation: {
     description: '套用選定的非線性函數，形狀不變',
     details:
-      '共十二種函數：relu、leaky_relu、elu、gelu、silu、mish、selu、prelu、sigmoid、tanh、' +
-      'hardswish、softmax。softmax 在最後一個維度上正規化；prelu 每次執行都會新建一個未訓練的斜率 0.25。',
+      '共二十種函數，各對應同名的 torch.nn.functional 呼叫：relu、leaky_relu、elu、gelu、silu、mish、' +
+      'selu、prelu、sigmoid、tanh、hardswish、softmax、log_softmax、softplus、softsign、hardtanh、' +
+      'hardsigmoid、relu6、logsigmoid、tanhshrink。形狀不變。softmax 與 log_softmax 沿 dim 正規化' +
+      '（預設最後一個維度）；prelu 每次執行都會新建一個未訓練的斜率 0.25；hardtanh 截到 [-1, 1]。',
     params: {
       function: '要套用的激活函數',
+      dim: 'softmax / log_softmax：總和為一的維度（-1 = 最後一維）',
     },
   },
   Conv1d: {
