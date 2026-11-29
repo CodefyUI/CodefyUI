@@ -242,19 +242,30 @@ const GuideTourSlot = lazyModal(
 );
 
 /**
- * Warm the HTTP cache with every lazy dialog once the editor is idle. A
- * failure is ignored here: the dialog's own import retries when it opens.
+ * Warm the HTTP cache with every lazy dialog a few seconds after the editor
+ * has painted, in idle time, so the prefetch never competes with the first
+ * load (an idle callback alone fires while the page still waits on its first
+ * API calls). A failure is ignored here: the dialog's own import retries
+ * when it opens.
  */
+const PREFETCH_DELAY_MS = 3000;
+
 function prefetchLazyModals(): () => void {
+  let idle: number | undefined;
   const run = () => {
     for (const load of [...lazyModalLoaders, ...panelLoaders]) load().catch(() => {});
   };
-  if (typeof window.requestIdleCallback === 'function') {
-    const handle = window.requestIdleCallback(run, { timeout: 5000 });
-    return () => window.cancelIdleCallback(handle);
-  }
-  const handle = window.setTimeout(run, 2000);
-  return () => window.clearTimeout(handle);
+  const timer = window.setTimeout(() => {
+    if (typeof window.requestIdleCallback === 'function') {
+      idle = window.requestIdleCallback(run, { timeout: 5000 });
+    } else {
+      run();
+    }
+  }, PREFETCH_DELAY_MS);
+  return () => {
+    window.clearTimeout(timer);
+    if (idle !== undefined) window.cancelIdleCallback(idle);
+  };
 }
 
 /**
