@@ -20,7 +20,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from ..config import settings
-from ..core.data_paths import resolve_under
+from ..core.data_paths import lookup_exists, resolve_under
 from ..core.transfer import is_incoming
 
 logger = logging.getLogger(__name__)
@@ -38,6 +38,11 @@ _MEDIA_TYPES = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
 }
+
+
+#: Served inline, so the type declared must be the type the browser uses:
+#: a node can write any bytes under a ``.png`` name.
+_INLINE_HEADERS = {"X-Content-Type-Options": "nosniff"}
 
 
 def _safe_path(base_dir: Path, filename: str) -> Path:
@@ -59,8 +64,14 @@ async def list_media_files():
 
     files = []
     for f in sorted(media_dir.rglob("*")):
+        # A symlink that leads out of the folder is listed by nothing: the
+        # serve route refuses it, and its size is a fact about a file
+        # outside.
         if f.is_file() and f.suffix.lower() in _MEDIA_TYPES \
-                and not is_incoming(f):
+                and not is_incoming(f) \
+                and (not f.is_symlink()
+                     or resolve_under(media_dir, f.relative_to(media_dir)
+                                      .as_posix()) is not None):
             files.append({
                 "filename": f.relative_to(media_dir).as_posix(),
                 "size": f.stat().st_size,
@@ -74,7 +85,10 @@ async def serve_media_file(filename: str):
     media_dir = settings.MEDIA_DIR
     filepath = _safe_path(media_dir, filename)
 
-    if not filepath.exists():
+    # lookup_exists, not exists(): a name longer than the volume holds
+    # raised ENAMETOOLONG on Python 3.10-3.12 and answered 500. A transfer's
+    # temporary file is not there yet, as the listing already says.
+    if not lookup_exists(filepath) or is_incoming(filepath):
         raise HTTPException(status_code=404, detail=f"File not found: {filename}")
     if not filepath.is_file():
         raise HTTPException(status_code=400, detail="Not a file")
@@ -82,4 +96,5 @@ async def serve_media_file(filename: str):
     if media_type is None:
         raise HTTPException(status_code=400, detail="Not a playable media file")
 
-    return FileResponse(path=filepath, media_type=media_type)
+    return FileResponse(path=filepath, media_type=media_type,
+                        headers=_INLINE_HEADERS)
