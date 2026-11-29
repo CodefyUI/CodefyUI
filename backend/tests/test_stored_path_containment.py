@@ -1,5 +1,16 @@
-"""A path a worker recorded never names a file outside this server's data
+"""A path a worker recorded never SPELLS a file outside this server's data
 folders, whatever OS the server runs on (round 7, sec-files).
+
+The containment here is lexical: no climbing part, no drive, no stream, no
+NUL. It does not resolve links, so a link already inside a data folder can
+still lead out; the consumers that act on the result resolve first
+(``checkpoints.owned_checkpoint_path`` before a retention delete,
+``tensorboard.owned_logdir`` before a logdir delete), and the artifact
+download route serves only what ``key_path`` names (r7 xreview finding 16:
+not resolved there; see the xfix-http report). Windows device names
+(``CON``, ``NUL.txt``) also pass these checks: ``is_file`` is False for a
+device, so the download route answers 400, and the delete guard's name
+pattern never matches one.
 
 ``core.mounts.translate`` (a ``mount`` row) and ``core.transfer.key_location``
 (a ``transfer`` row, and the artifact download route through

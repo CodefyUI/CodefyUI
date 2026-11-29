@@ -2,8 +2,8 @@
 
 ``GET /api/examples/list`` and ``/tags`` used to read and parse every
 ``graph.json`` on every request. They now keep the last parse of each tree
-keyed by the tree's signature (every ``graph.json`` with its inode, size and
-mtime). These tests pin the invalidation: an edit, an addition, a removal,
+keyed by the tree's signature (every ``graph.json`` with its inode, size,
+mtime and ctime). These tests pin the invalidation: an edit, an addition, a removal,
 an atomic replace and a different tree (another project, another pack) all
 show up on the next request, and a caller mutating what it got back does not
 change what the next caller gets.
@@ -123,3 +123,37 @@ async def test_routes_reflect_an_edit_between_requests(test_client, examples_roo
     tags = await test_client.get("/api/examples/tags")
     assert tags.status_code == 200
     assert {t["id"]: t["count"] for t in tags.json()["main_tags"]}.get("other", 0) >= 2
+
+
+def test_a_same_size_rewrite_with_its_mtime_put_back_is_seen(examples_root):
+    """r7 xreview 18: a rewrite to the same size whose mtime is restored (a
+    sync tool, ``touch -r``) left inode, size and mtime as they were, and
+    the cache kept serving the old graph. Setting the mtime moves the
+    ctime, which the signature now carries (POSIX only: on Windows st_ctime
+    is the creation time)."""
+    if os.name == "nt":
+        pytest.skip("st_ctime is the creation time on Windows")
+    path = _write(examples_root, "A/One", "One")
+    st = path.stat()
+    assert _builtin(examples_root)["A/One"]["name"] == "One"
+    path.write_text(path.read_text(encoding="utf-8").replace("One", "Two"),
+                    encoding="utf-8")
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+    after = path.stat()
+    assert (after.st_size, after.st_mtime_ns) == (st.st_size, st.st_mtime_ns)
+    assert _builtin(examples_root)["A/One"]["name"] == "Two"
+
+
+def test_a_graph_linked_from_outside_the_tree_is_not_listed(tmp_path, examples_root):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "graph.json").write_text('{"name": "Secret name"}', encoding="utf-8")
+    _write(examples_root, "A/One", "One")
+    try:
+        (examples_root / "A" / "Leak").symlink_to(outside, target_is_directory=True)
+        (examples_root / "A" / "File").mkdir()
+        (examples_root / "A" / "File" / "graph.json").symlink_to(outside / "graph.json")
+    except (OSError, NotImplementedError):
+        pytest.skip("this platform cannot create symlinks here")
+    listed = _builtin(examples_root)
+    assert set(listed) == {"A/One"}

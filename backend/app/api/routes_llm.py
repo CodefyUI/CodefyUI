@@ -18,7 +18,11 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from ..core.llm_proxy import anthropic, codex, codex_auth, codex_models, openai_like
-from ..core.llm_proxy._common import MAX_MODELS_BODY_BYTES, read_capped
+from ..core.llm_proxy._common import (
+    MAX_MODELS_BODY_BYTES,
+    MODELS_BODY_DEADLINE_S,
+    read_capped,
+)
 from ..core.llm_proxy.events import error_event, sse_format
 from ..core.llm_proxy.schema import ChatRequest, Provider
 
@@ -127,7 +131,8 @@ async def list_models(req: ModelsRequest) -> dict:
     else:
         url, auth_kind = _MODEL_ENDPOINTS[req.provider]
 
-    headers = {}
+    # Only encodings the capped read can inflate within its cap.
+    headers = {"accept-encoding": "gzip, deflate"}
     if req.api_key:
         if auth_kind == "bearer":
             headers["authorization"] = f"Bearer {req.api_key}"
@@ -144,7 +149,8 @@ async def list_models(req: ModelsRequest) -> dict:
                                  follow_redirects=False) as resp:
             if resp.status_code != 200:
                 raise HTTPException(502, f"upstream {resp.status_code} from {req.provider}")
-            raw, more = await read_capped(resp, MAX_MODELS_BODY_BYTES)
+            raw, more = await read_capped(resp, MAX_MODELS_BODY_BYTES,
+                                           deadline=MODELS_BODY_DEADLINE_S)
         if more:
             raise HTTPException(
                 502, f"the model list from {req.provider} is too large "
@@ -156,7 +162,11 @@ async def list_models(req: ModelsRequest) -> dict:
         data = parsed.get("data", []) if isinstance(parsed, dict) else []
         if not isinstance(data, list):
             data = []
-        models = sorted({m.get("id", "") for m in data if isinstance(m, dict)} - {""})
+        # Only non-empty string ids: ``{"id": []}`` raised (unhashable),
+        # ``null`` beside a string raised in the sort, and ``5`` went to
+        # the frontend as a number.
+        models = sorted({m["id"] for m in data if isinstance(m, dict)
+                         and isinstance(m.get("id"), str) and m["id"]})
         return {
             "models": [{"id": m} for m in models],
             "capabilities": _model_capabilities(req.provider),
