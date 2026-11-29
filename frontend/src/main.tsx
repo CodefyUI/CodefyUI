@@ -35,7 +35,10 @@ function render() {
 // Only English ships in the entry chunk. A page that starts in another
 // language waits for that one chunk before the first render, so it never
 // paints English (or raw keys) and then flips. If the chunk cannot load, the
-// app still renders, in English.
+// app still renders, in English, and says so: the active locale (and with it
+// `<html lang>`) becomes English, while the saved choice stays for the next
+// load to try again.
 loadLocale(useI18n.getState().locale).catch((err) => {
   console.error('[CodefyUI] Could not load the saved language, showing English:', err);
+  useI18n.setState({ locale: 'en' });
 }).finally(render);
