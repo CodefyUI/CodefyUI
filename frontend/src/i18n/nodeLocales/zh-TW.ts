@@ -2311,7 +2311,7 @@ const zhTW: NodeTranslations = {
   },
   Compare: {
     description: '逐元素比較（==、>、<……），得到布林遮罩',
-    details: '包裝 torch.eq、torch.ne、torch.gt、torch.ge、torch.lt 或 torch.le。有接 tensor_b 時以它為右側（形狀依 torch 規則廣播），否則用 value 參數這一個數字。輸出一定是廣播後形狀的布林張量，可接到 Where、MaskedFill 或 Any/All。不可微分。',
+    details: '包裝 torch.eq、torch.ne、torch.gt、torch.ge、torch.lt 或 torch.le。有接 tensor_b 時以它為右側（形狀依 torch 規則廣播），否則用 value 參數這一個數字；與整數張量比較時會精確比較（單用 torch 會把大整數捨入成 float32）。輸出一定是廣播後形狀的布林張量，可接到 Where、MaskedFill 或 Any/All。不可微分。',
     params: {
       op: 'eq ==、ne !=、gt >、ge >=、lt <、le <=',
       value: '沒有接 tensor_b 時使用的右側數值',

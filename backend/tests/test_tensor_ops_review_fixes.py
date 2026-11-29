@@ -228,3 +228,36 @@ def test_unflatten_refuses_a_scalar_with_a_message():
 
     with pytest.raises(ValueError, match="scalar"):
         UnflattenNode().execute({"tensor": torch.tensor(3.0)}, {"dim": 0, "sizes": "1"})
+
+
+# ── Compare: the value param against an integer tensor is exact ──────
+
+
+def _compare(a, op, value):
+    from app.nodes.tensor_ops.compare_node import CompareNode
+
+    return CompareNode().execute({"tensor_a": a}, {"op": op, "value": value})["tensor"].tolist()
+
+
+def test_compare_value_agrees_with_tensor_b_for_large_integers():
+    from app.nodes.tensor_ops.compare_node import CompareNode
+
+    x = torch.tensor([16777217], dtype=torch.int64)
+    via_tensor = CompareNode().execute({"tensor_a": x, "tensor_b": torch.tensor([16777216])}, {"op": "eq"})["tensor"]
+    assert via_tensor.tolist() == [False]
+    assert _compare(x, "eq", 16777216) == [False]
+    assert _compare(x, "eq", 16777216.0) == [False]
+    assert _compare(x, "gt", 16777216.5) == [True]
+    assert _compare(torch.tensor([2**62 + 1]), "eq", 2**62) == [False]
+
+
+@pytest.mark.parametrize("op", ["eq", "ne", "gt", "ge", "lt", "le"])
+@pytest.mark.parametrize("value", [2.5, -2.5, 3.0, 300, -1, 1e30, float("inf"), float("-inf"), float("nan")])
+@pytest.mark.parametrize("dtype", [torch.int64, torch.uint8, torch.int8])
+def test_compare_integer_tensor_with_a_number_matches_exact_python(op, value, dtype):
+    values = [0, 1, 2, 3, 100, 127] if dtype != torch.uint8 else [0, 1, 2, 3, 100, 255]
+    if dtype.is_signed:
+        values += [-3, -128]
+    py = {"eq": lambda x: x == value, "ne": lambda x: x != value, "gt": lambda x: x > value,
+          "ge": lambda x: x >= value, "lt": lambda x: x < value, "le": lambda x: x <= value}[op]
+    assert _compare(torch.tensor(values, dtype=dtype), op, value) == [py(v) for v in values]
