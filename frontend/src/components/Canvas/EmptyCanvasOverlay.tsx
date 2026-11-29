@@ -5,6 +5,7 @@ import { useTabStore } from '../../store/tabStore';
 import { useUIStore } from '../../store/uiStore';
 import type { ExampleSummary } from '../../api/rest';
 import { ExampleBrowser } from '../shared/ExampleBrowser';
+import { useLearnStore } from '../Learn/learnStore';
 import { useScrollEdges } from '../shared/useScrollEdges';
 import styles from './EmptyCanvasOverlay.module.css';
 
@@ -84,6 +85,18 @@ export function EmptyCanvasOverlay({ onDragOver, onDrop, onDismiss }: EmptyCanva
             title={t('gallery.open.title')}
           >
             {t('gallery.browse')}
+          </button>
+          {/* Learning Paths: the same gallery, opened on its Learn view. */}
+          <button
+            type="button"
+            className={`${styles.browseButton} ${styles.learnButton}`}
+            onClick={() => {
+              useLearnStore.getState().setGalleryView('learn');
+              useUIStore.getState().openTemplateGallery();
+            }}
+            title={t('learn.open.title')}
+          >
+            {t('learn.welcome')}
           </button>
 
           <ExampleBrowser onPick={handleClick} onBlank={() => onDismiss?.()} />
