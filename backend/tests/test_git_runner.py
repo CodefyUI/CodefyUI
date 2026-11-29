@@ -195,6 +195,62 @@ def test_argv_is_the_fixed_prefix_then_the_callers_arguments(
     ]
 
 
+def test_a_read_carries_the_read_options_and_overrides_in_the_environment(
+        monkeypatch, fake_git, tmp_path):
+    """A status read: the submodule and summary options on the command line,
+    every filter override in ``GIT_CONFIG_KEY_<n>`` (where a key holding
+    ``=`` stays one key), appended after any the caller's environment had,
+    and lazy fetching off (round 7 cross-review, findings 1 to 4)."""
+    monkeypatch.setattr(runner, "filter_neutralizers", lambda git, cwd: (
+        ("filter.a=b.required", "false"), ("filter.a=b.clean", "")))
+    monkeypatch.setattr(runner, "git_version", lambda: (2, 51, 0))
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "user.name")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "me")
+    _, seen = _run(monkeypatch, _FakeProc(), ("status", "--porcelain=v2"),
+                   cwd=tmp_path)
+
+    assert seen["argv"] == [
+        _GIT, "-C", str(tmp_path.resolve()),
+        "--literal-pathspecs",
+        "-c", "core.quotepath=false",
+        "-c", "core.askPass=",
+        "-c", "color.ui=never",
+        "-c", "core.fsmonitor=false",
+        "-c", "status.submoduleSummary=false",
+        "-c", "diff.submodule=short",
+        "status", "--ignore-submodules=dirty", "--porcelain=v2",
+    ]
+    env = seen["kwargs"]["env"]
+    assert env["GIT_CONFIG_COUNT"] == "3"
+    assert (env["GIT_CONFIG_KEY_0"], env["GIT_CONFIG_VALUE_0"]) == ("user.name", "me")
+    assert (env["GIT_CONFIG_KEY_1"], env["GIT_CONFIG_VALUE_1"]) == (
+        "filter.a=b.required", "false")
+    assert (env["GIT_CONFIG_KEY_2"], env["GIT_CONFIG_VALUE_2"]) == (
+        "filter.a=b.clean", "")
+    assert env["GIT_NO_LAZY_FETCH"] == "1"
+    assert env["GIT_ALLOW_PROTOCOL"] == ""
+
+
+def test_an_old_git_gets_the_overrides_as_dash_c(monkeypatch, fake_git, tmp_path):
+    """Before 2.31 git ignores ``GIT_CONFIG_KEY_<n>``: the same overrides go
+    on the command line instead, after the fixed prefix."""
+    monkeypatch.setattr(runner, "filter_neutralizers", lambda git, cwd: (
+        ("filter.x.required", "false"), ("filter..clean", "")))
+    monkeypatch.setattr(runner, "git_version", lambda: (2, 30, 9))
+    _, seen = _run(monkeypatch, _FakeProc(), ("diff", "--cached"), cwd=tmp_path)
+    argv = seen["argv"]
+    assert argv[-7:] == ["-c", "filter.x.required=false", "-c", "filter..clean=",
+                         "diff", "--ignore-submodules=dirty", "--cached"]
+    assert "GIT_CONFIG_KEY_0" not in seen["kwargs"]["env"]
+
+
+def test_a_write_keeps_the_ordinary_protocol_allowlist(monkeypatch, fake_git, tmp_path):
+    _, seen = _run(monkeypatch, _FakeProc(), ("fetch", "origin"), cwd=tmp_path)
+    assert seen["kwargs"]["env"]["GIT_ALLOW_PROTOCOL"] == "https:ssh:file"
+    assert "GIT_NO_LAZY_FETCH" not in seen["kwargs"]["env"]
+
+
 def test_dropping_literal_pathspecs_drops_only_that_one(
         monkeypatch, fake_git, tmp_path):
     """The exemption, pinned at the argv rather than through a symptom.

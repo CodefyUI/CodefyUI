@@ -544,6 +544,7 @@ def git_env(*, read_only: bool = False, cwd: Path | None = None) -> dict[str, st
         env["GIT_SSH_COMMAND"] = DEFAULT_GIT_SSH_COMMAND
     if read_only:
         env["GIT_OPTIONAL_LOCKS"] = "0"
+        env.update(READ_ONLY_ENV)
     return env
 
 
@@ -575,7 +576,8 @@ class GitResult:
 
 
 def _argv(git: str, cwd: Path, args: Sequence[str], *,
-          literal_pathspecs: bool = True) -> list[str]:
+          literal_pathspecs: bool = True,
+          config: Sequence[tuple[str, str]] = ()) -> list[str]:
     """The full command line: executable, ``-C <cwd>``, fixed options, *args*.
 
     *cwd* is resolved, so the ``-C`` git is handed is an absolute path with
@@ -587,6 +589,17 @@ def _argv(git: str, cwd: Path, args: Sequence[str], *,
     and then stores an untracked file without removing it from the working
     tree. Both argv are pathspec-free, which is the reason it is safe to
     drop; see :func:`run_git`.
+
+    *config* is ``(key, value)`` pairs passed as ``-c key=value``; only
+    :func:`_run` passes any (see :func:`_read_protection`), and only pairs
+    whose key holds no ``=``.
+
+    A read (:data:`READ_SUBCOMMANDS`) also gets :data:`READ_ONLY_ARGS` and,
+    right after the subcommand, ``--ignore-submodules=dirty``: without it a
+    status or a worktree diff walks into every submodule's working tree and
+    runs the filters THAT repository's config names, which nothing here
+    enumerates. ``dirty`` still reports a submodule whose recorded commit
+    changed; what it gives up is "the submodule has local edits".
     """
     prefix = (GIT_PREFIX_ARGS if literal_pathspecs
               else tuple(arg for arg in GIT_PREFIX_ARGS
@@ -594,7 +607,10 @@ def _argv(git: str, cwd: Path, args: Sequence[str], *,
     if _merges(args):
         prefix = (*prefix, *merge_driver_config())
     if args and args[0] in READ_SUBCOMMANDS:
-        prefix = (*prefix, *filter_neutralizers(git, cwd))
+        prefix = (*prefix, *READ_ONLY_ARGS)
+        args = [args[0], "--ignore-submodules=dirty", *args[1:]]
+    prefix = (*prefix, *(arg for key, value in config
+                         for arg in ("-c", f"{key}={value}")))
     return [git, "-C", str(cwd.resolve()), *prefix, *args]
 
 
@@ -619,9 +635,45 @@ KNOWN_FILTER_COMMANDS: frozenset[tuple[str, str]] = frozenset({
 })
 
 
-def filter_neutralizers(git: str, cwd: Path) -> tuple[str, ...]:
-    """``-c`` options that empty every filter command the config defines
-    (other than :data:`KNOWN_FILTER_COMMANDS`), for one read.
+#: ``-c`` options every read carries on top of :data:`GIT_PREFIX_ARGS`.
+#: ``status.submoduleSummary`` would run ``git submodule summary``, i.e. git
+#: inside each submodule under that submodule's config; ``diff.submodule``
+#: set to ``diff`` by a repository would diff a submodule's working tree.
+READ_ONLY_ARGS: tuple[str, ...] = (
+    "-c", "status.submoduleSummary=false",
+    "-c", "diff.submodule=short",
+)
+
+#: Added to the environment of every read (``read_only`` and
+#: :data:`READ_SUBCOMMANDS`). A partial clone fetches a missing object on
+#: demand, and that fetch is a transport the repository's config chooses
+#: (``remote.<promisor>.url`` / ``.uploadpack`` name a program to run).
+#: ``GIT_NO_LAZY_FETCH`` (git 2.45+, ignored by older ones) turns the fetch
+#: off; an EMPTY ``GIT_ALLOW_PROTOCOL`` is an allowlist with nothing on it,
+#: which every git since 2.12 honours, so an older git refuses the transport
+#: instead. A read of an object that is not there then fails as missing.
+READ_ONLY_ENV: dict[str, str] = {
+    "GIT_NO_LAZY_FETCH": "1",
+    "GIT_ALLOW_PROTOCOL": "",
+}
+
+#: The first git that reads ``GIT_CONFIG_COUNT`` / ``GIT_CONFIG_KEY_<n>`` /
+#: ``GIT_CONFIG_VALUE_<n>``: the only way to pass a config key that holds a
+#: ``=``, which ``-c key=value`` splits at.
+CONFIG_ENV_VERSION = (2, 31, 0)
+
+
+def _unsafe_config(message: str, stderr: str | None = None) -> GitError:
+    return GitError(
+        "git_failed", 409, message,
+        hint="this repository's git config names filter programs that "
+             "could not be turned off for a read; nothing was run",
+        stderr=stderr)
+
+
+def filter_neutralizers(git: str, cwd: Path) -> tuple[tuple[str, str], ...]:
+    """``(key, value)`` overrides that empty every filter command the config
+    defines (other than :data:`KNOWN_FILTER_COMMANDS`), for one read.
 
     A ``.gitattributes`` line ``* filter=x`` plus ``filter.x.clean=<cmd>``
     in ``.git/config`` makes a status or a worktree diff run ``<cmd>`` --
@@ -632,8 +684,14 @@ def filter_neutralizers(git: str, cwd: Path) -> tuple[str, ...]:
     the user takes, and a filter is what they mean.
 
     The driver names come from ``git config --get-regexp``, which reads and
-    runs nothing. Failure to read them yields no options -- the read then
-    runs as before rather than failing.
+    runs nothing. Every name counts, including the EMPTY one (``[filter
+    ""]``, selected by ``filter=`` with no value) and one holding ``=`` or
+    ``.`` -- the key is everything between ``filter.`` and the last dot.
+
+    Fails CLOSED: a ``config`` that cannot be started, times out or exits
+    with anything but 0 (found) or 1 (no such key) raises, and the read it
+    was protecting does not run. Not knowing which programs the config names
+    is not the same thing as knowing it names none.
     """
     try:
         proc = subprocess.run(
@@ -642,25 +700,71 @@ def filter_neutralizers(git: str, cwd: Path) -> tuple[str, ...]:
             stdin=subprocess.DEVNULL, capture_output=True,
             timeout=VERSION_TIMEOUT_S, env=_base_git_env(),
             creationflags=creation_flags())
-    except (OSError, subprocess.SubprocessError, ValueError):
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        raise _unsafe_config("could not read the repository's filter "
+                             "configuration", stderr=str(exc)) from None
+    if proc.returncode == 1 and not proc.stdout:
         return ()
     if proc.returncode != 0:
-        return ()
-    options: list[str] = []
+        raise _unsafe_config(
+            "could not read the repository's filter configuration",
+            stderr=proc.stderr.decode("utf-8", "replace")[-2000:])
+    pairs: list[tuple[str, str]] = []
     seen: set[str] = set()
     for record in proc.stdout.decode("utf-8", "surrogateescape").split("\0"):
-        key, _, value = record.partition("\n")
-        key = key.lower() if key.lower().startswith("filter.") else ""
-        if not key or (key, value) in KNOWN_FILTER_COMMANDS:
+        if not record:
             continue
-        name = record.partition("\n")[0][len("filter."):].rsplit(".", 1)[0]
-        if not name or name in seen:
+        key, _, value = record.partition("\n")
+        if not key.lower().startswith("filter.") or key.count(".") < 2:
+            raise _unsafe_config(f"unexpected config record {key!r}")
+        if (key.lower(), value) in KNOWN_FILTER_COMMANDS:
+            continue
+        name = key[len("filter."):].rsplit(".", 1)[0]
+        if name in seen:
             continue
         seen.add(name)
-        options += ["-c", f"filter.{name}.required=false"]
-        options += [arg for k in _FILTER_COMMAND_KEYS
-                    for arg in ("-c", f"filter.{name}.{k}=")]
-    return tuple(options)
+        pairs.append((f"filter.{name}.required", "false"))
+        pairs += [(f"filter.{name}.{k}", "") for k in _FILTER_COMMAND_KEYS]
+    return tuple(pairs)
+
+
+def _read_protection(git: str, cwd: Path, args: Sequence[str],
+                     env: dict[str, str]
+                     ) -> tuple[tuple[tuple[str, str], ...], dict[str, str]]:
+    """``(config for -c, environment)`` for one command.
+
+    For a read the filter overrides go into the ENVIRONMENT
+    (``GIT_CONFIG_KEY_<n>``), where a key is a key whatever it holds: as
+    ``-c filter.a=b.clean=`` git would set ``filter.a`` to ``b.clean=`` and
+    leave driver ``a=b`` running. A git older than
+    :data:`CONFIG_ENV_VERSION` ignores those variables, so there they go on
+    the command line, and a key that cannot be written there refuses the
+    read instead of running it unprotected.
+    """
+    if not (args and args[0] in READ_SUBCOMMANDS):
+        return (), env
+    env = {**env, **READ_ONLY_ENV}
+    pairs = filter_neutralizers(git, cwd)
+    if not pairs:
+        return (), env
+    version = git_version()
+    if version is None or version < CONFIG_ENV_VERSION:
+        if any("=" in key for key, _ in pairs):
+            raise _unsafe_config(
+                "a filter driver name holds '=', which this git cannot be "
+                f"told to turn off (git {'.'.join(map(str, CONFIG_ENV_VERSION))}"
+                " or newer can)")
+        return pairs, env
+    try:
+        start = int(env.get("GIT_CONFIG_COUNT") or 0)
+    except ValueError:
+        start = 0
+    start = max(start, 0)
+    for i, (key, value) in enumerate(pairs, start):
+        env[f"GIT_CONFIG_KEY_{i}"] = key
+        env[f"GIT_CONFIG_VALUE_{i}"] = value
+    env["GIT_CONFIG_COUNT"] = str(start + len(pairs))
+    return (), env
 
 
 #: Subcommands that can run a file-level merge, and so may need the graph
@@ -852,7 +956,9 @@ def _run(args: Sequence[str], *, cwd: Path, timeout: float,
     if git is None:
         raise GitError("git_missing", 503,
                        hint="install git and make sure it is on PATH")
-    argv = _argv(git, cwd, args, literal_pathspecs=literal_pathspecs)
+    config, env = _read_protection(git, cwd, args, env)
+    argv = _argv(git, cwd, args, literal_pathspecs=literal_pathspecs,
+                 config=config)
 
     try:
         proc = subprocess.Popen(
