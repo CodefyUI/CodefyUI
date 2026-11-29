@@ -10,15 +10,26 @@ is deliberately narrower:
 - only a ``200`` that declares its ``Content-Length`` (between
   ``minimum_size`` and ``maximum_size``) is considered. A stream declares
   none, so NDJSON, Server-Sent Events and the LLM proxy pass through chunk
-  by chunk; a ranged ``206`` and a large download are left alone. The body
-  is collected first because ``BaseHTTPMiddleware`` (the auth and Host
-  guards) re-sends every response in chunks;
-- only an allow-listed content type (JSON, HTML, CSS, JavaScript, SVG,
-  plain text) at or above ``minimum_size`` bytes;
-- never when the response already carries ``Content-Encoding``, and never
-  when the request did not offer ``gzip``;
-- never for a loopback client. On ``127.0.0.1`` the bytes cost nothing to
-  move and compressing ``GET /api/nodes`` (about 300 KB) costs several
+  by chunk. The body is collected first because ``BaseHTTPMiddleware`` (the
+  auth and Host guards) re-sends every response in chunks, so a response
+  that declares a length is held until its last chunk: no route here
+  streams with a declared length. If the bytes that arrive outgrow the
+  declared length or ``maximum_size``, what was held goes out uncompressed
+  and the rest follows as it comes;
+- only an allow-listed media type, matched exactly (JSON, HTML, CSS,
+  JavaScript, SVG, plain text; ``application/json-seq`` is not JSON);
+- never a file: a response that advertises ``Accept-Ranges`` (every
+  ``FileResponse`` and static file does) passes untouched, so its ``GET``,
+  ``HEAD`` and ranged answers describe the same bytes;
+- never when the response already carries ``Content-Encoding`` or
+  ``Cache-Control: no-transform``;
+- only when the request accepts ``gzip`` (``Accept-Encoding`` parsed with
+  its ``q`` values: ``gzip;q=0`` refuses it, ``*`` accepts it). An eligible
+  response says ``Vary: Accept-Encoding`` whether or not it was compressed
+  this time;
+- never for a loopback client (by address: ``127.0.0.0/8``, ``::1`` and
+  their IPv4-mapped forms). On ``127.0.0.1`` the bytes cost nothing to move
+  and compressing ``GET /api/nodes`` (about 300 KB) costs several
   milliseconds, so compression only pays when the editor is reached over a
   network (a non-loopback bind).
 
@@ -29,11 +40,12 @@ the CPU of level 6 or 9 (measured in the round-7 performance report).
 from __future__ import annotations
 
 import gzip
+import ipaddress
 
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-COMPRESSIBLE_TYPES = (
+COMPRESSIBLE_TYPES = frozenset((
     "application/json",
     "application/javascript",
     "text/javascript",
@@ -41,12 +53,10 @@ COMPRESSIBLE_TYPES = (
     "text/css",
     "text/plain",
     "image/svg+xml",
-)
+))
 
-#: Largest declared body held in memory to compress (8 MiB).
+#: Largest body held in memory to compress (8 MiB), declared or received.
 MAXIMUM_SIZE = 8 * 1024 * 1024
-
-_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
 
 def _is_loopback(scope: Scope) -> bool:
@@ -55,7 +65,39 @@ def _is_loopback(scope: Scope) -> bool:
         # No peer recorded (in-process test transports): treat as local.
         return True
     host = str(client[0])
-    return host in _LOOPBACK or host.startswith("127.") or host == "::ffff:127.0.0.1"
+    if host == "localhost":
+        return True
+    try:
+        address = ipaddress.ip_address(host.split("%", 1)[0])
+    except ValueError:
+        return False
+    mapped = getattr(address, "ipv4_mapped", None)
+    return (mapped or address).is_loopback
+
+
+def accepts_gzip(header: str) -> bool:
+    """Whether an ``Accept-Encoding`` value accepts gzip: a ``gzip`` (or
+    ``x-gzip``) entry with ``q`` above zero, else a ``*`` entry with one."""
+    gzip_q: float | None = None
+    star_q: float | None = None
+    for item in header.split(","):
+        name, _, params = item.partition(";")
+        name = name.strip().lower()
+        q = 1.0
+        for param in params.split(";"):
+            key, _, value = param.partition("=")
+            if key.strip().lower() == "q":
+                try:
+                    q = float(value.strip())
+                except ValueError:
+                    q = 0.0
+        if name in ("gzip", "x-gzip"):
+            gzip_q = q if gzip_q is None else max(gzip_q, q)
+        elif name == "*":
+            star_q = q
+    if gzip_q is not None:
+        return gzip_q > 0
+    return star_q is not None and star_q > 0
 
 
 class JsonGZipMiddleware:
@@ -68,65 +110,91 @@ class JsonGZipMiddleware:
         self.compresslevel = compresslevel
         self.skip_loopback = skip_loopback
 
-    def _eligible(self, message: Message) -> bool:
+    def _eligible(self, message: Message) -> int | None:
+        """The declared length of a response this may compress, else None."""
         if message.get("status", 200) != 200:
-            return False
+            return None
         headers = Headers(raw=message.get("headers", []))
-        if "content-encoding" in headers:
-            return False
-        if not headers.get("content-type", "").lower().startswith(COMPRESSIBLE_TYPES):
-            return False
+        if "content-encoding" in headers or "accept-ranges" in headers:
+            return None
+        if "no-transform" in headers.get("cache-control", "").lower():
+            return None
+        media_type = headers.get("content-type", "").split(";", 1)[0]
+        if media_type.strip().lower() not in COMPRESSIBLE_TYPES:
+            return None
         try:
             length = int(headers.get("content-length", ""))
         except ValueError:
             # No declared length: a stream. Never buffered.
-            return False
-        return self.minimum_size <= length <= self.maximum_size
+            return None
+        if self.minimum_size <= length <= self.maximum_size:
+            return length
+        return None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or (self.skip_loopback and _is_loopback(scope)):
             await self.app(scope, receive, send)
             return
-        accepts = Headers(scope=scope).get("accept-encoding", "")
-        if "gzip" not in accepts.lower():
-            await self.app(scope, receive, send)
-            return
+        gzip_ok = accepts_gzip(Headers(scope=scope).get("accept-encoding", ""))
 
         start: Message | None = None
+        declared = 0
         chunks: list[bytes] = []
+        held = 0
         passthrough = False
 
-        async def wrapped(message: Message) -> None:
+        async def flush_uncompressed() -> None:
             nonlocal start, passthrough
+            first, start = start, None
+            passthrough = True
+            await send(first)
+            if chunks:
+                await send({"type": "http.response.body",
+                            "body": b"".join(chunks), "more_body": True})
+                chunks.clear()
+
+        async def wrapped(message: Message) -> None:
+            nonlocal start, declared, held, passthrough
             kind = message["type"]
             if kind == "http.response.start":
-                if self._eligible(message):
-                    start = message
-                else:
+                length = self._eligible(message)
+                if length is None:
                     passthrough = True
                     await send(message)
+                    return
+                # The representation depends on Accept-Encoding from here
+                # on, whether or not this request gets gzip.
+                headers = MutableHeaders(raw=list(message.get("headers", [])))
+                headers.add_vary_header("Accept-Encoding")
+                message = {**message, "headers": headers.raw}
+                if not gzip_ok:
+                    passthrough = True
+                    await send(message)
+                    return
+                start, declared = message, length
                 return
             if passthrough or start is None:
                 await send(message)
                 return
             if kind != "http.response.body":
                 # pathsend and friends: give up and send as is.
-                first, start = start, None
-                passthrough = True
-                await send(first)
-                if chunks:
-                    await send({"type": "http.response.body",
-                                "body": b"".join(chunks), "more_body": True})
+                await flush_uncompressed()
                 await send(message)
                 return
-            chunks.append(message.get("body", b""))
+            body = message.get("body", b"")
+            held += len(body)
+            if held > min(declared, self.maximum_size):
+                # More than the response declared: never hold it all.
+                await flush_uncompressed()
+                await send(message)
+                return
+            chunks.append(body)
             if message.get("more_body", False):
                 return
-            # The declared length bounds what is held here (maximum_size).
             body = b"".join(chunks)
+            chunks.clear()
             first, start = start, None
             headers = MutableHeaders(raw=first["headers"])
-            headers.add_vary_header("Accept-Encoding")
             packed = gzip.compress(body, compresslevel=self.compresslevel)
             if len(packed) < len(body):
                 headers["Content-Encoding"] = "gzip"
