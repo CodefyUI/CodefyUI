@@ -6,6 +6,7 @@ import copy
 import functools
 import inspect
 import logging
+import threading
 import traceback
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
@@ -2781,6 +2782,79 @@ _CONTAINER_RANK_STATUS: dict[int, str] = {
 }
 
 
+#: How often a node that may be abandoned re-checks the stop flag while its
+#: thread is blocked. Short against "I pressed Stop", long against a spin.
+_ABANDON_POLL_S = 0.2
+
+#: Executor calls abandoned by a Stop and not yet returned. Process-wide;
+#: read by :func:`abandoned_node_calls` for logging and tests.
+_abandoned_lock = threading.Lock()
+_abandoned: set[str] = set()
+
+
+def abandoned_node_calls() -> int:
+    """How many abandoned node calls are still running in the background."""
+    with _abandoned_lock:
+        return len(_abandoned)
+
+
+async def _await_node_call(loop: asyncio.AbstractEventLoop, fn: Any,
+                           context: ExecutionContext | None,
+                           abandon_on_cancel: bool, node_id: str) -> Any:
+    """Run *fn* in the default executor; give up on it at Stop if allowed.
+
+    A node whose class sets ``ABANDON_ON_CANCEL = True`` is one stuck in a
+    single blocking call that never reads ``should_stop()`` and holds
+    nothing the rest of the run depends on: a dataset download or prepare
+    (``load_dataset``, ``kagglehub``, a torchvision download) hanging on an
+    offline connect with retries. Python cannot interrupt that thread, so a
+    Stop used to wait for the call to return, which kept the run
+    ``running`` and its queue slot and seeded-run gate taken for as long as
+    the network library kept retrying.
+
+    For such a node the engine stops AWAITING the thread once the stop flag
+    is set and raises ``CancellationError``, so the run unwinds and files
+    ``cancelled`` at once. The thread is not killed: it finishes in the
+    background, and its result (or exception) is retrieved and dropped,
+    never written anywhere. What it can still hold is its own: memory, a
+    socket, a partial file in the dataset cache (the libraries write to a
+    temporary name and rename, so a half download is not read as whole),
+    and one default-executor thread. It does NOT hold the run's queue slot
+    or the seeded-run gate, which are released by the unwind. It can still
+    draw from the process-global RNGs if the library does, so a seeded run
+    that starts while it is alive is logged with a warning.
+
+    Every other node keeps the cooperative wait: a training loop polls the
+    flag and writes an interrupt checkpoint on its way out, and abandoning
+    it would lose that checkpoint.
+    """
+    future = loop.run_in_executor(None, fn)
+    if not abandon_on_cancel or context is None:
+        return await future
+    while True:
+        done, _pending = await asyncio.wait({future}, timeout=_ABANDON_POLL_S)
+        if done:
+            return future.result()
+        if context.cancelled:
+            token = f"{id(future)}:{node_id}"
+            with _abandoned_lock:
+                _abandoned.add(token)
+
+            def _drop_late_result(fut: Any, token: str = token) -> None:
+                with _abandoned_lock:
+                    _abandoned.discard(token)
+                if not fut.cancelled():
+                    fut.exception()  # retrieved so asyncio does not log it
+                logger.info("abandoned node %s returned after its run was "
+                            "cancelled; its result was dropped", node_id)
+
+            future.add_done_callback(_drop_late_result)
+            logger.warning(
+                "node %s did not return after Stop; the run is cancelled "
+                "and the call is left to finish in the background", node_id)
+            raise CancellationError()
+
+
 def aliases_by_target(
     output_aliases: dict[tuple[str, str], tuple[str, str]],
 ) -> dict[tuple[str, str], list[tuple[str, str]]]:
@@ -3480,7 +3554,10 @@ async def execute_graph(
                         progress_callback=_progress_bridge,
                         context=node_context,
                     )
-                    result = await loop.run_in_executor(None, fn)
+                    result = await _await_node_call(
+                        loop, fn, context,
+                        bool(getattr(node_cls, "ABANDON_ON_CANCEL", False)),
+                        node_id)
                     # Everything this node queued goes out BEFORE its
                     # terminal status, which the queue alone does not
                     # guarantee: the pump might not have been scheduled yet.
@@ -3548,6 +3625,8 @@ async def execute_graph(
                 terminal = "interrupted" if interrupted else "completed"
                 await _emit_preset_aware(node_id, terminal, result)
                 return
+            except CancellationError:
+                raise  # a Stop, never a failure to retry or report
             except Exception as e:
                 last_traceback = traceback.format_exc()
                 if is_out_of_memory(e):
