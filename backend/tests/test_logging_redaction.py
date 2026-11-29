@@ -16,6 +16,8 @@ import pytest
 from app.core.logging_config import RedactingFilter, redact, setup_logging
 
 SECRET = "sk-live-0123456789abcdefSECRET"
+#: The session token's shape (``secrets.token_urlsafe``): no prefix to match.
+SESSION_TOKEN = "q3Jx_8vVbT0kLm2NnPzR5sWy7Ua9Cd1EfGh4Ij6Kl"
 
 
 @pytest.fixture
@@ -97,3 +99,39 @@ def test_every_handler_carries_the_filter(tmp_path, restore_root):
     assert len(handlers) == 2
     for handler in handlers:
         assert any(isinstance(f, RedactingFilter) for f in handler.filters)
+
+
+def test_uvicorn_websocket_accept_line_does_not_write_the_session_token(
+        tmp_path, restore_root):
+    """The editor opens its WebSockets with ``?token=<session token>``
+    (browsers cannot set headers there), and uvicorn logs every accepted
+    WebSocket at INFO on ``uvicorn.error`` -- its own handler, which does
+    not propagate -- with the path and query: the session token went to
+    the server's stderr on each connect."""
+    import io
+    import logging.config
+
+    from uvicorn.config import LOGGING_CONFIG
+
+    saved = {name: (list(logging.getLogger(name).handlers),
+                    logging.getLogger(name).propagate,
+                    logging.getLogger(name).level)
+             for name in ("uvicorn", "uvicorn.error", "uvicorn.access")}
+    try:
+        logging.config.dictConfig(LOGGING_CONFIG)  # what uvicorn.Config does
+        setup_logging(level="INFO")  # what the app's lifespan does after
+        sink = io.StringIO()
+        for handler in logging.getLogger("uvicorn").handlers:
+            handler.setStream(sink)
+        logging.getLogger("uvicorn.error").info(
+            '%s - "WebSocket %s" [accepted]', "127.0.0.1:50000",
+            f"/ws/execution?token={SESSION_TOKEN}")
+        text = sink.getvalue()
+    finally:
+        for name, (handlers, propagate, level) in saved.items():
+            log = logging.getLogger(name)
+            log.handlers[:] = handlers
+            log.propagate = propagate
+            log.setLevel(level)
+    assert "WebSocket /ws/execution?token=" in text
+    assert SESSION_TOKEN not in text
