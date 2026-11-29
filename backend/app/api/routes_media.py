@@ -69,10 +69,13 @@ async def list_media_files():
         # outside. Resolved for every file, not only a symlink: a link may
         # be a parent folder, and a Windows junction is no symlink to
         # ``is_symlink`` before Python 3.12 while ``rglob`` walks into it.
-        if f.is_file() and f.suffix.lower() in _MEDIA_TYPES \
-                and not is_incoming(f) \
-                and resolve_under(media_dir, f.relative_to(media_dir)
-                                  .as_posix()) is not None:
+        # An upload still arriving is judged by the resolved name too, as
+        # the serve route judges it.
+        if not (f.is_file() and f.suffix.lower() in _MEDIA_TYPES) \
+                or is_incoming(f):
+            continue
+        resolved = resolve_under(media_dir, f.relative_to(media_dir).as_posix())
+        if resolved is not None and not is_incoming(resolved):
             files.append({
                 "filename": f.relative_to(media_dir).as_posix(),
                 "size": f.stat().st_size,

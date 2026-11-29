@@ -182,3 +182,18 @@ async def test_a_folder_link_that_is_not_a_symlink_is_not_listed_through(
     listed = {f["filename"] for f in
               (await test_client.get("/api/media")).json()}
     assert "junction/secret.mp4" not in listed
+
+
+@pytest.mark.asyncio
+async def test_a_link_to_an_upload_still_arriving_is_not_listed(test_client,
+                                                                media_dir):
+    """The serve route judges the resolved name (404); the listing judged
+    the link's own name and listed it."""
+    from app.core.transfer import INCOMING_PREFIX
+
+    (media_dir / f"{INCOMING_PREFIX}abc.mp4").write_bytes(b"partial")
+    _symlink_or_skip(media_dir / "alias.mp4", media_dir / f"{INCOMING_PREFIX}abc.mp4")
+    listed = {f["filename"] for f in
+              (await test_client.get("/api/media")).json()}
+    assert "alias.mp4" not in listed
+    assert (await test_client.get("/api/media/alias.mp4")).status_code == 404
