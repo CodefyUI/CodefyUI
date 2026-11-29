@@ -30,4 +30,10 @@ class RemainderNode(BaseNode):
         b = as_tensor(inputs["tensor_b"], name="tensor_b", node="Remainder")
         if not (a.is_floating_point() or b.is_floating_point()) and bool((b == 0).any()):
             raise ValueError("Remainder: integer tensor_b contains zero; the remainder is undefined.")
+        result_type = torch.result_type(a, b)
+        if not (result_type.is_floating_point or result_type.is_complex or result_type == torch.bool):
+            # x % -1 is 0 for every integer, but computing it for the dtype's
+            # smallest value is the overflowing division that x86 traps with
+            # SIGFPE. x % 1 is also 0 and cannot overflow.
+            b = torch.where(b == -1, torch.ones_like(b), b)
         return {"tensor": broadcast_call(torch.remainder, a, b, node="Remainder")}

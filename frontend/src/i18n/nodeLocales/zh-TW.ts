@@ -2011,7 +2011,7 @@ const zhTW: NodeTranslations = {
   },
   Divide: {
     description: '兩個張量逐元素相除 a / b，支援廣播',
-    details: '包裝 torch.div(a, b, rounding_mode=...)。rounding_mode 為 none 時是真除法，結果一定是浮點數，兩個整數張量也一樣（7 / 2 = 3.5）。floor 向下取整（同 Python 的 //），trunc 向零取整，兩者對整數輸入維持整數型別。形狀依 torch 規則廣播。floor 或 trunc 模式下整數除以零會報錯。',
+    details: '包裝 torch.div(a, b, rounding_mode=...)。rounding_mode 為 none 時是真除法，結果一定是浮點數，兩個整數張量也一樣（7 / 2 = 3.5）。floor 向下取整（同 Python 的 //），trunc 向零取整，兩者對整數輸入維持整數型別。形狀依 torch 規則廣播。floor 或 trunc 模式下，整數除以零會報錯；dtype 的最小整數除以 -1 也會報錯，因為商超出範圍。',
     params: {
       rounding_mode: 'none：真除法；floor：向下取整（//）；trunc：向零取整',
     },

@@ -68,3 +68,52 @@ def test_arange_int64_whole_values_still_work():
     out = ArangeNode().execute({}, {"start": 0.0, "end": 6.0, "step": 2.0, "dtype": "int64"})["tensor"]
     assert out.dtype == torch.int64
     assert out.tolist() == [0, 2, 4]
+
+
+# ── Divide / Remainder: the smallest integer divided by -1 ───────────
+
+
+@pytest.mark.parametrize("mode", ["floor", "trunc"])
+def test_divide_min_int_by_minus_one_is_refused_in_a_subprocess(mode):
+    proc = _run_isolated(
+        f"""
+        import torch
+        from app.nodes.tensor_ops.divide_node import DivideNode
+        a = torch.tensor([-2**63], dtype=torch.int64)
+        b = torch.tensor([-1], dtype=torch.int64)
+        try:
+            out = DivideNode().execute({{"tensor_a": a, "tensor_b": b}}, {{"rounding_mode": "{mode}"}})
+        except ValueError as exc:
+            print("refused:", exc)
+        else:
+            print("ran", out["tensor"].tolist())
+        """
+    )
+    assert proc.returncode == 0, (proc.returncode, proc.stderr)
+    assert "refused:" in proc.stdout and "-1" in proc.stdout, proc.stdout
+
+
+def test_divide_min_int_check_broadcasts_and_spares_other_values():
+    from app.nodes.tensor_ops.divide_node import DivideNode
+
+    a = torch.tensor([[-2**31], [6]], dtype=torch.int32)
+    with pytest.raises(ValueError, match="smallest"):
+        DivideNode().execute({"tensor_a": a, "tensor_b": torch.tensor([-1, 2], dtype=torch.int32)},
+                             {"rounding_mode": "floor"})
+    out = DivideNode().execute({"tensor_a": torch.tensor([7, -7]), "tensor_b": torch.tensor(-1)},
+                               {"rounding_mode": "trunc"})["tensor"]
+    assert out.tolist() == [-7, 7]
+
+
+def test_remainder_min_int_by_minus_one_is_zero_in_a_subprocess():
+    proc = _run_isolated(
+        """
+        import torch
+        from app.nodes.tensor_ops.remainder_node import RemainderNode
+        a = torch.tensor([-2**63, 5, -5], dtype=torch.int64)
+        b = torch.tensor([-1, -1, 3], dtype=torch.int64)
+        print(RemainderNode().execute({"tensor_a": a, "tensor_b": b}, {})["tensor"].tolist())
+        """
+    )
+    assert proc.returncode == 0, (proc.returncode, proc.stderr)
+    assert proc.stdout.strip() == "[0, 0, 1]", proc.stdout
