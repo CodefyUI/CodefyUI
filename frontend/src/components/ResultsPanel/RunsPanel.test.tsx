@@ -825,8 +825,8 @@ describe('RunsPanel — detail view', () => {
     await renderPanel([gone]);
     fireEvent.click(rowOf('r1'));
     const detail = within(await screen.findByTestId('run-detail'));
-    expect(await detail.findByText(/worker meow-e2e 已離開：重新連線後沒有回報這個 run 仍在執行/)).toBeInTheDocument();
-    expect(await detail.findByText(t('runs.log.warning', { detail: 'worker meow-e2e 已重新連線；run 繼續執行' })))
+    expect(await detail.findByText(/worker meow-e2e 已離開：重新連線後沒有回報這個執行仍在進行/)).toBeInTheDocument();
+    expect(await detail.findByText(t('runs.log.warning', { detail: 'worker meow-e2e 已重新連線；執行會繼續' })))
       .toBeInTheDocument();
     expect(detail.getByText(t('runs.log.failed', { error: 'worker meow-e2e 未連線' }))).toBeInTheDocument();
     expect(detail.getByText(t('runs.log.warning', { detail: 'worker meow-e2e reconnected; the run continues' })))
