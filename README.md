@@ -12,7 +12,7 @@ A visual, node-based deep learning pipeline builder. Design CNN, RNN, Transforme
 ## Features
 
 - **Visual Graph Editor** — Drag-and-drop nodes, connect ports with type-safe edges, real-time validation
-- **159 Built-in Nodes** across 16 categories (CNN, RNN, Transformer, RL, Data, Data Flow, Training, IO, Control, Utility, Normalization, Tensor Operations, LLM, Classical, Diffusion, VLA)
+- **232 Built-in Nodes** across 16 categories (CNN, RNN, Transformer, RL, Data, Data Flow, Training, IO, Control, Utility, Normalization, Tensor Operations, LLM, Classical, Diffusion, VLA)
 - **Teaching Inspector** — Record full per-node outputs, inspect input→output tensor diffs side-by-side, and wrap a subgraph with the **Compare Segment** bubble to focus on just head-input vs tail-output. Drop in a `TensorInput` node with an inline grid editor to feed the pipeline and watch each transformation
 - **Preset System** — Pre-built model templates for quick start; export your own subgraphs as reusable presets
 - **Multi-Tab Workspace** — Multiple independent canvases, each with its own execution context
@@ -134,7 +134,7 @@ backend/    Python 3.10+ · FastAPI · PyTorch
 
 | Category | Nodes | Count |
 |----------|-------|-------|
-| **CNN** | Conv2d, Conv1d, Conv3d, Conv2dExplicit, ConvTranspose2d, ConvTranspose1d, MaxPool2d, AvgPool2d, AdaptiveAvgPool2d, AdaptiveMaxPool2d, MaxPool1d, MaxPool3d, AvgPool1d, AdaptiveAvgPool1d, BatchNorm2d, Dropout, Activation | 10 |
+| **CNN** | Conv2d, Conv1d, Conv3d, Conv2dExplicit, ConvTranspose2d, ConvTranspose1d, MaxPool2d, AvgPool2d, AdaptiveAvgPool2d, AdaptiveMaxPool2d, MaxPool1d, MaxPool3d, AvgPool1d, AdaptiveAvgPool1d, BatchNorm2d, Dropout, Activation | 17 |
 | **RNN** | LSTM, GRU, RNNCell | 3 |
 | **Transformer** | MultiHeadAttention, TransformerEncoder, TransformerDecoder, MoELayer | 4 |
 | **RL** | DQN, PPO, EnvWrapper, RewardModel, KLDivergence, PolicyRollout, PPOClipObjective, GroupRelativeAdvantage, Discount, GridWorldEnv, PreferenceDataset, BradleyTerryLoss, BradleyTerryTrain, RLTrainingLoop | 14 |
@@ -145,9 +145,9 @@ backend/    Python 3.10+ · FastAPI · PyTorch
 | **Control** | Start | 1 |
 | **Utility** | Print, Reshape, Concat, Flatten, Linear, Visualize, Embedding, PythonScript, ScatterPlot2D, DecisionBoundary | 10 |
 | **Normalization** | BatchNorm1d, LayerNorm, GroupNorm, InstanceNorm2d | 4 |
-| **Tensor Operations** | Add, MatMul, Mean, Multiply, ScalarMultiply, Permute, Softmax, Argmax, Split, Squeeze, Stack, TensorCreate, Unsqueeze, MaskedFill, TensorStats, Subtract, Divide, Power, Maximum, Minimum, Remainder, MathFunction, Sqrt, Exp, Log, Abs, Clamp, Sum, Max, Min, Prod, Std, Var, Any, All, LogSumExp, CumSum, CumProd, Argmin, Compare, Where, LogicalOp, IsFinite, NanToNum, LogSoftmax | 15 |
+| **Tensor Operations** | Add, MatMul, Mean, Multiply, ScalarMultiply, Permute, Softmax, Argmax, Split, Squeeze, Stack, TensorCreate, Unsqueeze, MaskedFill, TensorStats, Subtract, Divide, Power, Maximum, Minimum, Remainder, MathFunction, Sqrt, Exp, Log, Abs, Clamp, Sum, Max, Min, Prod, Std, Var, Any, All, LogSumExp, CumSum, CumProd, Argmin, Compare, Where, LogicalOp, IsFinite, NanToNum, LogSoftmax, Cast, Cdist, Cholesky, Cross, Determinant, Diagonal, Dot, Eigh, Einsum, Expand, Flip, Gather, IndexSelect, Inverse, Kron, LpNormalize, MoveDim, Norm, Outer, Pad, QR, Repeat, Roll, Scatter, Select, Slice, Solve, Sort, SVD, TopK, Trace, Transpose, Tril, Triu, Unflatten | 80 |
 | **LLM** | LLMChat, Tokenizer, WordVector, TextEmbedding, EmbeddingScatter, CosineSimilarity, AttentionMask, AttentionHeatmap, PositionalEncoding, CausalLMModel, LMCrossEntropyLoss, LMTokenizer, TextCorpusDataset, LMTokenizedDataset, DataMixDataset, PerplexityEvaluate, TextGenerate, DocumentLoader, TextChunker, VectorStore, Retriever, PromptBuilder, HFTextGenerate | 23 |
-| **Classical** | KNN, LinearRegression, LogisticRegression, DecisionTreeClassifier, RandomForestClassifier, SVMClassifier, MLPClassifier, Accuracy, ClassificationMetrics, RegressionMetrics | 9 |
+| **Classical** | KNN, LinearRegression, LogisticRegression, DecisionTreeClassifier, RandomForestClassifier, SVMClassifier, MLPClassifier, Accuracy, ClassificationMetrics, RegressionMetrics | 10 |
 | **Diffusion** | Upsample, TimestepEmbedding, Lerp, GaussianNoise, DDPMSampler, DiffusionUNet, DiffusionTrainingLoop | 7 |
 | **VLA** | VLAModel, VLARollout, VLAActionEval, PushWorldEnv, PushWorldDemos | 5 |
 

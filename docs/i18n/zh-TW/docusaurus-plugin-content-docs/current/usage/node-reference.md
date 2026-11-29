@@ -14,7 +14,7 @@ CodefyUI 內建 **159 個節點**，涵蓋 **16 大類別**。已安裝的 [外�
 
 | 類別 | 節點 | 數量 |
 |----------|-------|------:|
-| **CNN** | Conv2d、Conv1d、Conv3d、Conv2dExplicit、ConvTranspose2d、ConvTranspose1d、MaxPool2d、AvgPool2d、AdaptiveAvgPool2d、AdaptiveMaxPool2d、MaxPool1d、MaxPool3d、AvgPool1d、AdaptiveAvgPool1d、BatchNorm2d、Dropout、Activation | 10 |
+| **CNN** | Conv2d、Conv1d、Conv3d、Conv2dExplicit、ConvTranspose2d、ConvTranspose1d、MaxPool2d、AvgPool2d、AdaptiveAvgPool2d、AdaptiveMaxPool2d、MaxPool1d、MaxPool3d、AvgPool1d、AdaptiveAvgPool1d、BatchNorm2d、Dropout、Activation | 17 |
 | **RNN** | LSTM、GRU、RNNCell | 3 |
 | **Transformer** | MultiHeadAttention、TransformerEncoder、TransformerDecoder、MoELayer | 4 |
 | **RL** | DQN、PPO、EnvWrapper、RewardModel、KLDivergence、PolicyRollout、PPOClipObjective、GroupRelativeAdvantage、Discount、GridWorldEnv、PreferenceDataset、BradleyTerryLoss、BradleyTerryTrain、RLTrainingLoop | 14 |
@@ -25,9 +25,9 @@ CodefyUI 內建 **159 個節點**，涵蓋 **16 大類別**。已安裝的 [外�
 | **控制 (Control)** | Start | 1 |
 | **工具 (Utility)** | Print、Reshape、Concat、Flatten、Linear、Visualize、Embedding、PythonScript、ScatterPlot2D、DecisionBoundary | 10 |
 | **正規化 (Normalization)** | BatchNorm1d、LayerNorm、GroupNorm、InstanceNorm2d | 4 |
-| **張量運算 (Tensor Operations)** | Add、MatMul、Mean、Multiply、ScalarMultiply、Permute、Softmax、Argmax、Split、Squeeze、Stack、TensorCreate、Unsqueeze、MaskedFill、TensorStats、Subtract、Divide、Power、Maximum、Minimum、Remainder、MathFunction、Sqrt、Exp、Log、Abs、Clamp、Sum、Max、Min、Prod、Std、Var、Any、All、LogSumExp、CumSum、CumProd、Argmin、Compare、Where、LogicalOp、IsFinite、NanToNum、LogSoftmax | 15 |
+| **張量運算 (Tensor Operations)** | Add、MatMul、Mean、Multiply、ScalarMultiply、Permute、Softmax、Argmax、Split、Squeeze、Stack、TensorCreate、Unsqueeze、MaskedFill、TensorStats、Subtract、Divide、Power、Maximum、Minimum、Remainder、MathFunction、Sqrt、Exp、Log、Abs、Clamp、Sum、Max、Min、Prod、Std、Var、Any、All、LogSumExp、CumSum、CumProd、Argmin、Compare、Where、LogicalOp、IsFinite、NanToNum、LogSoftmax、Cast、Cdist、Cholesky、Cross、Determinant、Diagonal、Dot、Eigh、Einsum、Expand、Flip、Gather、IndexSelect、Inverse、Kron、LpNormalize、MoveDim、Norm、Outer、Pad、QR、Repeat、Roll、Scatter、Select、Slice、Solve、Sort、SVD、TopK、Trace、Transpose、Tril、Triu、Unflatten | 80 |
 | **LLM** | LLMChat、Tokenizer、WordVector、TextEmbedding、EmbeddingScatter、CosineSimilarity、AttentionMask、AttentionHeatmap、PositionalEncoding、CausalLMModel、LMCrossEntropyLoss、LMTokenizer、TextCorpusDataset、LMTokenizedDataset、DataMixDataset、PerplexityEvaluate、TextGenerate、DocumentLoader、TextChunker、VectorStore、Retriever、PromptBuilder、HFTextGenerate | 23 |
-| **傳統機器學習 (Classical)** | KNN、LinearRegression、LogisticRegression、DecisionTreeClassifier、RandomForestClassifier、SVMClassifier、MLPClassifier、Accuracy、ClassificationMetrics、RegressionMetrics | 9 |
+| **傳統機器學習 (Classical)** | KNN、LinearRegression、LogisticRegression、DecisionTreeClassifier、RandomForestClassifier、SVMClassifier、MLPClassifier、Accuracy、ClassificationMetrics、RegressionMetrics | 10 |
 | **Diffusion** | Upsample、TimestepEmbedding、Lerp、GaussianNoise、DDPMSampler、DiffusionUNet、DiffusionTrainingLoop | 7 |
 | **VLA** | VLAModel、VLARollout、VLAActionEval、PushWorldEnv、PushWorldDemos | 5 |
 
