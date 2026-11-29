@@ -136,8 +136,12 @@ fetch_release_dist() {
 # 小時只給 60 次，同一個 NAT 後面的整間教室很快就用完，所以再看 release 頁面：
 # 它不受這個限制，會 302 到 .../releases/tag/<tag>。一律回傳 0。
 resolve_release_tag() {
+  # 每個來源都只接受版本號字元、不以 - 開頭（與 scripts/dev.py 相同）。
+  local valid='^[A-Za-z0-9][A-Za-z0-9._+-]*$'
   if [[ "$RELEASE_TAG" != "latest" ]]; then
-    echo "$RELEASE_TAG"
+    if [[ "$RELEASE_TAG" =~ $valid ]]; then
+      echo "$RELEASE_TAG"
+    fi
     return 0
   fi
   local api="https://api.github.com/repos/${RELEASE_REPO}/releases/latest"
@@ -146,10 +150,11 @@ resolve_release_tag() {
   tag="$(curl -fsSL --connect-timeout 10 --retry 2 "$api" 2>/dev/null \
     | grep -m1 '"tag_name"' \
     | sed -E 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')" || true
-  if [[ -n "$tag" ]]; then
+  if [[ -n "$tag" && "$tag" =~ $valid ]]; then
     echo "$tag"
     return 0
   fi
+  tag=""
   # 用 HEAD 跟著轉址走，只看最後停在哪個網址；curl 失敗時的輸出不採用。
   if final="$(curl -fsSLI -o /dev/null -w '%{url_effective}' --connect-timeout 10 --retry 2 "$page" 2>/dev/null)"; then
     case "$final" in
@@ -158,7 +163,7 @@ resolve_release_tag() {
   fi
   # 只接受單純的版號字元：還沒有 release 時頁面轉到別處，URL 編碼過的（含 %）
   # 也當作查不到。
-  if [[ "$tag" =~ ^[A-Za-z0-9._+-]+$ ]]; then
+  if [[ "$tag" =~ $valid ]]; then
     echo "$tag"
   fi
   return 0
@@ -185,7 +190,10 @@ ok "$(git --version)"
 step "uv"
 if ! command -v uv &>/dev/null; then
   warn "未安裝，正在安裝..."
-  curl -LsSf https://astral.sh/uv/install.sh | sh
+  # The versioned installer pins uv and carries the sha256 of every archive
+  # it downloads; the bare /uv/install.sh is whatever astral.sh serves today.
+  # Keep this version in step with install.ps1, scripts/dev.py and CI.
+  curl -LsSf https://astral.sh/uv/0.13.8/install.sh | sh
   export PATH="$HOME/.local/bin:$PATH"
 fi
 ok "$(uv --version)"

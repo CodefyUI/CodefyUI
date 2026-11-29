@@ -60,11 +60,13 @@ jobs:
         # forward-compatibility issues early.
         python: ['3.10', '3.11', '3.12']
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Install uv
         run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
+          curl -LsSf https://astral.sh/uv/0.13.8/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Provision Python ${{ matrix.python }}
@@ -174,7 +176,9 @@ jobs:
     env:
       ONEDNN_MAX_CPU_ISA: AVX512_CORE_BF16
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       # Astral's own action rather than the ubuntu job's `curl | sh`. The
       # PowerShell installer edits the *user* PATH in the registry, which an
@@ -182,7 +186,9 @@ jobs:
       # would need us to guess its install directory and echo that into
       # $GITHUB_PATH. The action does that correctly and is maintained by the
       # same people as the installer.
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.13.8"   # same uv as the curl installs above and install.ps1
 
       - name: Verify uv is on PATH
         run: uv --version
@@ -334,15 +340,17 @@ jobs:
     # The suite measured 19-22 min on a slow runner, plus setup (cancelled at 25).
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           # Pinned to the major matching frontend/pnpm-lock.yaml's
           # `lockfileVersion: '9.0'`, same as frontend-build.yml.
           version: 9
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '24'
           cache: 'pnpm'
@@ -357,7 +365,7 @@ jobs:
 
       - name: Install uv
         run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
+          curl -LsSf https://astral.sh/uv/0.13.8/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Provision Python 3.11
@@ -408,11 +416,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Install uv
         run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
+          curl -LsSf https://astral.sh/uv/0.13.8/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Provision Python 3.11
@@ -445,11 +455,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Install uv
         run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
+          curl -LsSf https://astral.sh/uv/0.13.8/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       # `uvx` pins the version so a new ruff release cannot turn main red
