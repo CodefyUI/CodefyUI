@@ -481,3 +481,37 @@ def test_diagonal_build(shape, offset):
 def test_diagonal_extract_needs_matrix():
     with pytest.raises(ValueError, match="Diagonal: extract needs a matrix.*mode to build"):
         DiagonalNode().execute({"tensor": torch.ones(3)}, {})
+
+
+# ---- interpolate --------------------------------------------------------------
+
+import torch.nn.functional as F  # noqa: E402
+
+from app.nodes.tensor_ops.interpolate_node import InterpolateNode  # noqa: E402
+
+
+@pytest.mark.parametrize("shape,params,kwargs", [
+    ((1, 2, 4, 4), {"scale_factor": 2.0, "mode": "nearest"}, {"scale_factor": 2.0, "mode": "nearest"}),
+    ((2, 3, 5, 7), {"size": "8,9", "mode": "bilinear", "align_corners": True},
+     {"size": (8, 9), "mode": "bilinear", "align_corners": True}),
+    ((1, 1, 6, 6), {"size": "3", "mode": "area"}, {"size": 3, "mode": "area"}),
+    ((1, 2, 4, 4), {"scale_factor": 1.5, "mode": "bicubic"}, {"scale_factor": 1.5, "mode": "bicubic", "align_corners": False}),
+    ((2, 3, 10), {"size": "4", "mode": "linear"}, {"size": 4, "mode": "linear", "align_corners": False}),
+])
+def test_interpolate_matches_torch(shape, params, kwargs):
+    x = torch.randn(*shape, requires_grad=True)
+    out = InterpolateNode().execute({"tensor": x}, params)["tensor"]
+    assert torch.allclose(out, F.interpolate(x, **kwargs))
+    out.sum().backward()
+    assert x.grad is not None
+
+
+@pytest.mark.parametrize("shape,params,msg", [
+    ((4, 4), {}, "tensor must be"),
+    ((1, 1, 4, 4), {"mode": "trilinear"}, "needs a 5-D input"),
+    ((1, 1, 4, 4), {"size": "2,3,4"}, "size must be 1 or 2 positive"),
+    ((1, 1, 4, 4), {"scale_factor": 0}, "scale_factor must be greater than 0"),
+])
+def test_interpolate_errors(shape, params, msg):
+    with pytest.raises(ValueError, match=f"Interpolate: .*{msg}"):
+        InterpolateNode().execute({"tensor": torch.ones(*shape)}, params)

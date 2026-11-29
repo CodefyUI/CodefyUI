@@ -1428,6 +1428,18 @@ const zhTW: NodeTranslations = {
       eps: '範數的下限，讓全為零的向量維持為零而不是 NaN',
     },
   },
+  Interpolate: {
+    description: '把空間維度縮放到指定大小或倍率',
+    details: '包裝 torch.nn.functional.interpolate。輸入為 (N, C, L)、(N, C, H, W) 或 (N, C, D, H, W)，只縮放前兩維之後的維度。' +
+      'size（每個空間維度一個整數，或一個整數套用全部）與 scale_factor 擇一。linear、bilinear、bicubic、trilinear 分別需要 3、4、4、5 維輸入；' +
+      'align_corners 只對這些模式有效。Upsample 是擴散模型用的固定倍率版本。',
+    params: {
+      size: '輸出的空間大小，例如 64,64（留空則用 scale_factor）',
+      scale_factor: '每個空間維度的倍率（size 留空時使用）',
+      mode: '重新取樣的方法',
+      align_corners: '讓輸入與輸出的角落像素對齊（僅線性類模式）',
+    },
+  },
   Mean: {
     description: '沿一或多個維度取平均',
     params: {
