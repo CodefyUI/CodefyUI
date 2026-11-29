@@ -1576,7 +1576,7 @@ const zhTW: NodeTranslations = {
   Add: {
     description: '兩個張量逐元素相加，支援廣播',
     params: {
-      alpha: 'tensor_b 的乘數：a + alpha * b',
+      alpha: 'tensor_b 的倍數：a + alpha * b',
     },
   },
   Multiply: {
@@ -1585,7 +1585,7 @@ const zhTW: NodeTranslations = {
   MaskedFill: {
     description: '把遮罩標記的位置換成常數，預設 $-\\infty$',
     details:
-      '放在 Softmax 之前：因為 $e^{-\\infty} = 0$，被擋住的位置會拿到恰好 0 的機率，其餘位置重新歸一化後加總仍為 1。' +
+      '放在 Softmax 之前：因為 $e^{-\\infty} = 0$，被擋住的位置會拿到恰好 0 的機率，其餘位置重新正規化後加總仍為 1。' +
       '改在 softmax 之後才歸零，該列就不再加總為 1。每一列至少要留一個位置不遮：整列都是 $-\\infty$ 時，' +
       'softmax 會得到 NaN。輸入張量必須是浮點數。',
     params: {
@@ -1618,7 +1618,7 @@ const zhTW: NodeTranslations = {
   },
   Einsum: {
     description: '對一到四個張量做愛因斯坦求和',
-    details: '包裝 torch.einsum。equation 用字母標示每個輸入的維度，依埠的順序（tensor_a、tensor_b……）每個已連接的輸入各一組，以逗號分隔；' +
+    details: '包裝 torch.einsum。equation 用字母標示每個輸入的維度，依連接埠的順序（tensor_a、tensor_b……），每個已連接的輸入各一組，以逗號分隔；' +
       '`->` 之後的字母是輸出的維度，沒出現在輸出的字母會被加總。`ij,jk->ik` 是矩陣乘法，`bij->bji` 是轉置，`ii->` 是跡，`i,j->ij` 是外積，`...ij,...jk->...ik` 是批次乘法。',
     params: {
       equation: '下標式，例如 ij,jk->ik（每個已連接的輸入一組）',
@@ -1651,7 +1651,7 @@ const zhTW: NodeTranslations = {
   },
   Inverse: {
     description: '方陣（或批次）的反矩陣或偽逆矩陣',
-    details: 'inverse 模式包裝 torch.linalg.inv：輸入為 (..., n, n) 且必須可逆，奇異矩陣會停止執行並給出說明。' +
+    details: 'inverse 模式包裝 torch.linalg.inv：輸入為 (..., n, n) 且必須可逆，奇異矩陣會停止執行並顯示說明。' +
       'pseudo 模式包裝 torch.linalg.pinv：任意 (..., m, n) 得到 (..., n, m)，奇異矩陣也可以。要解 A x = B 請改用 Solve，比乘上反矩陣更快也更精確。',
     params: {
       mode: 'inverse：可逆方陣的反矩陣；pseudo：Moore-Penrose 偽逆矩陣',
@@ -1662,13 +1662,13 @@ const zhTW: NodeTranslations = {
     details: '包裝 torch.linalg.det，輸入 (..., n, n)，輸出形狀為 (...)。開啟 log 時改用 torch.linalg.slogdet，' +
       '在 tensor 輸出 $\\log|\\det A|$、在 sign 輸出正負號（-1、0 或 1），在行列式本身會溢位或下溢時仍保持有限。未開啟 log 時，sign 是 det 的正負號。',
     params: {
-      log: '改輸出 log|det|（透過 slogdet）而非 det',
+      log: '改輸出 log|det|（以 slogdet 計算）而非 det',
     },
   },
   Solve: {
     description: '解線性方程組 A x = B，求 x',
-    details: 'exact 模式包裝 torch.linalg.solve：A 為可逆的 (..., n, n)，B 為 (..., n, k) 或 (..., n)，x 的形狀同 B，批次維度會廣播；A 奇異時停止執行並給出說明。' +
-      'least_squares 模式包裝 torch.linalg.lstsq：A 為 (..., m, n)，B 為 (..., m, k)，x (..., n, k) 使 $\\|Ax - B\\|$ 最小，也適用於過定與欠定的方程組。',
+    details: 'exact 模式包裝 torch.linalg.solve：A 為可逆的 (..., n, n)，B 為 (..., n, k) 或 (..., n)，x 的形狀同 B，批次維度會廣播；A 奇異時停止執行並顯示說明。' +
+      'least_squares 模式包裝 torch.linalg.lstsq：A 為 (..., m, n)，B 為 (..., m, k)，x 為 (..., n, k)，使 $\\|Ax - B\\|$ 最小，也適用於過定與欠定的方程組。',
     params: {
       mode: 'exact：可逆方陣 A；least_squares：任意 A，使殘差最小',
     },
@@ -1692,14 +1692,14 @@ const zhTW: NodeTranslations = {
   Cholesky: {
     description: 'Cholesky 分解因子 L，A = L L^T',
     details: '包裝 torch.linalg.cholesky，輸入 (..., n, n)，輸出同形狀的下三角矩陣（開啟 upper 時為上三角，A = U^T U）。只讀取 A 的下三角。' +
-      '矩陣不是正定時會停止執行並給出說明。輸入在 MPS 上時改在 CPU 計算。',
+      '矩陣不是正定時會停止執行並顯示說明。輸入在 MPS 上時改在 CPU 計算。',
     params: {
       upper: '改回傳上三角因子 U 而非 L',
     },
   },
   Eigh: {
     description: '對稱矩陣的特徵值與特徵向量',
-    details: '包裝 torch.linalg.eigh，輸入為對稱（Hermitian）矩陣 (..., n, n)：特徵值 (..., n) 由小到大，特徵向量 (..., n, n) 每一行（column）是一個特徵向量，' +
+    details: '包裝 torch.linalg.eigh，輸入為對稱（Hermitian）矩陣 (..., n, n)：特徵值 (..., n) 由小到大，特徵向量 (..., n, n) 每一行是一個特徵向量，' +
       '因此 A = V diag(w) V^T。只讀取 uplo 指定的三角。特徵向量只確定到正負號。輸入在 MPS 上時改在 CPU 計算。',
     params: {
       uplo: '讀取輸入的哪個三角：L（下）或 U（上）',
@@ -1739,7 +1739,7 @@ const zhTW: NodeTranslations = {
   },
   Split: {
     description: '沿指定維度把張量切成數個區塊',
-    details: '切法同 torch.chunk，維度長度無法整除時最後一塊會比較小，也可能切出的區塊比輸出埠還少。',
+    details: '切法同 torch.chunk，維度長度無法整除時最後一塊會比較小，也可能切出的區塊比輸出連接埠還少。',
     params: {
       chunks: '要切分的區塊數',
       dim: '要切分的維度',
@@ -1805,7 +1805,7 @@ const zhTW: NodeTranslations = {
   },
   Power: {
     description: '把每個元素取次方',
-    details: '包裝 torch.pow(tensor, exponent)。有接 exponent 輸入時用它（可與底數廣播的張量，逐元素）；沒接時用 exponent 參數，所有元素同一個指數。輸出為廣播後的形狀。整數底數配上小數或負數指數時改以 float32 計算，因為 torch 不接受整數的負整數次方。',
+    details: '包裝 torch.pow(tensor, exponent)。有接 exponent 輸入時用它（張量，須能與底數廣播，逐元素計算）；沒接時用 exponent 參數，所有元素同一個指數。輸出為廣播後的形狀。整數底數配上小數或負數指數時改以 float32 計算，因為 torch 不接受整數的負整數次方。',
     params: {
       exponent: '沒有接 exponent 輸入時使用的指數',
     },
@@ -1852,7 +1852,7 @@ const zhTW: NodeTranslations = {
   },
   MathFunction: {
     description: '逐元素套用 sqrt、exp、log、sin 等函數',
-    details: '呼叫 op 指定的 torch 函數（torch.sqrt、torch.exp、torch.log、torch.sin、torch.erf……）逐元素計算，輸出形狀與輸入相同。abs、neg、sign、square、floor、ceil、round 維持整數型別；其餘函數會把整數與布林輸入轉成 float32。超出定義域時依 torch 行為：負數的 sqrt 與 log 得到 NaN，log(0) 得到 -inf。',
+    details: '呼叫 op 指定的 torch 函式（torch.sqrt、torch.exp、torch.log、torch.sin、torch.erf……）逐元素計算，輸出形狀與輸入相同。abs、neg、sign、square、floor、ceil、round 維持整數型別；其餘函數會把整數與布林輸入轉成 float32。超出定義域時依 torch 行為：負數的 sqrt 與 log 得到 NaN，log(0) 得到 -inf。',
     params: {
       op: '要逐元素套用的函數',
     },
@@ -1991,9 +1991,9 @@ const zhTW: NodeTranslations = {
   },
   Max: {
     description: '沿指定維度取最大值，以及它的位置',
-    details: '只指定一個 dim 時包裝 torch.max(tensor, dim, keepdim)，兩個輸出埠都有值：tensor 是最大值，indices 是它們在該維度上的位置（與 Argmax 相同）。指定多個 dim 時包裝 torch.amax，indices 為空（None）。dim 留空則對所有元素取最大值，indices 是攤平後的位置。布林與整數輸入維持原型別。兩個張量逐元素比較請用 Maximum。',
+    details: '只指定一個 dim 時包裝 torch.max(tensor, dim, keepdim)，兩個輸出連接埠都有值：tensor 是最大值，indices 是它們在該維度上的索引（與 Argmax 相同）。指定多個 dim 時包裝 torch.amax，indices 為空（None）。dim 留空則對所有元素取最大值，indices 是攤平後的索引。布林與整數輸入維持原型別。兩個張量逐元素比較請用 Maximum。',
     params: {
-      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則取最大值於所有元素',
+      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則對所有元素取最大值',
       keepdim: '是否保留被縮減的維度',
     },
     inputs: {
@@ -2001,14 +2001,14 @@ const zhTW: NodeTranslations = {
     },
     outputs: {
       tensor: '最大值',
-      indices: '最大值的位置（指定多個 dim 時為 None）',
+      indices: '最大值的索引（指定多個 dim 時為 None）',
     },
   },
   Min: {
     description: '沿指定維度取最小值，以及它的位置',
-    details: '只指定一個 dim 時包裝 torch.min(tensor, dim, keepdim)，兩個輸出埠都有值：tensor 是最小值，indices 是它們在該維度上的位置（與 Argmin 相同）。指定多個 dim 時包裝 torch.amin，indices 為空（None）。dim 留空則對所有元素取最小值，indices 是攤平後的位置。布林與整數輸入維持原型別。兩個張量逐元素比較請用 Minimum。',
+    details: '只指定一個 dim 時包裝 torch.min(tensor, dim, keepdim)，兩個輸出連接埠都有值：tensor 是最小值，indices 是它們在該維度上的索引（與 Argmin 相同）。指定多個 dim 時包裝 torch.amin，indices 為空（None）。dim 留空則對所有元素取最小值，indices 是攤平後的索引。布林與整數輸入維持原型別。兩個張量逐元素比較請用 Minimum。',
     params: {
-      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則取最小值於所有元素',
+      dim: '要縮減的維度（逗號分隔整數，例如 \'-1\' 或 \'2,3\'）；留空則對所有元素取最小值',
       keepdim: '是否保留被縮減的維度',
     },
     inputs: {
@@ -2016,7 +2016,7 @@ const zhTW: NodeTranslations = {
     },
     outputs: {
       tensor: '最小值',
-      indices: '最小值的位置（指定多個 dim 時為 None）',
+      indices: '最小值的索引（指定多個 dim 時為 None）',
     },
   },
   Std: {
@@ -2131,7 +2131,7 @@ const zhTW: NodeTranslations = {
   },
   IsFinite: {
     description: '標出哪些元素是有限值、NaN 或無限大',
-    details: '依 check 包裝 torch.isfinite、torch.isnan 或 torch.isinf，輸出與輸入同形狀的布林張量。整數與布林張量永遠是有限值。接上 Any 可以檢查 loss 是否變成 NaN。',
+    details: '依 check 包裝 torch.isfinite、torch.isnan 或 torch.isinf，輸出與輸入同形狀的布林張量。整數與布林張量永遠是有限值。接上 Any 可以檢查損失是否變成 NaN。',
     params: {
       check: 'finite：不是 NaN 也不是 inf；nan：是 NaN；inf：是 +inf 或 -inf',
     },
@@ -2177,7 +2177,7 @@ const zhTW: NodeTranslations = {
   },
   TensorStats: {
     description: '張量的形狀、最小、最大、平均、總和與標準差',
-    details: '每項統計各有輸出埠，report 也會印進執行 Log；張量本身原樣傳出，可直接插在任何連線上。std 是母體標準差（除以 N）。float32 與 float64 輸入維持原本型別，與同一條連線上的 Mean 節點結果相同；' +
+    details: '每項統計各有輸出連接埠，report 也會印進執行記錄；張量本身原樣傳出，可直接插在任何連線上。std 是母體標準差（除以 N）。float32 與 float64 輸入維持原本型別，與同一條連線上的 Mean 節點結果相同；' +
       '整數、布林與半精度輸入改以 float64 計算。precision 只影響 report 文字。',
     params: {
       precision: 'report 文字的小數位數（純量埠不四捨五入）',
@@ -2210,7 +2210,7 @@ const zhTW: NodeTranslations = {
     details:
       '腳本要定義 run(inputs, params)；回傳的不是字典時視為 out1。只能碰 collections、itertools、' +
       'json、math、numpy、re、statistics、torch，限制的是能匯入哪些函式庫，不是它們能做什麼：這是防護欄，不是沙箱，' +
-      '程式碼以你的權限在 CodefyUI 行程內執行，只跑你信任的腳本。此節點不快取，每次都重跑。' +
+      '程式碼以你的權限在 CodefyUI 行程內執行，只執行你信任的腳本。此節點不快取，每次都重新執行。' +
       '輸入張量與產生它的節點共用同一塊記憶體，所以原地修改（x += 1、x[0] = 0、x.add_(1)）會報錯；' +
       '請建立新張量（x = x + 1，或先 x = x.clone()）。',
     params: {
@@ -2218,7 +2218,7 @@ const zhTW: NodeTranslations = {
       input_ports: '輸入連接埠 in1..inN 的數量（1..8）',
       output_ports: '輸出連接埠 out1..outN 的數量（1..8）',
       input_types: '每個輸入連接埠的資料型別，以逗號分隔。列得比連接埠少時，最後一項會沿用到其餘連接埠。',
-      output_types: '每個輸出連接埠的資料型別，以逗號分隔。ANY 可接到任何地方；填入實際型別則可讓流程驗證器替你檢查接線。',
+      output_types: '每個輸出連接埠的資料型別，以逗號分隔。ANY 可接到任何地方；填入實際型別則可讓流程驗證器替你檢查連線。',
     },
   },
   Reshape: {
@@ -2249,10 +2249,10 @@ const zhTW: NodeTranslations = {
   },
 
   Flatten: {
-    description: '從 start_dim 起把張量的維度展平',
+    description: '從 start_dim 起把張量的維度攤平',
     details: '底層是 nn.Flatten，從 start_dim 到最後一維全部合併成一維。',
     params: {
-      start_dim: '開始展平的維度',
+      start_dim: '開始攤平的維度',
     },
   },
   Linear: {
@@ -2276,7 +2276,7 @@ const zhTW: NodeTranslations = {
     description: '把整數索引對應到可訓練權重矩陣 $W$ 的列',
     details:
       '底層是 nn.Embedding，即 $E[i] = W[i, :]$，這張表會跟著整張圖一起訓練。padding_idx 小於 0 ' +
-      '代表不設 padding 列。要用 GloVe 這類預訓練詞向量請改用 LLM 分類下的 WordVector 節點。',
+      '代表不設填充列。要用 GloVe 這類預訓練詞向量請改用 LLM 分類下的 WordVector 節點。',
     params: {
       num_embeddings: '詞彙表大小',
       embedding_dim: '每個嵌入向量的維度',
@@ -2285,24 +2285,24 @@ const zhTW: NodeTranslations = {
   },
 
   TextInput: {
-    description: '輸入一段文字，輸出給任何 STRING 輸入埠',
+    description: '輸入一段文字，輸出給任何 STRING 輸入連接埠',
     params: {
-      value: '多行文字。可以拖曳 textarea 右下角調整大小。',
+      value: '多行文字。可以拖曳文字方塊右下角調整大小。',
     },
   },
   DecisionBoundary: {
     description: '把訓練好的分類器 2D 決策區域上色，並疊上訓練點',
     details:
-      'model 要接 Classifier 節點的輸出：節點會在涵蓋 x_train 的密格上呼叫 predict()，而且只支援 2D 特徵。' +
+      'model 要接 Classifier 節點的輸出：節點會在涵蓋 x_train 的密集格點上呼叫 predict()，而且只支援 2D 特徵。' +
       'grid_steps 越大邊界越平滑也越慢；show_support_vectors 只在 model 是 SVM 時有效。',
     params: {
       grid_steps: '每軸鋪幾格（越大邊界越平滑、越慢）。',
-      show_support_vectors: '標出支持向量（只有 SVM 的 model 帶這個資訊；其他分類器會自動忽略）。',
+      show_support_vectors: '標出支援向量（只有 SVM 的 model 帶這個資訊；其他分類器會自動忽略）。',
       title: '圖標題。',
     },
     inputs: {
-      model: 'Classifier 節點吐出的 model（訓練好的分類器）。',
-      x_train: '訓練特徵 [N, 2]（決定畫布範圍、疊點；只支援 2D）。',
+      model: 'Classifier 節點輸出的模型（訓練好的分類器）。',
+      x_train: '訓練特徵 [N, 2]（決定繪圖範圍、疊點；只支援 2D）。',
       y_train: '訓練標籤（長度 N，給疊點上色）。',
     },
     outputs: {
@@ -2316,7 +2316,7 @@ const zhTW: NodeTranslations = {
       title: '圖標題。',
     },
     inputs: {
-      points: '2D 點，shape [N, 2]。',
+      points: '2D 點，形狀 [N, 2]。',
       labels: '每點的類別標籤（長度 N）；沒接就全部畫成同一色。',
     },
     outputs: {
@@ -2332,7 +2332,7 @@ const zhTW: NodeTranslations = {
       '同一段文字會被切成不同的樣子。cl100k_base、o200k_base、p50k_base 與 gpt2 來自 tiktoken，' +
       'BPE 表第一次載入後留在本機；其餘三個從 HuggingFace 下載 tokenizer.json。',
     params: {
-      family: 'Tokenizer 家族。tiktoken 完全離線可跑 cl100k/o200k/p50k/gpt2；其餘會在第一次使用時從 HuggingFace 下載 tokenizer.json。',
+      family: 'Tokenizer 家族。tiktoken 可完全離線使用 cl100k/o200k/p50k/gpt2；其餘會在第一次使用時從 HuggingFace 下載 tokenizer.json。',
       text: '要切分的文字。當沒有 `text` 輸入連線時使用此欄位。',
       show_special_tokens: '是否輸出 tokenizer 的特殊 token（BOS/EOS/CLS/SEP/...）。',
     },
@@ -2342,12 +2342,12 @@ const zhTW: NodeTranslations = {
     details:
       '預訓練向量會把語意相近的字放在一起，所以 $king - man + woman \\approx queen$。demo-16d ' +
       '是離線隨附的 59 字手工詞彙表，類比精確成立；glove-50d 是 word-vectors 套件包裡的 40 萬字 GloVe 表，' +
-      '只能近似；sentence-transformer 後端（sentence-embeddings 套件包）把每個字丟進現代編碼器，' +
+      '只能近似；sentence-transformer 後端（sentence-embeddings 套件包）把每個字交給現代編碼器，' +
       '單字結果更雜亂。',
     params: {
-      backend: '向量來源。灰掉的選項需要先到套件中心安裝對應的套件包；執行圖的時候永遠不會自動下載。',
+      backend: '向量來源。灰掉的選項需要先到套件中心安裝對應的套件包；執行圖時絕不會自動下載。',
       words: '以空白或逗號分隔的單字列表。當沒有 `tokens` 輸入連線時使用此欄位。',
-      normalize: '對每個向量做 L2 正規化。下游若要用點積算 cosine similarity，請打開此選項。',
+      normalize: '對每個向量做 L2 正規化。下游若要用點積計算餘弦相似度，請開啟此選項。',
       keep_oov: '對詞彙表外的字輸出零向量，而不是直接略過。只對表格型後端（demo-16d、glove-50d）有意義；句子模型會為每個字都算出向量。',
     },
   },
@@ -2356,7 +2356,7 @@ const zhTW: NodeTranslations = {
     details: 'PCA 取變異數最大的方向，線性、結果固定、快。t-SNE 保留原空間中的鄰近關係，群聚通常更緊，但每個種子的版面都不同。座標會縮放到 [-1, 1]。',
     params: {
       method: 'PCA：線性、決定性、快。t-SNE：非線性、保留局部鄰域結構。',
-      perplexity: '只在 t-SNE 使用 — 局部親和模型的鄰域大小。',
+      perplexity: '只在 t-SNE 使用：局部親和模型的鄰域大小。',
       seed: '隨機種子（給 t-SNE）。同樣的種子會得到一樣的版面。',
     },
   },
@@ -2368,7 +2368,7 @@ const zhTW: NodeTranslations = {
     params: {
       top_k: '每個 query 要回傳的最相似 key 數量。',
       exclude_self_words:
-        '要從 top-k 排除的標籤（以逗號分隔）。在類比示範中很有用：設成 "king,man,woman" 可以讓 top-1 直接顯示 queen。',
+        '要從 top-k 排除的標籤（以逗號分隔）。在類比示範中很有用：設成「king,man,woman」 可以讓 top-1 直接顯示 queen。',
     },
   },
   PositionalEncoding: {
@@ -2388,11 +2388,11 @@ const zhTW: NodeTranslations = {
     details:
       'causal 擋掉嚴格在未來的位置，也就是 GPT 式 decoder 的樣式；padding 擋掉 token 等於 pad_token ' +
       '的整欄。序列長度取自 tokens 清單，或 tensor 輸入的第 0 維，所以 tensor 必須是序列在前' +
-      '（[seq] 或 [seq, d]）；batch 在前的 [B, seq, d] 會得到 [B, B] 的遮罩，請先取出單一序列。下游的注意力節點以 ' +
+      '（[seq] 或 [seq, d]）；批次在前的 [B, seq, d] 會得到 [B, B] 的遮罩，請先取出單一序列。下游的注意力節點以 ' +
       'scores.masked_fill(mask, -inf) 使用它。',
     params: {
       mode: 'causal：擋掉嚴格未來的位置（decoder 風格）。padding：擋掉值與 pad_token 相同的欄位。',
-      pad_token: '視為填補的字串符號，只在 padding 模式下使用。',
+      pad_token: '視為填充的 token 字串，只在 padding 模式下使用。',
     },
   },
   AttentionHeatmap: {
@@ -2409,25 +2409,25 @@ const zhTW: NodeTranslations = {
     description: 'GPT 式純解碼器：下個 token logits',
     details:
       '跟其他模型一樣接到 Optimizer 與 TrainingLoop，損失函數用 LMCrossEntropyLoss。預設值會建出約 ' +
-      '204M 參數的模型；把 d_model 與 n_layers 調小，筆電才訓練得動。改動任何結構參數都會丟棄已保存的權重。',
+      '204M 參數的模型；把 d_model 與 n_layers 調小，筆電才訓練得動。改動任何結構參數都會丟棄已儲存的權重。',
     params: {
-      vocab_size: '模型認得幾種不同的 token。必須與餵進來的 tokenizer 一致 — 50257 是 GPT-2 的詞彙量，257 是 LMTokenizer 的 byte 編碼。',
-      d_model: 'residual stream 的寬度：每個 token 穿過整個網路時所攜帶的向量大小。必須能被 n_heads 整除。',
-      n_layers: '堆疊幾層 transformer block。深度決定了模型能做幾步推理，成本隨層數線性增加。',
-      n_heads: '每一層的寬度要切給幾個 attention head。head 越多、同時追蹤的關係越多，但每個 head 的子空間就越窄（寬度為 d_model / n_heads）。',
-      d_ff: '每個 block 內部 MLP 的隱藏層寬度，慣例是 d_model 的 4 倍。模型有三分之二的參數住在這裡。',
+      vocab_size: '模型認得幾種不同的 token。必須與輸入的 tokenizer 一致，50257 是 GPT-2 的詞彙量，257 是 LMTokenizer 的位元組編碼。',
+      d_model: '殘差流的寬度：每個 token 穿過整個網路時所攜帶的向量大小。必須能被 n_heads 整除。',
+      n_layers: '堆疊幾層 Transformer 區塊。深度決定了模型能做幾步推理，成本隨層數線性增加。',
+      n_heads: '每一層的寬度要切給幾個注意力頭。頭越多、同時追蹤的關係越多，但每個 head 的子空間就越窄（寬度為 d_model / n_heads）。',
+      d_ff: '每個區塊內部 MLP 的隱藏層寬度，慣例是 d_model 的 4 倍。模型有三分之二的參數集中在這裡。',
       max_seq_len: '模型有位置資訊可用的最長序列長度（單位：token）。超過長度的批次會直接報錯而不是截斷；生成時會以這個大小滑動視窗。',
-      tie_embeddings: '讓輸入的 embedding 與輸出的 head 共用同一個矩陣。小模型的標準作法：可以省下 vocab_size x d_model 個參數，而且通常還會更好。',
+      tie_embeddings: '讓輸入的嵌入層與輸出層共用同一個矩陣。小模型的標準作法：可以省下 vocab_size x d_model 個參數，而且通常還會更好。',
       positional: '模型如何知道一個 token 在什麼位置。learned = 每個位置一個訓練出來的向量（GPT-2）；sinusoidal = 固定的 sin/cos 表（Vaswani et al.）；rope = 依位置旋轉 query 與 key（Llama），對更長的文字外推得最好。',
-      norm: '每個 sub-layer 前面的正規化層。rmsnorm 少了減平均與 bias — 稍微便宜一點，也是現代開源模型的選擇。',
+      norm: '每個子層前面的正規化層。rmsnorm 少了減平均與偏置，稍微便宜一點，也是現代開源模型的選擇。',
       activation: 'MLP 的非線性函數。gelu 是 transformer 的預設；silu（又叫 swish）是 Llama 的選擇；relu 最便宜。',
-      dropout: '訓練時被歸零的 activation 比例（0 = 關閉）。大語料預訓練通常關著；在小資料集上微調時再調高。',
-      gradient_checkpointing: '反向傳播時重新計算每個 block，而不是把 activation 存下來：記憶體省很多，時間多花約 30%。當一個 batch 塞不進顯卡時再打開。',
+      dropout: '訓練時被歸零的活化值比例（0 = 關閉）。大語料預訓練通常關著；在小資料集上微調時再調高。',
+      gradient_checkpointing: '反向傳播時重新計算每個區塊，而不是把活化值存下來：記憶體省很多，時間多花約 30%。當一個批次放不進顯卡記憶體時再開啟。',
       init_std: '權重初始化所用常態分布的標準差。0.02 是 GPT-2 的值；寫回 residual stream 的那幾個投影層還會再除以 sqrt(2 x n_layers)。',
       seed: '權重初始化的隨機種子。同樣的種子會得到同樣的起始模型，兩次跑的差別就只有你改掉的部分。',
       n_kv_heads: 'Grouped-query attention 的 key/value 頭數。0 = 與 n_heads 相同（標準多頭注意力）；較少時一組 query 頭共享一個 K/V 頭（GQA），1 就是 multi-query attention。必須能整除 n_heads。',
-      qk_norm: '在注意力點積前對每個頭的 query 與 key 做 RMS 正規化 — 高學習率訓練的標準穩定手段。',
-      bias: '注意力與 MLP 投影層的 bias 項。關閉即 Llama 式無 bias 線性層；參數量會有可量測的變化。',
+      qk_norm: '在注意力點積前對每個頭的 query 與 key 做 RMS 正規化，高學習率訓練的標準穩定手段。',
+      bias: '注意力與 MLP 投影層的偏置項。關閉即 Llama 式無偏置線性層；參數量會有可量測的變化。',
     },
   },
   LMCrossEntropyLoss: {
@@ -2461,7 +2461,7 @@ const zhTW: NodeTranslations = {
     params: {
       source: '文字的來源：HuggingFace Hub 上已發布的資料集，或這台機器上的 .txt 檔。',
       dataset_name:
-        'HuggingFace Hub 的 repo id。TinyStories 大約有 200 萬篇簡單的兒童故事 — 小到訓練得動，也淺到可以直接用肉眼判斷輸出好不好。',
+        'HuggingFace Hub 的 repo id。TinyStories 大約有 200 萬篇簡單的兒童故事，小到訓練得動，也淺到可以直接用肉眼判斷輸出好不好。',
       subset: '多組態（multi-config）資料集要用的組態名稱，例如 wikitext-103-raw-v1（留空 = 該資料集的預設組態）。',
       split: '要載入哪一個 split：train/test/validation，或 HF 的切片語法（例如 train[:5000]）。',
       text_column: '存放文件文字的欄位名稱。慣例是 text；若填錯，錯誤訊息會列出實際有哪些欄位。',
@@ -2471,7 +2471,7 @@ const zhTW: NodeTranslations = {
       split_lines:
         '把每一行當成一份獨立文件，而不是把整個檔案讀成一份。每行一句／一筆的檔案請打開；散文請關著，因為換段落並不代表換文件。',
       max_rows:
-        '最多保留幾份文件（0 = 全部）。Hub 來源會把它轉成 split 切片，所以其餘資料根本不會下載 — 這是在大語料上試跑整張圖最快的方式。',
+        '最多保留幾份文件（0 = 全部）。Hub 來源會把它轉成 split 切片，所以其餘資料根本不會下載，這是在大語料上試跑整張圖最快的方式。',
     },
   },
   LMTokenizedDataset: {
@@ -2482,13 +2482,13 @@ const zhTW: NodeTranslations = {
       '只有第一次要花時間 tokenize；這份快取不會自動清除，要清請用 `cdui cache prune`。',
     params: {
       seq_len:
-        '每個訓練區塊有幾個 token — 也就是模型學習時看到的上下文長度。不能超過模型的 max_seq_len。越長，attention 的記憶體成本以平方成長。',
+        '每個訓練區塊有幾個 token，也就是模型學習時看到的上下文長度。不能超過模型的 max_seq_len。越長，attention 的記憶體成本以平方成長。',
       append_eos:
         '在每份文件後面加上 end-of-text token。建議保持開啟：少了它，模型會學到一個故事會直接接到下一個故事，生成時也永遠不會停。',
       max_tokens: '取到這麼多 token 就停（0 = 整份語料）。這是讓一個 epoch 能在一堂課內跑完最快的手段。',
       cache: '把打包好的 token 存到磁碟，語料與設定沒變時就直接重用。若你正在原地編輯語料檔，請關掉。',
       cache_dir:
-        '存放 token 快取檔的子目錄（留空 = 資料目錄下的共用快取）。語料、tokenizer、seq_len、append_eos、max_tokens 每換一種組合就多一個檔案，每個 token 佔 8 bytes — 一億 token 的語料每個檔案約 800 MB，而且不會自動刪除。用 `cdui cache list` 看有哪些，用 `cdui cache prune` 清掉。',
+        '存放 token 快取檔的子目錄（留空 = 資料目錄下的共用快取）。語料、tokenizer、seq_len、append_eos、max_tokens 每換一種組合就多一個檔案，每個 token 佔 8 bytes，一億 token 的語料每個檔案約 800 MB，而且不會自動刪除。用 `cdui cache list` 看有哪些，用 `cdui cache prune` 清掉。',
     },
   },
   DataMixDataset: {
@@ -2500,9 +2500,9 @@ const zhTW: NodeTranslations = {
       'concat 則是 corpus_1 全部跑完再接 corpus_2。混合只記錄（來源, 列號）索引，逐列惰性讀取。輸入接 TextCorpusDataset ' +
       '的輸出，結果餵給 LMTokenizedDataset。',
     params: {
-      sources: '這顆節點有幾個語料輸入埠。',
+      sources: '這顆節點有幾個語料輸入連接埠。',
       weights: '逗號分隔的權重，每個來源一個（會正規化；concat 不使用）。留空：平均權重。ratio：各來源在輸出中的占比。interleave：只影響順序；每一列都只用一次，所以輸出占比等於各語料的大小。',
-      mode: 'ratio：輸出 total_rows 列，依權重分配，必要時重複或抽樣，順序由種子決定。interleave：每一列用一次，權重決定種子化順序中的分布。concat：corpus_1 全部、再 corpus_2… — 有順序的課程。',
+      mode: 'ratio：輸出 total_rows 列，依權重分配，必要時重複或抽樣，順序由種子決定。interleave：每一列用一次，權重決定種子化順序中的分布。concat：corpus_1 全部、再 corpus_2……，適合有順序的課程。',
       total_rows: '只用於 ratio 模式：輸出的列數。0 = 各語料列數總和。',
       seed: '混合的種子（interleave 的順序、ratio 抽哪些列與順序）— 相同種子與輸入會重現同一個混合。',
     },
@@ -2514,10 +2514,10 @@ const zhTW: NodeTranslations = {
       '所以在 50257 個 token 的詞彙表上亂猜就是 50257。這個平均是「每個 token」的，而且綁定這份資料集與這套 ' +
       'tokenizer，只有用同樣方式量出來的數字才能互相比較。標籤為 -100 的位置會跳過。',
     params: {
-      batch_size: '一次計分幾個區塊。它不會改變結果 — 平均是以 token 數加權，而不是以批次數加權 — 只影響速度與記憶體。',
+      batch_size: '一次計分幾個區塊。它不會改變結果（平均是以 token 數加權，而不是以批次數加權），只影響速度與記憶體。',
       max_batches: '跑到這麼多批次就停（0 = 整份資料集）。適合上課時快速估一下；實際量了多少可以看 `tokens` 輸出。',
       device: '此節點的裝置。auto 跟隨這次執行的裝置。送到 worker 且拿到多個裝置的執行，會依列出的順序把它們看成 cuda:0..N-1，所以可以用這個位置把節點固定在其中任一個。',
-      precision: '前向傳播使用的混合精度。在 Ampere 之後的顯卡上，bf16 大約可以省下一半的 activation 記憶體，長上下文往往得靠它才量得動；損失本身仍然以 fp32 累加。裝置若無法支援所選精度，會退回 fp32 並在 log 中說明。',
+      precision: '前向傳播使用的混合精度。在 Ampere 之後的顯卡上，bf16 大約可以省下一半的活化值記憶體，長上下文往往得靠它才量得動；損失本身仍然以 fp32 累加。裝置若無法支援所選精度，會退回 fp32 並在 log 中說明。',
     },
   },
   TextGenerate: {
@@ -2531,7 +2531,7 @@ const zhTW: NodeTranslations = {
       max_new_tokens: '最多生成幾個 token。每一個都要對「目前已經寫出來的全部內容」重新跑一次前向傳播，所以這是決定本節點要跑多久的旋鈕。',
       temperature: '取樣前先把分數除以這個值：小於 1 會讓分布更尖銳，大於 1 會更平坦。0 = greedy，永遠取單一最可能的 token，結果可重現但容易繞圈打轉。',
       top_k: '只從分數最高的 k 個 token 中取樣（0 = 關閉）。這是避免某個五萬分之一的 token 把整句話帶偏的手段。',
-      top_p: 'Nucleus 取樣：從機率最高的 token 開始累加，直到總和達到 p，就只從這些 token 取樣（1 = 關閉）。與 top_k 不同的是這個切點會自動調整 — 模型有把握時就窄，沒把握時就寬。',
+      top_p: 'Nucleus 取樣：從機率最高的 token 開始累加，直到總和達到 p，就只從這些 token 取樣（1 = 關閉）。與 top_k 不同的是這個切點會自動調整，模型有把握時就窄，沒把握時就寬。',
       seed: '取樣所用的隨機種子。同樣的種子加上同樣的模型，在任何裝置上都會得到同樣的文字，所以比較兩個 temperature 時，差異就只來自 temperature。',
       device: '此節點的裝置。auto 跟隨這次執行的裝置。送到 worker 且拿到多個裝置的執行，會依列出的順序把它們看成 cuda:0..N-1，所以可以用這個位置把節點固定在其中任一個。',
     },
@@ -2584,7 +2584,7 @@ const zhTW: NodeTranslations = {
   VectorStore: {
     description: '把各塊的嵌入向量與文字打包成可搜尋的索引',
     details:
-      '索引就是一個 [N, D] 矩陣加上 N 段文字，預設度量是 cosine — 每列都存成單位長度，所以搜尋只是一次矩陣乘法。index ' +
+      '索引就是一個 [N, D] 矩陣加上 N 段文字，預設度量是 cosine，每列都存成單位長度，所以搜尋只是一次矩陣乘法。index ' +
       '接到 Retriever。它只存在記憶體裡，重新執行時會從快取的嵌入在幾毫秒內重建。',
     params: {
       metric: 'cosine 忽略向量長度，是句子嵌入訓練時所用的度量；dot 是原始內積，給長度本身有意義的嵌入用。',
@@ -2668,7 +2668,7 @@ const zhTW: NodeTranslations = {
       '的標準配方。輸出形狀為 [B, embed_dim]；sin 與 cos 各佔一半，所以 embed_dim 必須是偶數。',
     params: {
       embed_dim: '時間向量的維度，必須是偶數（sin/cos 各半）。',
-      max_period: '頻率組中最大的週期 — 控制能分辨多少個不同的時間步。',
+      max_period: '頻率組中最大的週期，控制能分辨多少個不同的時間步。',
       seed: '投影層初始化的隨機種子。',
     },
   },
@@ -2775,7 +2775,7 @@ const zhTW: NodeTranslations = {
     description: '迷你視覺-語言-動作策略：由影像與指令預測一段動作',
     details:
       'head_type 在 flow_matching（pi0/SmolVLA 路線：對動作區塊加噪、學習速度場、推論時 Euler 積分）與 ' +
-      'regression（直接預測、用 MSE）之間切換，其餘設定相同。配對的 loss_fn 由輸出埠提供，與 model 一起接到 ' +
+      'regression（直接預測、用 MSE）之間切換，其餘設定相同。配對的 loss_fn 由輸出連接埠提供，與 model 一起接到 ' +
       'TrainingLoop。chunk、image_size 需與 demos 和 env 節點一致，預設約 3.2M 參數。',
     params: {
       head_type: 'flow_matching：pi0/SmolVLA 式速度場 + Euler 取樣。regression：直接預測區塊、MSE。loss_fn 輸出自動跟隨此選擇',
@@ -2783,14 +2783,14 @@ const zhTW: NodeTranslations = {
       n_layers: '主幹深度（作用在 [視覺; 文字] token 上）',
       n_heads: '注意力頭數（主幹與 expert 共用）',
       expert_layers: '動作 expert 深度（區塊 query 自注意 + 對主幹交叉注意）',
-      chunk: '每次預測的動作數（區塊視野 H）——須與 PushWorldDemos 的 chunk 一致',
-      image_size: '輸入畫面邊長——須與 PushWorldEnv 的 image_size 一致',
-      vision_stem: 'conv：三層 stride-2 3x3 卷積。patchify：經典 ViT stem。1200 回合／45 epochs 預算下的控制 A/B 量到 patchify 領先（成功率 0.85 vs 0.45，同資料同 seed）——與 NeurIPS 2021 的 conv-stem 結論及本節點早先的混淆筆記相反；2400／110 完整預算目前只跑過 conv（0.97）。這顆旋鈕存在的目的就是把這件事定案',
+      chunk: '每次預測的動作數（區塊視野 H），須與 PushWorldDemos 的 chunk 一致',
+      image_size: '輸入畫面邊長，須與 PushWorldEnv 的 image_size 一致',
+      vision_stem: 'conv：三層 stride-2 3x3 卷積。patchify：經典 ViT stem。1200 回合／45 epochs 預算下的控制 A/B 量到 patchify 領先（成功率 0.85 vs 0.45，同資料同 seed），與 NeurIPS 2021 的 conv-stem 結論及本節點早先的混淆筆記相反；2400／110 完整預算目前只跑過 conv（0.97）。這顆旋鈕存在的目的就是把這件事定案',
       patch_size: '僅 patchify stem：方形 patch 邊長',
       action_dim: '動作向量寬度（PushWorld 為 2：dx, dy）',
-      max_text_len: '指令長度（位元組）——須與資料集編碼一致（PushWorldDemos 用 48）',
-      flow_steps: '僅 flow_matching：推論時的 Euler 積分步數（SmolVLA 用 10）。屬執行期旋鈕——修改不會丟棄已保存權重',
-      flow_time_dist: '僅 flow_matching：訓練取樣流時間 t 的分布。beta 偏重雜訊較大的一端（pi0 式）。執行期旋鈕——不影響已保存權重',
+      max_text_len: '指令長度（位元組），須與資料集編碼一致（PushWorldDemos 用 48）',
+      flow_steps: '僅 flow_matching：推論時的 Euler 積分步數（SmolVLA 用 10）。屬執行期旋鈕，修改不會丟棄已儲存權重',
+      flow_time_dist: '僅 flow_matching：訓練取樣流時間 t 的分布。beta 偏重雜訊較大的一端（pi0 式）。執行期旋鈕，不影響已儲存權重',
       dropout: '主幹與 expert 全程的 dropout',
       seed: '權重初始化種子',
     },
@@ -2803,9 +2803,9 @@ const zhTW: NodeTranslations = {
       '的顏色下指令，不看語言的策略成績不會改變。frames 會記錄回合畫面，成功鑲綠邊、逾時鑲紅邊。',
     params: {
       episodes: '評估回合數（種子流與訓練資料不相交）',
-      execute_k: '每個預測區塊執行幾步後重新規劃（後退視野）。同一策略實測：2 -> 46%、4 -> 34%、整塊 8 -> 20%——往區塊長度調大即可研究 open-loop 誤差累積',
+      execute_k: '每個預測區塊執行幾步後重新規劃（後退視野）。同一策略實測：2 -> 46%、4 -> 34%、整塊 8 -> 20%，往區塊長度調大即可研究 open-loop 誤差累積',
       max_steps: '單回合步數預算（覆蓋 env 設定）。學到的策略比腳本專家慢，預算太緊會把控制誤差記成逾時',
-      instruction_mode: 'normal：回合真實指令。swapped：改講干擾 puck 的顏色——語言接地消融。只看畫面的策略兩者同分；讀語言的策略在 swapped 下崩潰',
+      instruction_mode: 'normal：回合真實指令。swapped：改講干擾 puck 的顏色，語言接地消融。只看畫面的策略兩者同分；讀語言的策略在 swapped 下崩潰',
       record_episodes: '錄進 frames 的前 N 個回合（0 = 不錄）',
       seed: '評估種子（回合種子取自與 PushWorldDemos 預設不相交的偏移流；同一種子也固定 flow head 的取樣噪聲）',
       device: '此節點的裝置。auto 跟隨這次執行的裝置。送到 worker 且拿到多個裝置的執行，會依列出的順序把它們看成 cuda:0..N-1，所以可以用這個位置把節點固定在其中任一個。',
@@ -2865,7 +2865,7 @@ const zhTW: NodeTranslations = {
       '會擋住每個位置右側的內容，可選的 [seq, seq] 遮罩與它以 OR 合併。',
   },
   'edu:ActivationLayer': {
-    description: '往正在組裝的網路尾端加一個激活函數',
+    description: '往正在組裝的網路尾端加一個活化函數',
     details:
       '`function` 可選 relu、tanh、sigmoid、identity。identity 完全不加非線性，整疊 FFNLayer ' +
       '會塌回單一個線性映射。`model` 輸入必須接上，這顆要放在 FFNLayer 後面。',
@@ -2875,7 +2875,7 @@ const zhTW: NodeTranslations = {
     details:
       '`kind` 可選 SVM（kernel 為 rbf、linear 或 poly）、Decision Tree（`max_depth`，0 ' +
       '代表不限）或 Random Forest（`n_estimators`），三者都來自 scikit-learn。`model` 輸出可接到 ' +
-      'DecisionBoundary，SVM 的 model 還帶著支持向量座標。決策樹與隨機森林固定使用 random_state=0，' +
+      'DecisionBoundary，SVM 的 model 還帶著支援向量座標。決策樹與隨機森林固定使用 random_state=0，' +
       '所以改變執行的 seed 不會改變它們。',
   },
   'edu:Classifier': {
@@ -2926,7 +2926,7 @@ const zhTW: NodeTranslations = {
       '欄總和、除以列數、平方差、開根號，檢視器就能看到每個統計量是怎麼算出來的。',
   },
   'foundations:Edu-FFN': {
-    description: '兩層線性層夾一個激活函數，另外輸出隱藏層激活值',
+    description: '兩層線性層夾一個活化函數，另外輸出隱藏層活化值',
     details:
       '權重由 seed 初始化，同一個 seed 得到同一組權重。預設維度很小：embed_dim 8、hidden_dim 16；實務上 ' +
       'hidden_dim 通常是 embed_dim 的 4 倍。',
@@ -3019,7 +3019,7 @@ const zhTW: NodeTranslations = {
     description: '把表格排版成對齊的文字，含欄位名稱與列標籤',
     details:
       'max_rows 限制顯示的列數，結尾會有一行交代少了幾列；設為 0 則全部顯示。precision 決定非整數的小數位數；' +
-      '同一份文字也會從 text 輸出埠傳出。',
+      '同一份文字也會從 text 輸出連接埠傳出。',
   },
 
   // ── Eval pack (plugin) ──
