@@ -111,8 +111,17 @@ _LAZY_NAMES = frozenset({
 
 
 def _build() -> dict[str, Any]:
-    """Import torchvision and define the classes that subclass its own."""
-    from torchvision import datasets, transforms
+    """Import torchvision and define the classes that subclass its own.
+
+    The dataset classes are taken from the submodules that DEFINE them, not
+    from the ``torchvision.datasets`` package namespace. A test or a user
+    that replaced ``torchvision.datasets.MNIST`` before the first lazy read
+    used to have its replacement subclassed and registered in
+    ``BATCHED_FOR`` for the life of the process; the defining module is not
+    what such a patch touches.
+    """
+    from torchvision import transforms
+    from torchvision.datasets import cifar, mnist
 
     class DefaultVisionTransform(transforms.Compose):
         """The node's default pipeline, as a distinguishable type.
@@ -129,16 +138,16 @@ def _build() -> dict[str, Any]:
                 transforms.Normalize((0.5,), (0.5,)),
             ])
 
-    class MNIST(_BatchedDefaultTransform, datasets.MNIST):
+    class MNIST(_BatchedDefaultTransform, mnist.MNIST):
         pass
 
-    class FashionMNIST(_BatchedDefaultTransform, datasets.FashionMNIST):
+    class FashionMNIST(_BatchedDefaultTransform, mnist.FashionMNIST):
         pass
 
-    class CIFAR10(_BatchedDefaultTransform, datasets.CIFAR10):
+    class CIFAR10(_BatchedDefaultTransform, cifar.CIFAR10):
         pass
 
-    class CIFAR100(_BatchedDefaultTransform, datasets.CIFAR100):
+    class CIFAR100(_BatchedDefaultTransform, cifar.CIFAR100):
         pass
 
     built: dict[str, Any] = {}
@@ -149,12 +158,13 @@ def _build() -> dict[str, Any]:
     #: torchvision class -> its batched subclass. Keyed by the class object,
     #: not the name: the fast path applies to torchvision's own classes, and a
     #: class substituted for one of them (a test double, a monkeypatch) is used
-    #: as it is. Only these four: see the module docstring for SVHN and STL10.
+    #: as it is, whether it was substituted before or after this table was
+    #: built. Only these four: see the module docstring for SVHN and STL10.
     built["BATCHED_FOR"] = {
-        datasets.MNIST: MNIST,
-        datasets.FashionMNIST: FashionMNIST,
-        datasets.CIFAR10: CIFAR10,
-        datasets.CIFAR100: CIFAR100,
+        mnist.MNIST: MNIST,
+        mnist.FashionMNIST: FashionMNIST,
+        cifar.CIFAR10: CIFAR10,
+        cifar.CIFAR100: CIFAR100,
     }
     return built
 

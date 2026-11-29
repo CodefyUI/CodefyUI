@@ -15,7 +15,10 @@ from typing import Any
 
 
 def _build() -> type:
-    from torchvision.datasets import DatasetFolder, ImageFolder
+    # From the defining module, not the package namespace: a replacement
+    # patched onto ``torchvision.datasets.ImageFolder`` before the first lazy
+    # read must not become this class's base for the life of the process.
+    from torchvision.datasets.folder import DatasetFolder, ImageFolder
 
     class ClassListImageFolder(ImageFolder):
         """Numbers *classes* in the order given; a class with no folder has no samples.
