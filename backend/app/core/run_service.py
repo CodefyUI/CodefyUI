@@ -1505,7 +1505,9 @@ class _RunExclusion:
         # A cancelled run's dataset call may still be finishing in the
         # background (graph_engine._await_node_call). It holds no gate, so
         # this run is not made to wait for a download that may never end,
-        # but it could draw from the global RNGs: say so.
+        # but it could draw from the global RNGs. The run itself tells its
+        # user (a ``seed_not_guaranteed`` run warning from execute_graph);
+        # this line is for the server log.
         from .graph_engine import abandoned_node_calls
         if abandoned_node_calls():
             logger.warning(

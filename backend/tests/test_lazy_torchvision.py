@@ -140,3 +140,45 @@ def test_a_class_list_image_folder_loads_through_a_spawned_worker(tmp_path: Path
     loader = DataLoader(ds, batch_size=2, num_workers=1, multiprocessing_context="spawn")
     labels = torch.cat([y for _, y in loader]).tolist()
     assert labels == [0, 0, 2, 2]
+
+
+def test_a_dataset_class_patched_before_the_first_lazy_read_is_not_registered():
+    """A replacement for ``torchvision.datasets.MNIST`` (or ImageFolder) put
+    in place BEFORE the lazy classes are first built used to become their
+    base class and a ``BATCHED_FOR`` key for the life of the process. A fresh
+    interpreter, so the first read really is the first."""
+    code = textwrap.dedent("""
+        import torchvision.datasets as datasets
+        from torchvision.datasets import cifar, folder, mnist
+
+        class Fake:
+            pass
+
+        genuine = {name: getattr(datasets, name) for name in
+                   ("MNIST", "FashionMNIST", "CIFAR10", "CIFAR100", "ImageFolder")}
+        for name in genuine:
+            setattr(datasets, name, Fake)
+
+        from app.nodes.data import _batched_vision, _class_list_image_folder
+
+        table = _batched_vision.BATCHED_FOR
+        lazy_folder = _class_list_image_folder.ClassListImageFolder
+        for name, value in genuine.items():
+            setattr(datasets, name, value)
+
+        assert Fake not in table, table
+        assert set(table) == {mnist.MNIST, mnist.FashionMNIST,
+                              cifar.CIFAR10, cifar.CIFAR100}, table
+        assert table[mnist.MNIST] is _batched_vision.MNIST
+        assert not issubclass(_batched_vision.MNIST, Fake)
+        assert issubclass(_batched_vision.MNIST, mnist.MNIST)
+        assert not issubclass(lazy_folder, Fake)
+        assert issubclass(lazy_folder, folder.ImageFolder)
+        print("CLEAN")
+    """)
+    result = subprocess.run(
+        [sys.executable, "-c", code], cwd=BACKEND, capture_output=True, text=True,
+        env={**_clean_env(), "PYTHONPATH": str(BACKEND)},
+    )
+    assert result.returncode == 0, result.stderr
+    assert "CLEAN" in result.stdout, result.stdout

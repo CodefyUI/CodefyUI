@@ -1,13 +1,19 @@
 """Notice, once per run, when a training loss stops being a number.
 
-A loss that turns NaN or infinite does not fail anything: the optimizer
-keeps stepping on NaN gradients, the curve goes flat or empty, and the run
-finishes every remaining epoch. This watcher only LOOKS at loss values the
+A loss that turns NaN or infinite does not fail anything: the run finishes
+every remaining epoch and the curve goes flat or empty. What the optimizer
+does meanwhile depends on where the non-finite value is. NaN gradients
+usually ruin the weights, but an infinite loss can still have finite
+gradients that keep improving them (``(w - 1) ** 2 + inf``), and AMP's
+gradient scaler skips the bad steps, so the note says only what is true of
+every case: the value was seen, and training may be unstable. This watcher only LOOKS at loss values the
 loop has already read back to the host (a thinned per-batch metric point, a
 throttled progress frame, the epoch average). It never reads a tensor
 itself, so it adds no device synchronisation and changes no result.
 
-The first non-finite value it sees is reported through
+Because it samples, the batch it names is the first one at which it SAW a
+non-finite value, not necessarily the first one that had one. That value
+is reported through
 ``core.advisories.emit_advisory`` (server log, the run's durable
 ``run_warning`` event, and a ``__log__`` line for the canvas), together with
 the ``loss_not_finite`` hint from ``core.error_hints`` so the Execution Log
@@ -67,7 +73,7 @@ class LossWatch:
     def _report(self, number: float, *, epoch: int, step: int | None,
                 lr: Any) -> None:
         where = f"epoch {epoch}" + (f", batch {step}" if step else "")
-        parts = [f"The training loss became {number} at {where}"]
+        parts = [f"A non-finite training loss ({number}) was first seen at {where}"]
         values: dict[str, Any] = {"epoch": epoch, "value": str(number)}
         if step:
             values["step"] = step
@@ -82,8 +88,8 @@ class LossWatch:
         if lr_value is not None:
             parts.append(f" (learning rate {_short(lr_value)})")
             values["lr"] = _short(lr_value)
-        parts.append(". Training continues, but the weights are no longer "
-                     "being improved.")
+        parts.append(". Training continues and may be unstable. Check the "
+                     "learning rate and the input data.")
         sentence = "".join(parts)
         self.hint = {"id": LOSS_NOT_FINITE, "values": values}
         self.note = emit_advisory(
