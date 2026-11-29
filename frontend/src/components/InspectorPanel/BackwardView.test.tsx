@@ -120,7 +120,7 @@ describe('BackwardView', () => {
     await waitFor(() =>
       expect(
         screen.getByText(
-          'Run data expired — turn on Capture gradients in Settings and re-run',
+          'Run data expired. Turn on Capture gradients in Settings and run again.',
         ),
       ).toBeInTheDocument(),
     );
@@ -583,7 +583,7 @@ describe('BackwardView — a node the last run has nothing for', () => {
     render(<BackwardView runId="r1" nodeId="n1" />);
     await waitFor(() =>
       expect(
-        screen.getByText('Run data expired — turn on Capture gradients in Settings and re-run'),
+        screen.getByText('Run data expired. Turn on Capture gradients in Settings and run again.'),
       ).toBeInTheDocument(),
     );
     expect(mockGradIndex).toHaveBeenCalledWith('r1', 'n1', false);

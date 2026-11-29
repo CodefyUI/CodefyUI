@@ -119,10 +119,10 @@ const en = {
 
   // Menu: Export
   'toolbar.menu.export': 'Export',
-  'toolbar.export.empty': 'Canvas is empty — add some nodes before exporting.',
+  'toolbar.export.empty': 'Canvas is empty. Add some nodes before exporting.',
   'toolbar.exportJson': 'Export as JSON',
   'toolbar.exportJson.title': 'JSON file, including subgraphs',
-  'toolbar.exportJson.empty': 'Canvas is empty — add some nodes before exporting.',
+  'toolbar.exportJson.empty': 'Canvas is empty. Add some nodes before exporting.',
   'toolbar.export': 'Export as Subgraph',
   'toolbar.export.title': 'Save this graph as a reusable preset, listed in the Nodes tab',
   'toolbar.export.prompt': 'Enter a name for this subgraph:',
@@ -179,7 +179,7 @@ const en = {
     'The node type "{type}" is not installed here, so it cannot be copied in.',
   'toolbar.exportPython': 'Export as Python',
   'toolbar.exportPython.title': 'Python script that runs this graph; needs the CodefyUI backend environment',
-  'toolbar.exportPython.empty': 'Canvas has no executable nodes — add a node before exporting.',
+  'toolbar.exportPython.empty': 'Canvas has no executable nodes. Add a node before exporting.',
   'toolbar.exportPython.fail': 'Python export failed: {error}',
   // #557: a file param holding an absolute path ties the exported script to
   // this computer. `{nodes}` names up to three as `Block ▸ Node (path)`;
@@ -198,7 +198,7 @@ const en = {
   'toolbar.exportDiagram.svg': 'Export Diagram (SVG)',
   'toolbar.exportDiagram.png': 'Export Diagram (PNG)',
   'toolbar.exportDiagram.title': 'Image of nodes, ports and connections; no parameter values',
-  'toolbar.exportDiagram.empty': 'Canvas is empty — add some nodes before exporting.',
+  'toolbar.exportDiagram.empty': 'Canvas is empty. Add some nodes before exporting.',
   'toolbar.exportDiagram.fail': 'Diagram export failed: {error}',
 
   // Status
@@ -219,16 +219,16 @@ const en = {
   // toast and the same line in the Execution Log.
   'status.runInterrupted': 'The server stopped or restarted, so this run was interrupted.',
   'status.runNotStarted':
-    'This run was not started — the server is busy with other runs. Try again when one finishes.',
+    'This run was not started because the server is busy with other runs. Try again when one finishes.',
   'status.runUnconfirmed':
     'The connection dropped before the server confirmed this run. The Runs panel shows whether it started.',
 
   // Connection (WebSocket reconnect surface)
-  'connection.lost': 'Connection lost — reconnecting…',
+  'connection.lost': 'Connection lost. Reconnecting…',
   'connection.restored': 'Connection restored',
   'connection.failed': 'Could not reconnect to the execution server',
   'connection.tooLarge':
-    'Graph too large to send — the server refused the message and closed the '
+    'Graph too large to send. The server refused the message and closed the '
     + 'connection. Simplify the graph, or raise the server’s WebSocket '
     + 'message limit (CODEFYUI_WS_MAX_MESSAGE_BYTES).',
 
@@ -376,7 +376,7 @@ const en = {
   'learn.requires.download': 'Downloads data on first run',
   'learn.requires.gpu': 'Much faster on a GPU',
   'learn.requires.plugin': 'Needs the {plugin} pack',
-  'learn.storageOff': 'This browser is not saving progress; it lasts until the page reloads.',
+  'learn.storageOff': 'This browser is not saving progress. Your progress is kept only until the page reloads.',
 
   // Sidebar: Custom & Plugins tab (#126)
   'customTab.section.nodes': 'Custom Nodes',
@@ -401,13 +401,13 @@ const en = {
   'config.outputs': 'Outputs',
   'config.optional': 'optional',
   'config.execution': 'Execution',
-  'config.range': 'Range: {min} — {max}',
+  'config.range': 'Range: {min} to {max}',
   // Inline tensor grid editor (ConfigPanel). `{mode}` is rendered as a <code>
   // span holding the `value_mode` parameter name: it is the one word here the
   // reader has to go and find in the panel, so it must not read as prose.
   'tensorGrid.needExplicit': 'Set {mode} to explicit to edit these values.',
   'tensorGrid.tooLarge':
-    '{total} elements is too many to edit here (max {max}) — set {mode} to random, zeros, ones or arange.',
+    '{total} elements is too many to edit here (max {max}). Set {mode} to random, zeros, ones or arange.',
   'tensorGrid.fillZero': 'Fill 0',
   'tensorGrid.fillOne': 'Fill 1',
   'tensorGrid.random': 'Random',
@@ -436,7 +436,7 @@ const en = {
   'node.unselected': 'Not selected',
   'node.error': 'Error: {error}',
   'node.bypassed': 'BYPASS',
-  'node.bypassed.title': 'Skipped — input passes straight through',
+  'node.bypassed.title': 'Skipped: input passes straight through',
   'node.code.empty': '(no code yet)',
   'node.code.moreLines': '+{count} more lines',
 
@@ -472,7 +472,7 @@ const en = {
   'results.trainingEmpty': 'No training data yet.',
   'results.clear': 'Clear',
   'results.empty': 'Run the pipeline to see output.',
-  'results.logDropped': '{count} earlier lines were dropped to keep the log responsive.',
+  'results.logDropped': 'Dropped {count} earlier log lines to keep the page responsive.',
 
   // Preset
   'preset.badge': 'PRESET',
@@ -729,7 +729,7 @@ const en = {
   'tabs.closeRunning': 'This tab is still running. Close it anyway?',
   'tabs.close.confirmTitle': 'Close "{name}"?',
   'tabs.close.confirmMessage':
-    'Closing discards this tab and its {count} nodes. This cannot be undone — save first if you need them.',
+    'Closing discards this tab and its {count} nodes. This cannot be undone. Save first if you need them.',
   'tabs.close.confirmButton': 'Close tab',
 
   // Tab bar chrome (#341)
@@ -958,7 +958,7 @@ const en = {
   'errorHint.labels_not_long.meaning': 'The labels are decimal numbers ({found}), but this loss reads each label as a class number, so it needs whole numbers ({expected}).',
   'errorHint.labels_not_long.try': 'If the labels come from a TensorDataset or CSVReader node, set its target_type to "class". Otherwise convert them to whole numbers (long, also called int64) before the loss.',
   'errorHint.labels_extra_dim.meaning': 'The labels have one more dimension than this loss expects. For classification it wants one class number per example: shape (batch), not (batch, 1).',
-  'errorHint.labels_extra_dim.try': 'If the labels come from a TensorDataset or CSVReader node, set its target_type to "class": that gives one whole-number class per example. Otherwise remove the extra dimension, for example with a Squeeze node.',
+  'errorHint.labels_extra_dim.try': 'If the labels come from a TensorDataset or CSVReader node, set its target_type to "class", which gives one whole-number class per example. Otherwise remove the extra dimension, for example with a Squeeze node.',
   'errorHint.dtype_mismatch.meaning': 'Two tensors in this step store their numbers in different types ({a} and {b}). PyTorch will not mix them by itself.',
   'errorHint.dtype_mismatch.try': 'Convert the input to the type the layer uses, usually float32. Data such as pixel values or CSV columns often arrives as whole numbers and needs converting first.',
   'errorHint.embedding_index_dtype.meaning': 'An Embedding layer looks up one row for each token number, so its input must be whole numbers. It received {found} instead.',
@@ -970,10 +970,10 @@ const en = {
   'errorHint.embedding_out_of_range.meaningShort': 'A token number is too large for this Embedding layer\'s vocabulary (its num_embeddings).',
   'errorHint.embedding_out_of_range.try': 'Set num_embeddings to at least the largest token number plus 1, which is usually the tokenizer\'s vocabulary size.',
   'errorHint.device_mismatch.meaning': 'Part of this step is on {a} and part is on {b}. Tensors must be on the same device (the CPU, or the same graphics card) to be used together.',
-  'errorHint.device_mismatch.try': 'Run everything on one device: check the run\'s device setting and any node with a device parameter, so the model and the data end up in the same place.',
-  'errorHint.out_of_memory.meaning': 'The computer ran out of memory during this step: the model or the batch of data is too large for the memory that is free.',
+  'errorHint.device_mismatch.try': 'Run everything on one device. Check the run\'s device setting and any node with a device parameter, so the model and the data end up in the same place.',
+  'errorHint.out_of_memory.meaning': 'The computer ran out of memory during this step. The model or the batch of data is too large for the memory that is free.',
   'errorHint.out_of_memory.try': 'Lower batch_size on the DataLoader node first. Making the model or the images smaller also helps. The error text above lists more options.',
-  'errorHint.loss_not_finite.meaning': 'The training numbers became NaN ("not a number") or infinite. This usually means each training step changes the weights too much, so the values grow until they overflow.',
+  'errorHint.loss_not_finite.meaning': 'The loss became NaN ("not a number") or infinite. This usually means each training step changes the weights too much, so the values grow until they overflow.',
   'errorHint.loss_not_finite.try': 'Lower the learning rate, for example to a tenth of what it is now. Also check the data for missing values, and that inputs are scaled to small ranges such as 0 to 1.',
   'errorHint.input_not_connected.meaning': 'This node needs something on its "{port}" input, but nothing arrived there: no wire is connected, or the node feeding it produced nothing.',
   'errorHint.input_not_connected.try': 'Drag a wire from an earlier node\'s output to the "{port}" port of this node, then run again.',
@@ -991,7 +991,7 @@ const en = {
 
   // Refused submit (#123). NOT a failure: nothing started, and the run this
   // tab is already following keeps going.
-  'execution.rejected': 'This run was not started — the server is already busy with this tab\'s run. It is still going; wait for it to finish or press Stop.',
+  'execution.rejected': 'This run was not started because the server is already running this tab\'s previous run. Wait for it to finish or press Stop.',
 
   // Run log status lines (UI-generated). What a node prints is not here: it
   // is the graph's own output, the text the exported script prints too.
@@ -1089,7 +1089,7 @@ const en = {
   'inspector.collapsedStub': 'INSPECTOR',
   'inspector.segmentBadge': 'SEGMENT',
   'inspector.emptyPorts': 'No ports',
-  'inspector.dataExpired': 'Run data expired — re-run to capture',
+  'inspector.dataExpired': 'Run data expired. Run again to capture it.',
   // Nothing is wrong yet: a node writes its captures when it returns, so
   // until then there is nothing to read rather than nothing recorded.
   'inspector.nodeRunning': 'Node is running…',
@@ -1108,7 +1108,7 @@ const en = {
   // run, not on the selected node.
   'inspector.runRunning': 'Graph is running…',
   'inspector.dataExpiredBackward':
-    'Run data expired — turn on Capture gradients in Settings and re-run',
+    'Run data expired. Turn on Capture gradients in Settings and run again.',
   'inspector.tensorExpired': 'Expired',
   'inspector.workerUnreachable':
     'The worker that holds this run\'s recorded outputs cannot be reached now. They can be read again once it is connected.',
@@ -1291,9 +1291,9 @@ const en = {
   'settings.health.cacheOf': '{used} of {budget}',
   // LLM
   'tokenizer.tokenCount': '{count} tokens',
-  'tokenizer.emptyOutput': 'No tokens — input text was empty.',
+  'tokenizer.emptyOutput': 'No tokens. The input text was empty.',
   'tokenizer.runHint': 'Run the graph to see tokens',
-  'tokenizer.truncatedInline': 'showing first {shown} of {total} — see Inspector for full list',
+  'tokenizer.truncatedInline': 'showing first {shown} of {total}; see Inspector for the full list',
   'scatter.runHint': 'Run the graph to see the projection',
   'scatter.tooLargeInline': 'Too many points to preview on the node',
   'scatter.openDetail': 'Open detailed view',
@@ -1351,14 +1351,14 @@ const en = {
   'download.failed': 'Download failed',
   'toolbar.layoutMode.aria': 'Layout mode',
   'toolbar.language.aria': 'Language',
-  'persistence.quotaError': 'Could not save tabs — browser storage is full.',
+  'persistence.quotaError': 'Could not save tabs. Browser storage is full.',
   'persistence.storageUnavailable':
-    'Browser storage is not working — the tabs shown may be out of date, and new changes may not be saved. Export anything you need before closing this tab.',
+    'Browser storage is not working. The tabs shown may be out of date, and new changes may not be saved. Export anything you need before closing this tab.',
   // #164: the write-side counterpart to storageUnavailable above. A save
   // still succeeded here (on the smaller fallback tier), so this is a
   // warning about reduced headroom going forward, not a data-loss notice.
   'persistence.downgraded':
-    'Browser storage dropped to a smaller fallback — large graphs may stop saving.',
+    'Browser storage dropped to a smaller fallback, so large graphs may stop saving.',
 
   // Shared Confirm/Prompt dialog (#160): generic fallback button labels for
   // whichever call site does not override cancelText/confirmText. Every
@@ -1389,7 +1389,7 @@ const en = {
   'projects.menu.branchDirty': 'On branch {branch}, with uncommitted changes: show in Source Control',
   'projects.dialog.close': 'Close',
   'projects.dialog.cancel': 'Cancel',
-  'projects.dialog.name.invalid': 'Use 1–64 letters, digits, “.”, “_” or “-” (no spaces).',
+  'projects.dialog.name.invalid': 'Use 1 to 64 letters, digits, “.”, “_” or “-” (no spaces).',
   'projects.dialog.name.dot': 'A project name cannot start with “.”.',
   'projects.dialog.name.trailingDot': 'A project name cannot end with “.”.',
   'projects.dialog.name.reserved': '“{name}” is a name Windows keeps for itself; pick another.',
@@ -1941,7 +1941,7 @@ const en = {
   'runs.log.stopped': 'Run stopped ({reason})',
   'runs.log.warning': 'Warning: {detail}',
   'runs.error.gone': 'This run no longer exists on the server.',
-  'runs.toast.inProgress': '{count} run(s) still in progress — open the Runs panel',
+  'runs.toast.inProgress': '{count} run(s) still in progress. Open the Runs panel.',
   'runs.toast.cancelling': 'Stop requested.',
   'runs.toast.alreadyDone': 'That run had already finished.',
   'runs.toast.cancelFailed': 'Could not stop the run',
@@ -2079,7 +2079,7 @@ const en = {
   'nodeDetail.tabs.docs': 'Docs',
   'nodeDetail.tabs.subgraph': 'Subgraph',
   'nodeDetail.code.title': 'Script',
-  'nodeDetail.code.contract': 'def run(inputs, params) -> dict — one key per connected port (in1, in2, ...). Return {"out1": value}, or a bare value for out1.',
+  'nodeDetail.code.contract': 'def run(inputs, params) -> dict. Use one key per connected port (in1, in2, ...). Return {"out1": value}, or a bare value for out1.',
   'nodeDetail.code.security':
     'This check limits which libraries a script may import. Scripts run in the CodefyUI process with your permissions, and one that passes here can still be refused at run time. Only run code you trust.',
   'nodeDetail.code.inputs': 'Input ports',
@@ -2096,7 +2096,7 @@ const en = {
   'nodeDetail.captures.notRun': 'Nothing captured yet',
   'nodeDetail.captures.notRunHint': 'Turn on Record node outputs in Settings, then run the graph',
   'nodeDetail.captures.recordingOff':
-    'Record node outputs is off — turn it on in Settings and re-run to capture values',
+    'Record node outputs is off. Turn it on in Settings and run again to capture values.',
   'nodeDetail.captures.summaryTitle': 'Shapes from the last run',
   'nodeDetail.captures.noSummary': 'Not recorded',
   'nodeDetail.stats.notRun': 'No statistics yet',
@@ -2127,7 +2127,7 @@ const en = {
   'nodeDetail.stats.columnsTruncated': 'Showing {shown} of {total} columns',
   'nodeDetail.stats.unsupported': 'No statistics for this value type ({type})',
   'nodeDetail.stats.notCaptured':
-    'Nothing captured for this port — turn on Record node outputs in Settings and re-run',
+    'Nothing captured for this port. Turn on Record node outputs in Settings and run again.',
   'nodeDetail.docs.description': 'Description',
   'nodeDetail.docs.noDescription': 'No description',
   'nodeDetail.docs.params': 'Parameters',
@@ -2428,7 +2428,7 @@ const en = {
   'config.needsPack': 'Needs the {pack} pack.',
   'palette.needsPack': 'Needs pack',
   'palette.needsPack.title':
-    'Needs the {pack} pack — drag it now, install from the Package Center.',
+    'Needs the {pack} pack. You can drag it now and install it from the Package Center.',
   'node.needsPack': 'PACK',
   'node.needsPack.title': 'Needs the {pack} pack. Click to open the Package Center.',
   'node.paramNeedsPack': 'needs pack',

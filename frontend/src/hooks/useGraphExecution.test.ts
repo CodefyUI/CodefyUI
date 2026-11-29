@@ -1551,7 +1551,7 @@ describe('useGraphExecution - frame bookkeeping', () => {
 describe('useGraphExecution - a run the server has ended (#552)', () => {
   const INTERRUPTED = 'The server stopped or restarted, so this run was interrupted.';
   const NOT_STARTED =
-    'This run was not started — the server is busy with other runs. Try again when one finishes.';
+    'This run was not started because the server is busy with other runs. Try again when one finishes.';
   const UNCONFIRMED =
     'The connection dropped before the server confirmed this run. The Runs panel shows whether it started.';
 

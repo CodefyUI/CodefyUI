@@ -118,10 +118,10 @@ describe('NodeParamList', () => {
     expect(screen.getByTestId('field-lr')).toHaveTextContent('lr=0.5');
     expect(screen.queryByText('learning rate')).toBeNull();
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'About lr' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent('learning rateRange: 0 — 1');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('learning rateRange: 0 to 1');
     fireEvent.mouseLeave(screen.getByRole('button', { name: 'About lr' }));
     fireEvent.focus(screen.getByRole('button', { name: 'About units' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Range: 1 — +∞');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Range: 1 to +∞');
   });
 
   it('commits an edit through updateNodeParams, marking the node dirty', () => {

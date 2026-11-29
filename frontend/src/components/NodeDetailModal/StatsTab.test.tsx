@@ -397,7 +397,7 @@ describe('StatsTab', () => {
     await renderSettled(<StatsTab ctx={ctx({ recordOutputs: false })} />);
     expect(
       screen.getByText(
-        'Record node outputs is off — turn it on in Settings and re-run to capture values',
+        'Record node outputs is off. Turn it on in Settings and run again to capture values.',
       ),
     ).toBeInTheDocument();
   });
@@ -414,7 +414,7 @@ describe('StatsTab', () => {
     await waitFor(() =>
       expect(
         screen.getAllByText(
-          'Nothing captured for this port — turn on Record node outputs in Settings and re-run',
+          'Nothing captured for this port. Turn on Record node outputs in Settings and run again.',
         ),
       ).toHaveLength(2),
     );
@@ -437,7 +437,7 @@ describe('StatsTab', () => {
     render(<StatsTab ctx={ctx()} />);
     await waitFor(() =>
       expect(screen.getAllByText(
-        'Nothing captured for this port — turn on Record node outputs in Settings and re-run',
+        'Nothing captured for this port. Turn on Record node outputs in Settings and run again.',
       )).toHaveLength(2),
     );
     const callsBefore = mockStats.mock.calls.length;
