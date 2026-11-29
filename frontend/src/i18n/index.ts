@@ -1,31 +1,58 @@
 import { create } from 'zustand';
 import en from './locales/en';
-import zhTW from './locales/zh-TW';
-import zhTWNodes from './nodeLocales/zh-TW';
-import zhTWExamples from './exampleLocales/zh-TW';
-import zhTWPresets from './presetLocales/zh-TW';
 import type { TranslationKey } from './locales/en';
-import type { NodeTranslations } from './nodeLocales/types';
-import type { ExampleTranslations } from './exampleLocales/types';
+import type { LocaleBundle } from './bundles/types';
+import preloaded from './bundles/preloaded';
 
 export type Locale = 'en' | 'zh-TW';
 
-const messages: Record<Locale, Record<TranslationKey, string>> = {
-  en,
-  'zh-TW': zhTW,
+/**
+ * Only English is in the entry chunk: it is the fallback for every lookup.
+ * Each other locale is one chunk of its own (`bundles/<code>.ts`), fetched by
+ * `loadLocale` -- before the first render for the locale the page starts in
+ * (main.tsx), and on demand when the user switches. That keeps ~330 kB of
+ * Chinese tables off an English session's first load.
+ */
+const loaders: Record<Exclude<Locale, 'en'>, () => Promise<{ default: LocaleBundle }>> = {
+  'zh-TW': () => import('./bundles/zh-TW'),
 };
 
-const nodeMessages: Partial<Record<Locale, NodeTranslations>> = {
-  'zh-TW': zhTWNodes,
-};
+const bundles: Partial<Record<Locale, LocaleBundle>> = { ...preloaded };
 
-const exampleMessages: Partial<Record<Locale, ExampleTranslations>> = {
-  'zh-TW': zhTWExamples,
-};
+const pending: Partial<Record<Locale, Promise<void>>> = {};
 
-const presetMessages: Partial<Record<Locale, Record<string, { description?: string }>>> = {
-  'zh-TW': zhTWPresets,
-};
+function isLocale(value: string): value is Locale {
+  return value === 'en' || value in loaders;
+}
+
+/**
+ * Make *locale*'s tables available. Resolves at once for English or a locale
+ * already loaded; a failed fetch is forgotten so the next call asks again,
+ * and the UI keeps reading English (every lookup falls back to it).
+ */
+export function loadLocale(locale: Locale): Promise<void> {
+  if (locale === 'en' || bundles[locale]) return Promise.resolve();
+  const loader = loaders[locale as Exclude<Locale, 'en'>];
+  if (!loader) return Promise.resolve();
+  pending[locale] ??= loader().then(
+    (mod) => {
+      bundles[locale] = mod.default;
+      // Re-render subscribers that read the store while this locale was
+      // active but its tables were not there yet (a direct setState).
+      useI18n.setState({ loaded: { ...useI18n.getState().loaded, [locale]: true } });
+    },
+    (error) => {
+      delete pending[locale];
+      throw error;
+    },
+  );
+  return pending[locale]!;
+}
+
+/** Whether *locale*'s tables are in memory. */
+export function isLocaleLoaded(locale: Locale): boolean {
+  return locale === 'en' || bundles[locale] !== undefined;
+}
 
 // All supported locales — add new ones here
 export const SUPPORTED_LOCALES: { code: Locale; label: string; nativeName: string }[] = [
@@ -37,7 +64,7 @@ const STORAGE_KEY = 'codefyui-locale';
 
 function getInitialLocale(): Locale {
   const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored && stored in messages) return stored as Locale;
+  if (stored && isLocale(stored)) return stored;
   const browserLang = navigator.language;
   if (browserLang.startsWith('zh')) return 'zh-TW';
   return 'en';
@@ -45,6 +72,8 @@ function getInitialLocale(): Locale {
 
 interface I18nState {
   locale: Locale;
+  /** Locales whose tables have arrived since load; changes re-render readers. */
+  loaded: Partial<Record<Locale, true>>;
   setLocale: (locale: Locale) => void;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
   /** Translate node field. Falls back to `fallback` (the English backend text) if no translation exists. */
@@ -75,15 +104,31 @@ interface I18nState {
 
 export const useI18n = create<I18nState>((set, get) => ({
   locale: getInitialLocale(),
+  loaded: {},
 
   setLocale: (locale: Locale) => {
     localStorage.setItem(STORAGE_KEY, locale);
-    set({ locale });
+    // Switch once the tables are here, so the UI goes straight from one
+    // language to the other instead of through English. Already loaded (the
+    // usual case after the first switch, and always under test): at once.
+    if (isLocaleLoaded(locale)) {
+      set({ locale });
+      return;
+    }
+    loadLocale(locale).then(
+      () => {
+        // The user may have picked another language while this one loaded.
+        if (localStorage.getItem(STORAGE_KEY) === locale) set({ locale });
+      },
+      (error) => {
+        console.warn(`[CodefyUI] Could not load the ${locale} translations`, error);
+      },
+    );
   },
 
   t: (key: TranslationKey, vars?: Record<string, string | number>) => {
     const { locale } = get();
-    let text = messages[locale]?.[key] ?? messages.en[key] ?? key;
+    let text = bundles[locale]?.messages[key] ?? en[key] ?? key;
     if (vars) {
       // One pass over every `{name}` in the message, so a placeholder the
       // sentence uses twice is filled both times, and a value that itself
@@ -103,7 +148,7 @@ export const useI18n = create<I18nState>((set, get) => ({
     const { locale } = get();
     if (locale === 'en') return fallback;
 
-    const nodeT = nodeMessages[locale]?.[nodeName];
+    const nodeT = bundles[locale]?.nodes?.[nodeName];
     if (!nodeT) return fallback;
 
     if (field === 'description' || field === 'details') {
@@ -122,13 +167,13 @@ export const useI18n = create<I18nState>((set, get) => ({
   te: (examplePath: string, fallback: string) => {
     const { locale } = get();
     if (locale === 'en') return fallback;
-    return exampleMessages[locale]?.[examplePath]?.description ?? fallback;
+    return bundles[locale]?.examples?.[examplePath]?.description ?? fallback;
   },
 
   tp: (presetName: string, fallback: string) => {
     const { locale } = get();
     if (locale === 'en') return fallback;
-    return presetMessages[locale]?.[presetName]?.description ?? fallback;
+    return bundles[locale]?.presets?.[presetName]?.description ?? fallback;
   },
 }));
 
@@ -141,7 +186,16 @@ export const useI18n = create<I18nState>((set, get) => ({
 // language-plus-region form screen readers pick a voice by.
 document.documentElement.lang = useI18n.getState().locale;
 useI18n.subscribe((state, prev) => {
-  if (state.locale !== prev.locale) document.documentElement.lang = state.locale;
+  if (state.locale !== prev.locale) {
+    document.documentElement.lang = state.locale;
+    // A locale written straight to the store (a workspace import) rather
+    // than through setLocale: fetch its tables; English shows until then.
+    if (!isLocaleLoaded(state.locale)) {
+      loadLocale(state.locale).catch((error) => {
+        console.warn(`[CodefyUI] Could not load the ${state.locale} translations`, error);
+      });
+    }
+  }
 });
 
 export type { TranslationKey };

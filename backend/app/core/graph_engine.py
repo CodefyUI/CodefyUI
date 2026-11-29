@@ -42,7 +42,7 @@ from .node_base import BaseNode, ParamType
 from .node_registry import registry
 from .param_defaults import fill_missing_params
 from .run_output_store import CaptureAlias  # noqa: F401 -- defined there (#789), named here
-from .seeding import deterministic_scope, seed_rngs
+from .seeding import SEED_SPACE, deterministic_scope, seed_rngs
 from .step_trace import Step
 from .type_system import is_compatible
 
@@ -2346,6 +2346,65 @@ def shared_model_training_warnings(
     return warnings
 
 
+def _lazy_seed_backends_absent(torch: Any) -> bool:
+    """True when no backend that torch seeds LAZILY can ever initialise.
+
+    ``torch.manual_seed`` hands CUDA, XPU and MTIA a callback queued until
+    that backend initialises, and each queueing records
+    ``traceback.format_stack()``. From inside the engine's call stack that is
+    roughly 0.2 ms per backend -- 0.6 ms per seeded node, more than a tiny
+    tensor op costs. A backend that is not available never initialises, so
+    its queued callback never runs and skipping the queueing changes no
+    generator anywhere. A registered custom (privateuse1) backend keeps the
+    full path, since its seeding hook is out of our hands.
+    """
+    try:
+        return not (
+            torch.cuda.is_available()
+            or torch.xpu.is_available()
+            or torch.mtia.is_available()
+            or hasattr(torch, torch._C._get_privateuse1_backend_name())
+        )
+    except Exception:  # pragma: no cover - an odd torch build: be safe
+        return False
+
+
+def _seed_node_rngs(seed: int) -> None:
+    """``seeding.seed_rngs`` for the per-node seed, without the dead queueing.
+
+    Leaves ``random``, ``numpy``, the torch CPU generator and the MPS
+    generator in exactly the state ``seed_rngs`` would (pinned by
+    ``test_engine_overhead_equivalence``); falls back to ``seed_rngs``
+    itself whenever a lazily seeded backend is present.
+    """
+    import torch
+
+    if not _lazy_seed_backends_absent(torch):
+        seed_rngs(seed)
+        return
+    value = int(seed) % SEED_SPACE
+    import random
+
+    random.seed(value)
+    try:
+        import numpy as np
+
+        np.random.seed(value)
+    except Exception:  # pragma: no cover - numpy always present in practice
+        logger.debug("numpy seeding skipped", exc_info=True)
+    try:
+        if not torch.mps._is_in_bad_fork():
+            torch.mps.manual_seed(value)
+        torch.default_generator.manual_seed(value)
+    except Exception:
+        # These mirror torch.manual_seed through names torch does not
+        # promise to keep. If a torch release moves one, seed the supported
+        # way: it sets every generator again, so a half-done fast path
+        # leaves nothing behind.
+        logger.debug("fast per-node seeding unavailable", exc_info=True)
+        seed_rngs(seed)
+
+
 def invoke_node(
     instance: BaseNode,
     inputs: dict[str, Any],
@@ -3410,7 +3469,7 @@ async def execute_graph(
                     # too, so a retried node re-runs from the same state
                     # rather than continuing the failed attempt's stream.
                     if context is not None and context.seed is not None:
-                        seed_rngs(context.derive_seed(node_id))
+                        _seed_node_rngs(context.derive_seed(node_id))
 
                     fn = functools.partial(
                         invoke_node,

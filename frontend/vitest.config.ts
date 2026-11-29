@@ -8,9 +8,15 @@ export default defineConfig({
   // warnings than scripts/act-warnings.baseline.json allows (#505).
   plugins: [react(), actWarningsGate()],
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
-    },
+    alias: [
+      { find: '@', replacement: path.resolve(__dirname, './src') },
+      // Tests read every locale synchronously; the app loads them lazily
+      // (src/i18n/bundles/preloaded.ts).
+      {
+        find: /^\.\/bundles\/preloaded$/,
+        replacement: path.resolve(__dirname, './src/i18n/bundles/preloaded.vitest.ts'),
+      },
+    ],
   },
   test: {
     globals: true,
