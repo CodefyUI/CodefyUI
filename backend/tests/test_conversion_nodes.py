@@ -53,3 +53,27 @@ def test_to_device_missing_device_is_a_clear_error():
         pytest.skip("this machine has both cuda and mps")
     with pytest.raises(ValueError, match=f"no '{missing}' device; available: cpu"):
         ToDeviceNode().execute({"tensor": torch.zeros(2)}, {"device": missing})
+
+
+def test_to_device_offers_the_shared_device_vocabulary():
+    """The same options and text as every node-level ``device`` param, so the
+    node API adds the per-card ``cuda:N`` forms (#135) to this one too."""
+    from app.core.device_utils import DEVICE_PARAM_DESCRIPTION, DEVICE_PARAM_OPTIONS
+
+    (param,) = ToDeviceNode.define_params()
+    assert param.options == list(DEVICE_PARAM_OPTIONS)
+    assert param.description == DEVICE_PARAM_DESCRIPTION
+    assert param.advanced is False  # the node's only param stays in view
+
+
+def test_to_device_an_index_past_the_last_card_is_a_clear_error(monkeypatch):
+    """``cuda:7`` on a two-card machine names the cards rather than reaching
+    torch, which would fail with a driver message (or, with no CUDA build,
+    an unrelated one)."""
+    import app.core.device_utils as du
+
+    monkeypatch.setattr(du, "get_available_devices",
+                        lambda: ["cpu", "cuda", "cuda:0", "cuda:1"])
+    monkeypatch.setattr(du, "cuda_device_count", lambda: 2)
+    with pytest.raises(ValueError, match="no 'cuda:7' device; available: cpu, cuda, cuda:0, cuda:1"):
+        ToDeviceNode().execute({"tensor": torch.zeros(2)}, {"device": "cuda:7"})

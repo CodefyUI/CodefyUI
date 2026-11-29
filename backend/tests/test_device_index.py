@@ -370,7 +370,9 @@ def test_every_device_param_offers_the_indexed_forms(four_cards):
         if "device" not in params or "cuda" not in params["device"].options:
             continue
         raw = params["device"]
-        assert raw.advanced is True, name
+        # ToDevice's device is its only param and its whole purpose, so it is
+        # not folded away as advanced; everything else about it must match.
+        assert raw.advanced is (name != "ToDevice"), name
         assert raw.options == list(DEVICE_PARAM_OPTIONS), name
         # DiffusionTrainingLoop was exempt while its text was Chinese (#693).
         assert raw.description == DEVICE_PARAM_DESCRIPTION, name
@@ -378,7 +380,7 @@ def test_every_device_param_offers_the_indexed_forms(four_cards):
         device_param = next(p for p in definition.params if p.name == "device")
         assert "cuda:2" in device_param.options, name
         checked += 1
-    assert checked == 13, "expected the thirteen device-aware nodes"
+    assert checked == 14, "expected the fourteen device-aware nodes"
 
 
 # ── device sets (#774) ────────────────────────────────────────────────────
