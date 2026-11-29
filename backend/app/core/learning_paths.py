@@ -21,9 +21,12 @@ logger = logging.getLogger(__name__)
 
 LANGUAGES = ("en", "zh-TW")
 LEVELS = ("beginner", "intermediate", "advanced")
-_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+# Both are applied with ``fullmatch``: ``$`` with ``match`` also accepts a
+# trailing newline, and "gpu\n" is a different progress key and requirement
+# from "gpu".
+_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 #: What a lesson may declare it needs beyond the built-in nodes and bundled data.
-REQUIREMENT = re.compile(r"^(download|gpu|plugin:[A-Za-z0-9_.-]{1,64})$")
+REQUIREMENT = re.compile(r"download|gpu|plugin:[A-Za-z0-9_.-]{1,64}")
 
 
 class _Strict(BaseModel):
@@ -52,7 +55,7 @@ class Check(_Strict):
 
 
 def _check_id(value: str) -> str:
-    if not _ID.match(value):
+    if not _ID.fullmatch(value):
         raise ValueError(f"invalid id {value!r}")
     return value
 
@@ -76,8 +79,13 @@ class Lesson(_Strict):
     @field_validator("example")
     @classmethod
     def _relative_path(cls, value: str) -> str:
+        # Forward slashes only, no empty, "." or ".." part, and no colon: a
+        # colon is how Windows spells a drive ("C:/x", and the drive-relative
+        # "C:x") and an NTFS stream, and no example folder has one. Read on
+        # Windows, "C:/outside" joined to the examples folder is C:/outside.
         parts = value.split("/")
-        if value.startswith(("/", "\\")) or "\\" in value or any(p in ("", ".", "..") for p in parts):
+        if (value.startswith(("/", "\\")) or "\\" in value or ":" in value
+                or any(p in ("", ".", "..") for p in parts)):
             raise ValueError(f"example must be a relative path: {value!r}")
         return value
 
@@ -85,7 +93,7 @@ class Lesson(_Strict):
     @classmethod
     def _requirements(cls, value: List[str]) -> List[str]:
         for item in value:
-            if not REQUIREMENT.match(item):
+            if not REQUIREMENT.fullmatch(item):
                 raise ValueError(f"unknown requirement {item!r}")
         return value
 
@@ -133,6 +141,22 @@ def parse_learning_paths(raw: Any) -> LearningPathsFile:
     return LearningPathsFile.model_validate(raw)
 
 
+def _inside_examples(examples_dir: Path, example: str) -> bool:
+    """True when *example* has a ``graph.json`` that resolves inside *examples_dir*.
+
+    The validator already refuses anything but a plain relative path; this
+    also refuses one that a symlink inside the folder carries outside it.
+    """
+    graph = examples_dir / example / "graph.json"
+    try:
+        if not graph.is_file():
+            return False
+        graph.resolve().relative_to(examples_dir.resolve())
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def load_learning_paths(file: Path, examples_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
     """The validated paths from *file* as plain dicts, or ``[]`` with a warning.
 
@@ -158,7 +182,7 @@ def load_learning_paths(file: Path, examples_dir: Optional[Path] = None) -> List
     for path in parsed.paths:
         lessons = []
         for lesson in path.lessons:
-            if examples_dir is not None and not (examples_dir / lesson.example / "graph.json").is_file():
+            if examples_dir is not None and not _inside_examples(examples_dir, lesson.example):
                 logger.warning(
                     "learning path %s: lesson %s points at a missing example %s",
                     path.id, lesson.id, lesson.example,
