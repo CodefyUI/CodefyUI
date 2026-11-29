@@ -81,7 +81,7 @@ The nodes of a built-in pack are named after the pack in the palette, such as
 `edu:FilterRows` or `foundations:Edu-KNN`, so students can search the palette for the
 pack id. The packs' examples appear in the Template Gallery under **Courses**.
 
-<!-- LEAD: complete from reports/edu-paths.md when the Learning Paths feature lands. -->
+{/* LEAD: complete from reports/edu-paths.md when the Learning Paths feature lands. */}
 *(To be completed: one sentence on Learning Paths, the curated lesson order in the
 Template Gallery from `examples/learning_paths.json`, and how a teacher would use or
 extend it.)*

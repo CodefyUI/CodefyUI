@@ -121,7 +121,7 @@ Three questions to ask of any error:
    difference is your clue.
 3. **What is the smallest change** that would make them agree?
 
-<!-- LEAD: complete from reports/edu-errors.md when the plain-language error hints land. -->
+{/* LEAD: complete from reports/edu-errors.md when the plain-language error hints land. */}
 **Plain-language error hints** *(to be completed: one sentence on the error hints that
 edu-errors adds, where they appear and what they say).*
 
@@ -164,7 +164,7 @@ difference to the Copilot in your own words.
 
 ## Learning paths
 
-<!-- LEAD: complete from reports/edu-paths.md when the Learning Paths feature lands. -->
+{/* LEAD: complete from reports/edu-paths.md when the Learning Paths feature lands. */}
 *(To be completed: one sentence on the Learning Paths in the Template Gallery, a curated
 lesson order from `examples/learning_paths.json`, and where to find them.)*
 

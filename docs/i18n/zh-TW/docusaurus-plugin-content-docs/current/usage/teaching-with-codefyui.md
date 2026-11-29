@@ -61,7 +61,7 @@ cdui start --host 0.0.0.0 --port 8000
 
 內建套件的節點在節點面板中會冠上套件名稱，例如 `edu:FilterRows` 或 `foundations:Edu-KNN`，所以學生可以用套件 id 搜尋。套件的範例會出現在範例圖庫的**課程**底下。
 
-<!-- LEAD: complete from reports/edu-paths.md when the Learning Paths feature lands. -->
+{/* LEAD: complete from reports/edu-paths.md when the Learning Paths feature lands. */}
 *（待補：用一句話說明學習路徑，也就是範例圖庫中來自 `examples/learning_paths.json` 的課程順序，以及老師可以怎麼使用或擴充它。）*
 
 ## 透過 git 發放圖或專案 {/* #hand-out-a-graph-or-a-project-through-git */}

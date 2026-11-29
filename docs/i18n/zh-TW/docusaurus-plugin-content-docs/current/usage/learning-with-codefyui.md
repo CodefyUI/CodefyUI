@@ -93,7 +93,7 @@ cdui start
 2. **它預期什麼、實際拿到什麼？** 形狀錯誤會把兩個形狀都印出來，差異就是線索。
 3. **最小的修改是什麼**，能讓兩者一致？
 
-<!-- LEAD: complete from reports/edu-errors.md when the plain-language error hints land. -->
+{/* LEAD: complete from reports/edu-errors.md when the plain-language error hints land. */}
 **白話錯誤提示** *（待補：用一句話說明 edu-errors 加入的錯誤提示，出現在哪裡、說些什麼。）*
 
 ### 5. 請 Copilot 教你，而不是替你做 {/* #ask-the-copilot-to-teach-not-do */}
@@ -125,7 +125,7 @@ Copilot 讀的是真實的執行結果；只要它引用一個數字，就問它
 
 ## 學習路徑 {/* #learning-paths */}
 
-<!-- LEAD: complete from reports/edu-paths.md when the Learning Paths feature lands. -->
+{/* LEAD: complete from reports/edu-paths.md when the Learning Paths feature lands. */}
 *（待補：用一句話說明範例圖庫裡的學習路徑，也就是來自 `examples/learning_paths.json` 的課程順序，以及在哪裡找到它。）*
 
 ## 接下來打開哪些範例 {/* #which-examples-to-open-next */}
