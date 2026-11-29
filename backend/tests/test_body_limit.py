@@ -506,6 +506,7 @@ def test_the_cap_sits_inside_both_guards_and_outside_cors():
     from starlette.middleware.cors import CORSMiddleware
 
     from app.core.body_limit import BodySizeLimitMiddleware
+    from app.core.security_headers import SecurityHeadersMiddleware
     from app.main import app
 
     layers = [
@@ -513,6 +514,9 @@ def test_the_cap_sits_inside_both_guards_and_outside_cors():
         for m in app.user_middleware
     ]
     assert layers == [
+        # Pure ASGI, only touches response headers; outermost so refusals
+        # from the guards carry the headers too.
+        (SecurityHeadersMiddleware, None),
         (BaseHTTPMiddleware, "host_guard"),
         (BaseHTTPMiddleware, "auth_guard"),
         (BodySizeLimitMiddleware, None),

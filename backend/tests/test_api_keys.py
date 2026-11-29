@@ -289,3 +289,12 @@ async def test_keys_routes_503_without_db(test_client):
     resp = await test_client.get("/api/keys")
     assert resp.status_code == 503
     assert resp.json() == {"detail": "database unavailable"}
+
+
+@pytest.mark.asyncio
+async def test_create_key_response_is_not_cacheable(test_client, app_db):
+    """The one response that carries a key's plaintext must never be kept
+    by a browser or proxy cache (round 7, sec-http)."""
+    resp = await test_client.post("/api/keys", json={"name": "nocache"})
+    assert resp.status_code == 200
+    assert "no-store" in resp.headers.get("cache-control", "")
