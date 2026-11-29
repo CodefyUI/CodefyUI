@@ -25,7 +25,7 @@ CodefyUI 內建 **159 個節點**，涵蓋 **16 大類別**。已安裝的 [外�
 | **控制 (Control)** | Start | 1 |
 | **工具 (Utility)** | Print、Reshape、Concat、Flatten、Linear、Visualize、Embedding、PythonScript、ScatterPlot2D、DecisionBoundary | 10 |
 | **正規化 (Normalization)** | BatchNorm1d、LayerNorm、GroupNorm、InstanceNorm2d | 4 |
-| **張量運算 (Tensor Operations)** | Add、MatMul、Mean、Multiply、ScalarMultiply、Permute、Softmax、Argmax、Split、Squeeze、Stack、TensorCreate、Unsqueeze、MaskedFill、TensorStats、Dot、Outer、Cross、Kron、Einsum、Tensordot、Norm、Trace、Diagonal、Inverse、Determinant、MatrixRank、Solve、SVD、QR、Cholesky、Eigh、Cdist、PairwiseDistance、PairedCosineSimilarity、LpNormalize、Interpolate | 15 |
+| **張量運算 (Tensor Operations)** | Add、MatMul、Mean、Multiply、ScalarMultiply、Permute、Softmax、Argmax、Split、Squeeze、Stack、TensorCreate、Unsqueeze、MaskedFill、TensorStats、Dot、Outer、Cross、Kron、Einsum、Tensordot、Norm、Trace、Diagonal、Inverse、Determinant、MatrixRank、Solve、SVD、QR、Cholesky、Eigh、Cdist、PairwiseDistance、PairedCosineSimilarity、LpNormalize、Interpolate、FFT | 15 |
 | **LLM** | LLMChat、Tokenizer、WordVector、TextEmbedding、EmbeddingScatter、CosineSimilarity、AttentionMask、AttentionHeatmap、PositionalEncoding、CausalLMModel、LMCrossEntropyLoss、LMTokenizer、TextCorpusDataset、LMTokenizedDataset、DataMixDataset、PerplexityEvaluate、TextGenerate、DocumentLoader、TextChunker、VectorStore、Retriever、PromptBuilder、HFTextGenerate | 23 |
 | **傳統機器學習 (Classical)** | KNN、LinearRegression、LogisticRegression、DecisionTreeClassifier、RandomForestClassifier、SVMClassifier、MLPClassifier、Accuracy、RegressionMetrics | 9 |
 | **Diffusion** | Upsample、TimestepEmbedding、Lerp、GaussianNoise、DDPMSampler、DiffusionUNet、DiffusionTrainingLoop | 7 |

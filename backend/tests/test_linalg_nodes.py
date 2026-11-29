@@ -605,3 +605,59 @@ def test_tensordot_matches_torch(sa, sb, params, dims):
 def test_tensordot_errors(params, msg):
     with pytest.raises(ValueError, match=f"Tensordot: .*{msg}"):
         TensordotNode().execute({"tensor_a": torch.ones(3, 4), "tensor_b": torch.ones(5, 2)}, params)
+
+
+# ---- fft ---------------------------------------------------------------------
+
+from app.nodes.tensor_ops.fft_node import FFTNode  # noqa: E402
+
+
+@pytest.mark.parametrize("op", ["fft", "ifft", "rfft"])
+@pytest.mark.parametrize("shape,dim,norm,n", [((16,), -1, "backward", ""), ((3, 10), 0, "ortho", "4"), ((2, 5, 8), 1, "forward", "")])
+def test_fft_matches_torch(op, shape, dim, norm, n):
+    x = torch.randn(*shape, requires_grad=True)
+    res = FFTNode().execute({"tensor": x}, {"op": op, "dim": dim, "norm": norm, "n": n})
+    ref = getattr(torch.fft, op)(x, n=int(n) if n else None, dim=dim, norm=norm)
+    assert torch.allclose(res["real"], ref.real, atol=1e-5)
+    assert torch.allclose(res["imag"], ref.imag, atol=1e-5)
+    assert torch.allclose(res["magnitude"], ref.abs(), atol=1e-5)
+    assert not any(t.is_complex() for t in res.values())
+    res["magnitude"].sum().backward()
+    assert x.grad is not None
+
+
+def test_fft_round_trip_with_imag_port():
+    x = torch.randn(4, 12)
+    spec = FFTNode().execute({"tensor": x}, {"op": "fft"})
+    back = FFTNode().execute({"tensor": spec["real"], "imag": spec["imag"]}, {"op": "ifft"})
+    assert torch.allclose(back["real"], x, atol=1e-5)
+    assert torch.allclose(back["imag"], torch.zeros_like(x), atol=1e-5)
+
+
+@pytest.mark.parametrize("length", [10, 11])
+def test_rfft_irfft_round_trip(length):
+    x = torch.randn(3, length, dtype=torch.float64)
+    half = FFTNode().execute({"tensor": x}, {"op": "rfft"})
+    assert half["real"].shape == (3, length // 2 + 1)
+    back = FFTNode().execute({"tensor": half["real"], "imag": half["imag"]}, {"op": "irfft", "n": str(length)})
+    assert torch.allclose(back["real"], x)
+    assert torch.equal(back["imag"], torch.zeros_like(x))
+
+
+def test_fft_accepts_complex_tensor():
+    z = torch.randn(8, dtype=torch.complex64)
+    res = FFTNode().execute({"tensor": z}, {})
+    assert torch.allclose(res["real"], torch.fft.fft(z).real, atol=1e-5)
+
+
+@pytest.mark.parametrize("inputs,params,msg", [
+    ({"tensor": torch.ones(4)}, {"op": "dct"}, "op must be one of"),
+    ({"tensor": torch.ones(4)}, {"norm": "x"}, "norm must be one of"),
+    ({"tensor": torch.ones(4)}, {"dim": 2}, "dim 2 is out of range"),
+    ({"tensor": torch.ones(4), "imag": torch.ones(5)}, {}, r"imag \(5,\) must have the same shape"),
+    ({"tensor": torch.ones(4), "imag": torch.ones(4)}, {"op": "rfft"}, "rfft takes a real signal"),
+    ({"tensor": torch.ones(4)}, {"n": "0"}, "n"),
+])
+def test_fft_errors(inputs, params, msg):
+    with pytest.raises(ValueError, match=f"FFT: .*{msg}"):
+        FFTNode().execute(inputs, params)

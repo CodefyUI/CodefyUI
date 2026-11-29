@@ -1479,6 +1479,18 @@ const zhTW: NodeTranslations = {
       align_corners: '讓輸入與輸出的角落像素對齊（僅線性類模式）',
     },
   },
+  FFT: {
+    description: '沿一個維度做離散傅立葉轉換',
+    details: '包裝 torch.fft.fft、ifft、rfft 或 irfft，沿 dim 計算。複數值分在不同埠：輸入為 tensor（實部）加上選用的 imag 埠，' +
+      '輸出為 real、imag 與 magnitude（絕對值），全部是實數張量。n 個實數取樣做 rfft 得到 n // 2 + 1 個頻率；irfft 把它們轉回 n 個實數取樣（n 留空則為 2 * (m - 1)）。' +
+      'n 會先把輸入補零或截斷。norm：backward 在反轉換乘 1/n，ortho 兩個方向都乘 1/sqrt(n)，forward 在正轉換乘 1/n。',
+    params: {
+      op: 'fft / ifft：複數到複數；rfft：實數到半頻譜；irfft：半頻譜到實數',
+      dim: '要轉換的維度',
+      n: '訊號長度：把輸入補零或截斷到 n（留空 = 不變；irfft 時為輸出長度）',
+      norm: '1/n 的縮放放在哪個方向',
+    },
+  },
   Mean: {
     description: '沿一或多個維度取平均',
     params: {
