@@ -7,11 +7,14 @@ from ._linalg_common import require_matrix, run_linalg
 class CholeskyNode(BaseNode):
     NODE_NAME = "Cholesky"
     CATEGORY = "Tensor Operations"
-    DESCRIPTION = "Cholesky factor L with A = L L^T"
+    DESCRIPTION = "Cholesky factor L with A = L L^H"
     DETAILS = (
-        "Wraps `torch.linalg.cholesky` on (..., n, n); the output has the same "
-        "shape, lower triangular (upper with upper on, A = U^T U). Only the "
-        "lower triangle of A is read. A matrix that is not positive definite "
+        "Wraps `torch.linalg.cholesky` on a symmetric (complex: Hermitian) "
+        "input (..., n, n); the output has the same shape, lower triangular "
+        "with A = L L^H (upper triangular with upper on, A = U^H U). L^H is "
+        "the conjugate transpose, plain L^T for a real matrix. Only the "
+        "triangle of A that matches the factor is read: the lower one by "
+        "default, the upper one with upper on. A matrix that is not positive definite "
         "stops the run with a message. Runs on the CPU when the input is on MPS."
     )
     KEYWORDS: tuple[str, ...] = ("torch.linalg.cholesky", "torch.cholesky", "cholesky", "cholesky decomposition", "positive definite", "喬列斯基分解")

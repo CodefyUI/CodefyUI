@@ -31,9 +31,9 @@ class KronNode(BaseNode):
 
         a = require_tensor(inputs["tensor_a"], node="Kron", port="tensor_a")
         b = require_tensor(inputs["tensor_b"], node="Kron", port="tensor_b")
-        size = 1
-        for x, y in zip(reversed(a.shape), reversed(b.shape)):
-            size *= int(x) * int(y)
+        # kron pads the shorter shape with leading ones, so the result always
+        # holds a.numel() * b.numel() elements, whatever the two ranks are.
+        size = a.numel() * b.numel()
         if size > 50_000_000:
             raise ValueError(
                 f"Kron: tensor_a {tuple(a.shape)} and tensor_b {tuple(b.shape)} would give "

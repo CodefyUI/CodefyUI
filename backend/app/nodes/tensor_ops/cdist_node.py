@@ -1,7 +1,7 @@
 from typing import Any
 
 from ...core.node_base import BaseNode, DataType, ParamDefinition, ParamType, PortDefinition
-from ._linalg_common import require_float
+from ._linalg_common import common_dtype, require_float
 
 
 class CdistNode(BaseNode):
@@ -48,8 +48,7 @@ class CdistNode(BaseNode):
             raise ValueError(
                 f"Cdist: tensor_a {tuple(a.shape)} and tensor_b {tuple(b.shape)} must be "
                 "(..., P, D) and (..., R, D) with the same last dimension D.")
-        if b.dtype != a.dtype:
-            b = b.to(a.dtype)
+        a, b = common_dtype(a, b, node="Cdist", real_only=True)
         try:
             return {"tensor": torch.cdist(a, b, p=p)}
         except RuntimeError as exc:

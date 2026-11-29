@@ -383,19 +383,79 @@ def test_lp_normalize_bad_dim():
         LpNormalizeNode().execute({"tensor": torch.ones(2, 3)}, {"dim": 4})
 
 
-def test_mps_falls_back_to_cpu(monkeypatch):
-    """A tensor on MPS is computed on the CPU and moved back (helper level)."""
+def _mps_only_op(*tensors):
+    """Stands in for a linalg op MPS lacks: raises what MPS raises off the CPU."""
+    for t in tensors:
+        if t.device.type != "cpu":
+            raise NotImplementedError(
+                "The operator 'aten::linalg_qr.out' is not currently implemented for the MPS device.")
+    a, b = tensors
+    return a * 2, b + 1
+
+
+def test_cpu_inputs_do_not_take_the_fallback():
     from app.nodes.tensor_ops import _linalg_common
 
-    seen = []
+    calls = []
 
-    def fake(t):
-        seen.append(t.device.type)
+    def fn(t):
+        calls.append(t)
         return t * 2
 
     x = torch.ones(2)
-    assert torch.equal(_linalg_common.on_cpu_if_mps(fake, x), x * 2)
-    assert seen == ["cpu"]
+    assert torch.equal(_linalg_common.on_cpu_if_mps(fn, x), x * 2)
+    assert calls[0] is x  # not copied
+
+
+_needs_mps = pytest.mark.skipif(
+    not (hasattr(torch.backends, "mps") and torch.backends.mps.is_available()), reason="needs an MPS device")
+
+
+@_needs_mps
+def test_mps_input_is_computed_on_cpu_and_moved_back_with_gradients():
+    from app.nodes.tensor_ops import _linalg_common
+
+    a = torch.tensor([1.0, 2.0], device="mps", requires_grad=True)
+    b = torch.tensor([3.0], device="mps", requires_grad=True)
+    with pytest.raises(NotImplementedError):
+        _mps_only_op(a, b)  # the stub really refuses MPS input
+    out_a, out_b = _linalg_common.on_cpu_if_mps(_mps_only_op, a, b)
+    assert out_a.device.type == "mps" and out_b.device.type == "mps"
+    assert torch.equal(out_a.cpu(), torch.tensor([2.0, 4.0]))
+    assert torch.equal(out_b.cpu(), torch.tensor([4.0]))
+    (out_a.sum() + out_b.sum()).backward()
+    assert torch.equal(a.grad.cpu(), torch.tensor([2.0, 2.0]))
+    assert torch.equal(b.grad.cpu(), torch.tensor([1.0]))
+    single = _linalg_common.on_cpu_if_mps(lambda t: _mps_only_op(t, t)[0], a)
+    assert single.device.type == "mps"
+
+
+@_needs_mps
+def test_qr_node_on_mps_input():
+    """linalg_qr is not implemented on MPS; the node still answers on MPS."""
+    x = torch.randn(4, 3, dtype=torch.float32)
+    out = QRNode().execute({"tensor": x.to("mps")}, {})
+    assert out["q"].device.type == "mps"
+    assert torch.allclose((out["q"] @ out["r"]).cpu(), x, atol=1e-5)
+
+
+def test_least_squares_on_cuda_is_sent_to_cpu(monkeypatch):
+    """Solve's least squares lists cuda among the devices computed on the CPU."""
+    from app.nodes.tensor_ops import _linalg_common
+
+    seen = {}
+    real = _linalg_common.on_cpu_if_mps
+
+    def spy(fn, *tensors, devices=("mps",)):
+        seen["devices"] = devices
+        return real(fn, *tensors, devices=devices)
+
+    monkeypatch.setattr(_linalg_common, "on_cpu_if_mps", spy)
+    a = torch.tensor([[1.0, 0.0], [2.0, 0.0], [3.0, 0.0]])
+    x = SolveNode().execute({"a": a, "b": torch.ones(3, 1)}, {"mode": "least_squares"})["tensor"]
+    assert "cuda" in seen["devices"] and "mps" in seen["devices"]
+    # rank deficient: gelsd gives the minimum-norm answer, gels would refuse
+    assert torch.allclose(x, torch.tensor([[6.0 / 14.0], [0.0]]), atol=1e-6)
 
 
 # ---- einsum -----------------------------------------------------------------
@@ -661,3 +721,153 @@ def test_fft_accepts_complex_tensor():
 def test_fft_errors(inputs, params, msg):
     with pytest.raises(ValueError, match=f"FFT: .*{msg}"):
         FFTNode().execute(inputs, params)
+
+
+# ---- review fixes (round 7, report 6) ---------------------------------------
+
+def test_kron_guard_counts_unequal_ranks():
+    """The guard multiplied only the overlapping dims: (10000, 100) x (10000,) slipped through."""
+    a = torch.empty(10000, 100)
+    b = torch.empty(10000)
+    with pytest.raises(ValueError, match="Kron: .*too large"):
+        KronNode().execute({"tensor_a": a, "tensor_b": b}, {})
+    with pytest.raises(ValueError, match="Kron: .*too large"):
+        KronNode().execute({"tensor_a": torch.empty(50_000_001), "tensor_b": torch.tensor(2.0)}, {})
+
+
+def test_solve_keeps_a_complex_rhs():
+    a = torch.eye(2, dtype=torch.float64)
+    b = torch.tensor([[1 + 2j, 2 + 3j], [3 + 4j, 4 + 5j]], dtype=torch.complex128)
+    for mode in ("exact", "least_squares"):
+        out = SolveNode().execute({"a": a, "b": b}, {"mode": mode})["tensor"]
+        assert out.dtype == torch.complex128
+        assert torch.allclose(out, b)
+
+
+def test_solve_promotes_float32_a_with_float64_b():
+    out = SolveNode().execute({"a": torch.eye(2), "b": torch.tensor([1e-40, 1.0], dtype=torch.float64)}, {})["tensor"]
+    assert out.dtype == torch.float64 and out[0].item() == 1e-40
+
+
+@pytest.mark.parametrize("mode", ["exact", "least_squares"])
+def test_solve_batched_rhs_vectors(mode):
+    a = torch.eye(3).repeat(2, 1, 1) * 2
+    b = torch.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+    out = SolveNode().execute({"a": a, "b": b}, {"mode": mode})["tensor"]
+    assert out.shape == (2, 3)
+    assert torch.allclose(out, torch.linalg.solve(a, b))
+
+
+def test_solve_scalar_rhs_message():
+    with pytest.raises(ValueError, match="Solve: b is a scalar"):
+        SolveNode().execute({"a": torch.eye(2), "b": torch.tensor(1.0)}, {})
+
+
+def test_determinant_complex_in_both_modes():
+    x = torch.diag(torch.tensor([1j, 1 + 0j]))
+    plain = DeterminantNode().execute({"tensor": x}, {})
+    assert torch.allclose(plain["tensor"], torch.tensor(1j))
+    assert torch.allclose(plain["sign"], torch.tensor(1j))
+    logged = DeterminantNode().execute({"tensor": x}, {"log": True})
+    assert torch.allclose(logged["sign"], torch.tensor(1j))
+
+
+def test_determinant_sign_survives_underflow():
+    x = torch.eye(50) * 0.01
+    plain = DeterminantNode().execute({"tensor": x}, {})
+    assert plain["tensor"].item() == 0.0
+    assert plain["sign"].item() == 1.0
+    neg = x.clone()
+    neg[0, 0] = -0.01
+    assert DeterminantNode().execute({"tensor": neg}, {})["sign"].item() == -1.0
+    assert DeterminantNode().execute({"tensor": torch.zeros(2, 2)}, {})["sign"].item() == 0.0
+
+
+def test_trace_is_exact_for_integers():
+    out = TraceNode().execute({"tensor": torch.tensor([[16777217, 5], [6, 1]])}, {})["tensor"]
+    assert out.dtype == torch.int64 and out.item() == 16777218
+
+
+@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16, torch.float32])
+def test_zero_vectors_stay_finite_in_low_precision(dtype):
+    z = torch.zeros(2, 3, dtype=dtype, requires_grad=True)
+    out = LpNormalizeNode().execute({"tensor": z}, {})["tensor"]
+    assert out.dtype == dtype and torch.equal(out.float(), torch.zeros(2, 3))
+    out.sum().backward()
+    # d/dx of x / eps at x = 0 is 1 / eps = 1e12, past float16's range: the
+    # gradient is the float32 one cast back (inf in float16), never NaN.
+    assert not torch.isnan(z.grad.float()).any()
+    if dtype != torch.float16:
+        assert torch.isfinite(z.grad.float()).all()
+    z2 = torch.zeros(2, 3, dtype=dtype, requires_grad=True)
+    cos = PairedCosineSimilarityNode().execute(
+        {"tensor_a": z2, "tensor_b": torch.ones(2, 3, dtype=dtype)}, {})["tensor"]
+    assert cos.dtype == dtype and torch.equal(cos.float(), torch.zeros(2))
+    cos.sum().backward()
+    assert not torch.isnan(z2.grad.float()).any()
+    if dtype != torch.float16:
+        assert torch.isfinite(z2.grad.float()).all()
+
+
+def test_half_precision_normalize_matches_float32():
+    x = torch.randn(4, 8)
+    out = LpNormalizeNode().execute({"tensor": x.half()}, {})["tensor"]
+    assert torch.allclose(out.float(), F.normalize(x), atol=2e-3)
+
+
+@pytest.mark.parametrize("node,params", [
+    (LpNormalizeNode, {"eps": 0.0}),
+    (PairedCosineSimilarityNode, {"eps": 0.0}),
+])
+def test_eps_must_be_above_zero(node, params):
+    inputs = {"tensor": torch.zeros(2, 3)} if node is LpNormalizeNode else {
+        "tensor_a": torch.zeros(2, 3), "tensor_b": torch.ones(2, 3)}
+    with pytest.raises(ValueError, match="eps must be above 0"):
+        node().execute(inputs, params)
+
+
+def test_cosine_dim_counts_in_the_broadcast_shape():
+    a, b = torch.randn(2, 3, 4), torch.randn(3, 4)
+    out = PairedCosineSimilarityNode().execute({"tensor_a": a, "tensor_b": b}, {"dim": 2})["tensor"]
+    assert torch.allclose(out, F.cosine_similarity(a, b, dim=2))
+    with pytest.raises(ValueError, match="dim 3 is out of range"):
+        PairedCosineSimilarityNode().execute({"tensor_a": a, "tensor_b": b}, {"dim": 3})
+
+
+def test_cosine_formula_bounds_each_norm():
+    a = torch.tensor([1e-5])
+    out = PairedCosineSimilarityNode().execute({"tensor_a": a, "tensor_b": a.clone()}, {"dim": 0})["tensor"]
+    assert torch.allclose(out, torch.tensor(1.0))
+    assert "\\max(\\|a\\|, \\epsilon) \\max(\\|b\\|, \\epsilon)" in PairedCosineSimilarityNode.DETAILS
+
+
+@pytest.mark.parametrize("node", [PairwiseDistanceNode, CdistNode, PairedCosineSimilarityNode])
+def test_distance_nodes_refuse_complex(node):
+    with pytest.raises(ValueError, match="complex tensors are not supported"):
+        node().execute({"tensor_a": torch.zeros(1, 2), "tensor_b": torch.tensor([[0, 3j]])}, {})
+
+
+def test_distance_nodes_promote_to_the_wider_dtype():
+    a = torch.zeros(1, 1)
+    b = torch.tensor([[1e-50]], dtype=torch.float64)
+    out = CdistNode().execute({"tensor_a": a, "tensor_b": b}, {})["tensor"]
+    assert out.dtype == torch.float64 and out.item() == 1e-50
+    out = PairwiseDistanceNode().execute({"tensor_a": a, "tensor_b": b}, {"eps": 0.0})["tensor"]
+    assert out.dtype == torch.float64 and out.item() == 1e-50
+
+
+def test_tensordot_broadcasts_size_one_contractions():
+    a, b = torch.randn(2, 1), torch.randn(3, 4)
+    out = TensordotNode().execute({"tensor_a": a, "tensor_b": b}, {"dims": 1})["tensor"]
+    assert torch.allclose(out, torch.tensordot(a, b, dims=1))
+    out = TensordotNode().execute({"tensor_a": a, "tensor_b": b}, {"dims_a": "1", "dims_b": "0"})["tensor"]
+    assert torch.allclose(out, torch.tensordot(a, b, dims=([1], [0])))
+    with pytest.raises(ValueError, match="Tensordot"):
+        TensordotNode().execute({"tensor_a": torch.ones(2, 2), "tensor_b": b}, {"dims": 1})
+
+
+def test_einsum_accepts_an_empty_equation_for_a_scalar():
+    out = EinsumNode().execute({"tensor_a": torch.tensor(2.0)}, {"equation": ""})["tensor"]
+    assert torch.equal(out, torch.tensor(2.0))
+    with pytest.raises(ValueError, match="Einsum: equation None"):
+        EinsumNode().execute({"tensor_a": torch.tensor(2.0)}, {})
