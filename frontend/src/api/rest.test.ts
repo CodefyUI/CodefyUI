@@ -464,6 +464,15 @@ describe('loadExample', () => {
     mockFetch(500, {});
     await expect(loadExample('p')).rejects.toThrow(/Failed to load example/);
   });
+
+  it('keeps the coded refusal body on the error it throws', async () => {
+    const refusal = { detail: 'Example not found', code: 'example_not_found', params: { path: 'p' } };
+    mockFetch(404, refusal);
+    const error = await loadExample('p').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as InstanceType<typeof ApiError>).status).toBe(404);
+    expect((error as InstanceType<typeof ApiError>).body).toEqual(refusal);
+  });
 });
 
 // ── Mutating JSON endpoints (apiFetch → token header) ──

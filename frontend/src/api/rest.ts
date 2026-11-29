@@ -1484,7 +1484,15 @@ export async function listExamples(): Promise<ExampleSummary[]> {
 
 export async function loadExample(path: string) {
   const res = await fetch(`${BASE_URL}/examples/load?path=${encodeURIComponent(path)}`);
-  if (!res.ok) throw new Error(`Failed to load example: ${res.statusText}`);
+  if (!res.ok) {
+    // Keep the body: a coded refusal (example not found, unreadable, plugin
+    // not installed) is worded by the caller in the UI language.
+    const raw = await res.json().catch(() => null);
+    const body = raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+      ? raw as Record<string, unknown>
+      : null;
+    throw new ApiError(res.status, `Failed to load example: ${res.statusText}`, body);
+  }
   return res.json();
 }
 
