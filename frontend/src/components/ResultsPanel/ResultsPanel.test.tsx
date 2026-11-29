@@ -1076,5 +1076,24 @@ describe('ResultsPanel — plain-language error hints', () => {
     expect(screen.getByText('newer failure')).toBeInTheDocument();
     expect(screen.queryByTestId('error-hint')).toBeNull();
   });
+
+  it('explains a node warning line (a NaN loss) under its raw text', () => {
+    const warning = '[TrainingLoop warning] The training loss became nan at epoch 2, batch 3';
+    seedLogs([makeLog({
+      message: warning, type: 'info', kind: 'text', nodeId: 'train',
+      hint: { id: 'loss_not_finite', values: { epoch: 2, step: 3, last_loss: '1.5e+08', lr: '50' } },
+    })]);
+    render(<ResultsPanel />);
+    expect(screen.getByText(warning)).toBeInTheDocument();
+    expect(screen.getByTestId('error-hint').textContent).toContain(
+      t('errorHint.loss_not_finite.try'));
+  });
+
+  it('draws no hint on a plain text line', () => {
+    seedLogs([makeLog({ message: 'printed', type: 'info', kind: 'text' })]);
+    render(<ResultsPanel />);
+    expect(screen.getByText('printed')).toBeInTheDocument();
+    expect(screen.queryByTestId('error-hint')).toBeNull();
+  });
 });
 

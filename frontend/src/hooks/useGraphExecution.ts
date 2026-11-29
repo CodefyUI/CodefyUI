@@ -460,14 +460,18 @@ export function useGraphExecution() {
         // One log line per text output, in the order the backend listed them
         // — a node may emit several (and #130's chart pack will emit text
         // alongside other kinds).
-        const texts = ofKind('text').map((o) => o.text);
-        for (const text of texts) {
+        for (const entry of ofKind('text')) {
+          const text = entry.text;
           if (!text) continue;
+          // A node warning the server can explain (e.g. a NaN loss) carries
+          // the same `hint` as an error line; it is drawn under the text.
+          const textHint = parseErrorHint(entry.hint);
           store.addTabLog(tabId, {
             nodeId: data.node_id,
             message: String(text),
             kind: 'text',
             type: 'info',
+            ...(isKnownHint(textHint) ? { hint: textHint } : {}),
           });
         }
 

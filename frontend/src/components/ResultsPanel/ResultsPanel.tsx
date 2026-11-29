@@ -567,9 +567,10 @@ export function ResultsPanel() {
                       </span>
                     )}
                   </div>
-                  {/* The plain-language reading of this error, under the
-                      raw message, which stays as it came (core/error_hints). */}
-                  {isError && entry.hint && <ErrorHint hint={entry.hint} />}
+                  {/* The plain-language reading of this error (or of a node
+                      warning such as a NaN loss), under the raw message,
+                      which stays as it came (core/error_hints). */}
+                  {(isError || entry.kind === 'text') && entry.hint && <ErrorHint hint={entry.hint} />}
                   {isError && isExpanded && (
                     <div className={styles.expandedDetail}>
                       {friendlyError(entry.message)}
