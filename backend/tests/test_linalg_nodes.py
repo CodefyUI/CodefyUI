@@ -556,3 +556,52 @@ def test_pairwise_distance_matches_torch(sa, sb, p, keepdim):
 def test_pairwise_distance_mismatch():
     with pytest.raises(ValueError, match="PairwiseDistance: .*same vector length"):
         PairwiseDistanceNode().execute({"tensor_a": torch.ones(2, 3), "tensor_b": torch.ones(2, 4)}, {})
+
+
+# ---- matrix rank / tensordot --------------------------------------------------
+
+from app.nodes.tensor_ops.matrix_rank_node import MatrixRankNode  # noqa: E402
+from app.nodes.tensor_ops.tensordot_node import TensordotNode  # noqa: E402
+
+
+@pytest.mark.parametrize("a", [
+    torch.randn(5, 3), torch.randn(2, 4, 4), torch.tensor([[1.0, 2.0], [2.0, 4.0]]), torch.zeros(3, 3),
+])
+def test_matrix_rank_matches_torch(a):
+    out = MatrixRankNode().execute({"tensor": a}, {})["tensor"]
+    assert torch.equal(out, torch.linalg.matrix_rank(a))
+
+
+def test_matrix_rank_tolerance_and_hermitian():
+    a = torch.diag(torch.tensor([1.0, 1e-3, 0.0]))
+    assert MatrixRankNode().execute({"tensor": a}, {})["tensor"].item() == 2
+    assert MatrixRankNode().execute({"tensor": a}, {"atol": 1e-2})["tensor"].item() == 1
+    assert MatrixRankNode().execute({"tensor": a}, {"hermitian": True})["tensor"].item() == 2
+    with pytest.raises(ValueError, match="MatrixRank: hermitian needs a square matrix"):
+        MatrixRankNode().execute({"tensor": torch.ones(2, 3)}, {"hermitian": True})
+
+
+@pytest.mark.parametrize("sa,sb,params,dims", [
+    ((3, 4), (4, 5), {}, 1),
+    ((2, 3, 4), (3, 4, 5), {"dims": 2}, 2),
+    ((3, 4, 5), (5, 4, 2), {"dims_a": "1,2", "dims_b": "1,0"}, ([1, 2], [1, 0])),
+    ((3,), (4,), {"dims": 0}, 0),
+])
+def test_tensordot_matches_torch(sa, sb, params, dims):
+    a = torch.randn(*sa, requires_grad=True)
+    b = torch.randn(*sb)
+    out = TensordotNode().execute({"tensor_a": a, "tensor_b": b}, params)["tensor"]
+    assert torch.allclose(out, torch.tensordot(a, b, dims=dims), atol=1e-6)
+    out.sum().backward()
+    assert a.grad is not None
+
+
+@pytest.mark.parametrize("params,msg", [
+    ({"dims": 1}, r"dims=1 needs the last 1 dims of tensor_a \(3, 4\)"),
+    ({"dims_a": "1"}, "must list the same number"),
+    ({"dims_a": "1", "dims_b": "0"}, r"dim 1 of tensor_a \(3, 4\) has size 4 but dim 0"),
+    ({"dims_a": "5", "dims_b": "0"}, "dims_a has 5, out of range"),
+])
+def test_tensordot_errors(params, msg):
+    with pytest.raises(ValueError, match=f"Tensordot: .*{msg}"):
+        TensordotNode().execute({"tensor_a": torch.ones(3, 4), "tensor_b": torch.ones(5, 2)}, params)

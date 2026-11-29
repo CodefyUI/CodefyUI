@@ -1330,6 +1330,16 @@ const zhTW: NodeTranslations = {
       equation: '下標式，例如 ij,jk->ik（每個已連接的輸入一組）',
     },
   },
+  Tensordot: {
+    description: '對兩個張量指定的維度做乘積加總',
+    details: '包裝 torch.tensordot。dims = N 時，a 的最後 N 維與 b 的前 N 維縮併，結果為 a 剩下的維度接上 b 剩下的維度。' +
+      '設定 dims_a 與 dims_b（長度相同的清單）時改為縮併指定的維度，每一對大小必須相同。兩個矩陣取 dims = 1 就是矩陣乘法。',
+    params: {
+      dims: 'a 的最後幾維與 b 的前幾維相接（設定 dims_a 時忽略）',
+      dims_a: '要縮併的 a 的維度，例如 1,2',
+      dims_b: '要縮併的 b 的維度，數量同 dims_a，例如 0,1',
+    },
+  },
   Norm: {
     description: '向量的長度（或矩陣的大小），算成一個數',
     details: '向量模式包裝 torch.linalg.vector_norm，矩陣模式包裝 torch.linalg.matrix_norm。向量範數會移除 dim 指定的維度（keepdim 時保留為大小 1），dim 留空表示所有元素。' +
@@ -1369,6 +1379,16 @@ const zhTW: NodeTranslations = {
       '在 tensor 輸出 $\\log|\\det A|$、在 sign 輸出正負號（-1、0 或 1），在行列式本身會溢位或下溢時仍保持有限。未開啟 log 時，sign 是 det 的正負號。',
     params: {
       log: '改輸出 log|det|（透過 slogdet）而非 det',
+    },
+  },
+  MatrixRank: {
+    description: '矩陣中線性獨立的列或行數',
+    details: '包裝 torch.linalg.matrix_rank，輸入 (..., m, n)，得到整數張量 (...)。秩是大於容許值的奇異值個數；' +
+      'atol 與 rtol 都留 0 時使用 torch 的預設值（機器精度乘最大奇異值再乘 max(m, n)）。不可微分。輸入在 MPS 上時改在 CPU 計算。',
+    params: {
+      atol: '奇異值的絕對容許值（0 = torch 預設）',
+      rtol: '相對於最大奇異值的容許值（0 = torch 預設）',
+      hermitian: '輸入是對稱矩陣（較快，改用特徵值）',
     },
   },
   Solve: {
