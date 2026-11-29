@@ -292,6 +292,21 @@ describe('NoteNode', () => {
     expect(img.style.maxHeight).toBe('123px');
   });
 
+  // An imported graph is untrusted: a remote URL in an image note would be
+  // fetched the moment the graph opens (a tracking beacon, no click needed).
+  it.each([
+    'https://tracker.example/pixel.png?who=student',
+    '//tracker.example/pixel.png',
+    'http://127.0.0.1:8000/api/health',
+    'javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+  ])('an image note naming %s draws no <img> and requests nothing', (hostile) => {
+    const { container } = renderNote(noteData({ noteKind: 'image', noteContent: hostile }));
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.innerHTML).not.toContain('tracker.example');
+    expect(screen.getByText(useI18n.getState().t('note.imagePlaceholder'))).toBeTruthy();
+  });
+
   it('image note without content shows the placeholder; clicking it opens the file picker', () => {
     const { container } = renderNote(noteData({ noteKind: 'image', noteContent: '' }));
     expect(screen.getByText(useI18n.getState().t('note.imagePlaceholder'))).toBeTruthy();
