@@ -58,21 +58,118 @@ def test_httpx_request_line_does_not_write_a_key_in_the_url(tmp_path, restore_ro
     assert "llm.example" in text
 
 
-@pytest.mark.parametrize("message", [
-    f"Authorization: Bearer {SECRET}",
-    f"authorization=bearer {SECRET}",
-    f"x-api-key: {SECRET}",
-    f"{{'x-api-key': '{SECRET}'}}",
-    f"key is {SECRET}",
-    f"GET /v1?api_key={SECRET}",
-    f"GET /v1?access_token={SECRET}&page=2",
-    f"wss://worker:{SECRET}@cp.example/ws",
-    "sk-ant-api03-" + "A" * 40,
-])
-def test_redact_covers_the_usual_secret_shapes(message):
+#: Opaque secrets, one per rule, with no provider prefix: only the rule a
+#: case names can catch it (r7 xreview: every case used one ``sk-`` key,
+#: which the provider-key rule alone caught, so the other rules went
+#: untested).
+OPAQUE = "q8ZvN3opaqueVALUE7tRw"
+OPAQUE2 = "m2KdX9secondPART4yLs"
+
+#: (rule name, input, secrets that must not survive).
+RULE_CASES = [
+    ("header", f"Authorization: Bearer {OPAQUE}", [OPAQUE]),
+    ("header", f"authorization=bearer {OPAQUE}", [OPAQUE]),
+    ("header", f"Cookie: session={OPAQUE}; refresh={OPAQUE2}", [OPAQUE, OPAQUE2]),
+    ("header", f"Set-Cookie: a={OPAQUE}; Secure, b={OPAQUE2}", [OPAQUE, OPAQUE2]),
+    ("header", f'Authorization: Digest username="alice", response="{OPAQUE}"',
+     [OPAQUE]),
+    ("quoted header", f"{{'x-api-key': '{OPAQUE}'}}", [OPAQUE]),
+    ("quoted header", f"{{'cookie': 'a={OPAQUE}; b={OPAQUE2}'}}", [OPAQUE, OPAQUE2]),
+    ("quoted header", f'{{"authorization": "Digest response=\\"{OPAQUE}\\""}}',
+     [OPAQUE]),
+    ("token header", f"x-api-key: {OPAQUE}", [OPAQUE]),
+    ("query", f"GET /v1?api_key={OPAQUE}", [OPAQUE]),
+    ("query", f"GET /v1?access_token={OPAQUE}&page=2", [OPAQUE]),
+    ("query", f"GET /?access%5Ftoken={OPAQUE}", [OPAQUE]),
+    ("query", f"GET /?%6bey={OPAQUE}", [OPAQUE]),
+    ("userinfo", f"wss://worker:{OPAQUE}@cp.example/ws", [OPAQUE]),
+    ("userinfo", f"see ...https://alice:{OPAQUE}@example.com/v1", [OPAQUE]),
+    ("field", f'{{"access_token": "{OPAQUE}", "client_secret": "{OPAQUE2}"}}',
+     [OPAQUE, OPAQUE2]),
+    ("field", f"{{'refresh_token': '{OPAQUE}'}}", [OPAQUE]),
+    ("provider key", f"key is {SECRET}", [SECRET]),
+    ("provider key", "sk-ant-api03-" + "A" * 40, ["A" * 40]),
+]
+
+
+@pytest.mark.parametrize("rule,message,secrets", RULE_CASES)
+def test_redact_covers_the_usual_secret_shapes(rule, message, secrets):
     out = redact(message)
-    assert SECRET not in out
-    assert "A" * 40 not in out
+    for secret in secrets:
+        assert secret not in out, (rule, out)
+
+
+@pytest.mark.parametrize("rule,message,secrets", RULE_CASES)
+def test_redaction_is_idempotent(rule, message, secrets):
+    """The filter runs once per handler on a record they share, so a second
+    pass must not change the first one's output (it used to append a ``]``
+    to every ``Bearer [REDACTED]``)."""
+    once = redact(message)
+    assert redact(once) == once
+
+
+@pytest.mark.parametrize("rule", sorted({case[0] for case in RULE_CASES}))
+def test_each_rule_is_the_one_that_catches_its_cases(rule, monkeypatch):
+    """Without the rule, at least one of its cases leaks: the cases test the
+    rule, not some other rule that happens to match the same secret."""
+    from app.core import logging_config
+
+    names = [entry[0] for entry in logging_config._REDACTIONS]
+    assert rule in names
+    monkeypatch.setattr(logging_config, "_REDACTIONS", tuple(
+        entry for entry in logging_config._REDACTIONS if entry[0] != rule))
+    leaked = [message for name, message, secrets in RULE_CASES if name == rule
+              and any(s in logging_config.redact(message) for s in secrets)]
+    assert leaked
+
+
+def test_an_at_sign_in_a_query_is_not_userinfo():
+    text = "GET http://example.com/a?x=foo@bar"
+    assert redact(text) == text
+
+
+def test_uvicorn_access_line_keeps_its_arguments(tmp_path, restore_root):
+    """uvicorn's ``AccessFormatter`` unpacks five ``args``; the filter used
+    to set them to None, so every access line raised inside logging once
+    access logging was on. Through the real formatter, with a token in the
+    query."""
+    import io
+
+    from uvicorn.logging import AccessFormatter
+
+    setup_logging(level="INFO")
+    sink = io.StringIO()
+    handler = logging.StreamHandler(sink)
+    handler.setFormatter(AccessFormatter(
+        '%(client_addr)s - "%(request_line)s" %(status_code)s', use_colors=False))
+    handler.addFilter(RedactingFilter())
+    handler.handleError = lambda record: (_ for _ in ()).throw(  # type: ignore
+        AssertionError("the access line failed to format"))
+    log = logging.getLogger("uvicorn.access.test_redaction")
+    log.propagate = False
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
+    try:
+        log.info('%s - "%s %s HTTP/%s" %d', "127.0.0.1:5555", "GET",
+                 f"/ws/execution?token={SESSION_TOKEN}", "1.1", 200)
+        # Twice through the filter: a second handler on the same record.
+        log.info('%s - "%s %s HTTP/%s" %d', "127.0.0.1:5555", "GET",
+                 "/api/nodes", "1.1", 200)
+    finally:
+        log.removeHandler(handler)
+    text = sink.getvalue()
+    assert SESSION_TOKEN not in text
+    assert '"GET /ws/execution?token=[REDACTED] HTTP/1.1" 200' in text
+    assert '"GET /api/nodes HTTP/1.1" 200' in text
+
+
+def test_a_secret_split_across_template_and_argument_is_still_redacted(
+        tmp_path, restore_root):
+    setup_logging(level="INFO", log_dir=tmp_path)
+    logging.getLogger("app.test_redaction").warning(
+        "Authorization: %s", f"Bearer {OPAQUE}")
+    text = _log_text(tmp_path)
+    assert OPAQUE not in text and "Authorization: Bearer [REDACTED]" in text
 
 
 def test_redact_leaves_ordinary_text_alone():
@@ -140,16 +237,20 @@ def test_uvicorn_websocket_accept_line_does_not_write_the_session_token(
 def test_redaction_scans_a_long_blob_once():
     """A long run of scheme characters is not rescanned from every offset.
 
-    Counted in regex work, not seconds: with the lookbehind the userinfo
-    pattern can only begin a scheme at the start of a run, so a blob with no
-    ``://`` in it yields no candidate at all.
+    The userinfo rule is anchored on the literal ``://``, so a blob with no
+    ``://`` in it yields no candidate at all, whatever comes before the
+    scheme (the earlier lookbehind made ``...https://user:pw@`` slip past).
+    Each blob below took minutes when rescanned per offset.
     """
     from app.core import logging_config
 
-    userinfo = logging_config._REDACTIONS[1][0]
-    assert userinfo.pattern.startswith("(?<![a-z0-9+.-])")
-    blob = "ab12" * 50_000  # 200 kB: minutes if rescanned per offset
-    assert logging_config.redact(blob) == blob
+    userinfo = dict((name, pattern) for name, pattern, _ in
+                    logging_config._REDACTIONS)["userinfo"]
+    assert userinfo.pattern.startswith("(://)")
+    for blob in ("ab12" * 50_000, "a." * 100_000, "a-" * 100_000,
+                 "?a" * 100_000, "Cookie" * 30_000):
+        assert logging_config.redact(blob) == blob
+    blob = "ab12" * 50_000
     line = f"{blob} https://user:hunter2@example.com/v1"
     assert "hunter2" not in logging_config.redact(line)
     assert "x-https://user:hunter2@" not in logging_config.redact(
