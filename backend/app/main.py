@@ -1114,7 +1114,9 @@ def mount_spa(target: FastAPI, dist_dir: Path) -> None:
         return FileResponse(dist_dir / "index.html", headers=index_headers)
 
 
-# Outermost: gzip whole JSON/text bodies for non-loopback clients only;
+# Outermost of the added middleware (only the security headers, installed
+# above around the whole stack, are further out): gzip whole JSON/text
+# bodies for non-loopback clients only;
 # streams, files and loopback traffic pass through untouched. See
 # core/compression.py for what is and is not compressed, and why.
 from .core.compression import JsonGZipMiddleware  # noqa: E402
