@@ -6,7 +6,7 @@ from ...core.node_base import BaseNode, DataType, ParamDefinition, ParamType, Po
 class AdaptiveMaxPool2dNode(BaseNode):
     NODE_NAME = "AdaptiveMaxPool2d"
     CATEGORY = "CNN"
-    DESCRIPTION = "Takes each channel's largest values at a fixed height and width"
+    DESCRIPTION = "Max-pools each channel to a fixed height and width"
     DETAILS = (
         "Backed by nn.AdaptiveMaxPool2d, which derives the window size from the "
         "input, so any input becomes (N, C, output_height, output_width). The 1x1 "

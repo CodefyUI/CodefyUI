@@ -6,7 +6,7 @@ from ...core.node_base import BaseNode, DataType, ParamDefinition, ParamType, Po
 class MaxPool3dNode(BaseNode):
     NODE_NAME = "MaxPool3d"
     CATEGORY = "CNN"
-    DESCRIPTION = "Largest value in each 3-D window; depth, height and width shrink"
+    DESCRIPTION = "Largest value in each 3-D window; the volume shrinks"
     DETAILS = (
         "Backed by nn.MaxPool3d. The input is (C, D, H, W) or (N, C, D, H, W) and "
         "each of D, H and W becomes floor((size + 2*padding - kernel_size) / "

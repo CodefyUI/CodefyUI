@@ -41,7 +41,7 @@ def check_conv_input(tensor: Any, node: str, *, spatial: int, layout: str) -> No
 class Conv3dNode(StatefulModuleMixin, BaseNode):
     NODE_NAME = "Conv3d"
     CATEGORY = "CNN"
-    DESCRIPTION = "Slides learnable 3-D kernels over depth, height and width"
+    DESCRIPTION = "Slides learnable kernels over depth, height and width"
     DETAILS = (
         "Backed by nn.Conv3d, for volumes (CT and MRI scans) and video clips. The "
         "input is (N, C, D, H, W) and each of D, H and W becomes "
