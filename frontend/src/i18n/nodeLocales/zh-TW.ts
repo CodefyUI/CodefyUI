@@ -24,6 +24,18 @@ const zhTW: NodeTranslations = {
       '有多個輸出時（預測值與目標值都是相同形狀的 [N, T]），R² 會逐欄計算後取平均，讓尺度不同的輸出權重相同；MSE 與 MAE 則對所有數值取平均。' +
       '某一欄的目標值全部相同時 R² 為 NaN。三個數值也會記錄為 run metric mse、mae 與 r2，讓 sweep 可以依此排序。',
   },
+  ClassificationMetrics: {
+    description: '比對預測標籤與真實標籤，輸出精確率、召回率、F1 與混淆矩陣',
+    details:
+      '數值與 sklearn.metrics 的 precision_recall_fscore_support 和 confusion_matrix 相同，直接計算。標籤和 Accuracy ' +
+      '一樣轉成字串比對，類別是兩份清單中出現過的所有標籤，依排序排列。average 決定逐類分數如何合併：macro（各類別單純平均）、' +
+      'weighted（依各類別真實數量加權平均）或 micro（由合併後的計數算出；單一標籤資料時等於正確率）。從未被預測的類別精確率為 0，' +
+      '同 sklearn 的 zero_division=0。confusion_matrix 是 [C, C] 張量：列是真實類別，行是預測類別。precision、recall 與 f1 ' +
+      '也會記錄為 run metric。',
+    params: {
+      average: '逐類分數合併成一個數值的方式',
+    },
+  },
   DecisionTreeClassifier: {
     description: '遞迴切分特徵，輸出學到的規則',
     details:
