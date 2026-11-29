@@ -2901,7 +2901,7 @@ def test_a_pinned_device_exports_byte_identically_across_the_774_text(
     and the node's value is written as given (no alias rewriting)."""
     nodes, edges = _pinned_device_graph("cuda")
     after = _generate(nodes, edges, name="pinned", device="cuda:1")
-    assert _with_pre_774_description(monkeypatch) == 13
+    assert _with_pre_774_description(monkeypatch) == 14  # 13 + ToDevice
     before = _generate(nodes, edges, name="pinned", device="cuda:1")
     assert after == before
     assert "'device': 'cuda'" in after
@@ -2915,7 +2915,7 @@ def test_an_indexed_node_device_exports_byte_identically_across_the_774_text(
     acceptance criterion), with the value written as given."""
     nodes, edges = _pinned_device_graph("cuda:1")
     after = _generate(nodes, edges, name="pinned")
-    assert _with_pre_774_description(monkeypatch) == 13
+    assert _with_pre_774_description(monkeypatch) == 14  # 13 + ToDevice
     before = _generate(nodes, edges, name="pinned")
     assert after == before
     assert "'device': 'cuda:1'" in after
