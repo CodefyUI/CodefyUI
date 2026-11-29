@@ -44,8 +44,8 @@
       "tags": ["evaluation", "inference", "huggingface", "metrics", "a-b-test", "vqa"]
     },
     "graph-copilot": {
-      "name": "Graph Copilot — Agent Workbench",
-      "description": "AI chat assistant that builds and edits node graphs by conversation, runs approved isolated experiments and parameter searches, and keeps portable evidence. Frontend extension; needs an LLM provider (Codex, Ollama, OpenAI or Anthropic).",
+      "name": "Copilot — General Agent",
+      "description": "A general agent for CodefyUI: follows Agent Skills and AGENTS.md, builds and validates graphs, opens graphs and examples in tabs, reads and commits project files with approval, and runs approved isolated experiments with portable evidence. Frontend extension; needs an LLM provider (OpenAI, ChatGPT Codex, OpenRouter, Anthropic, or a local OpenAI-compatible server such as Ollama).",
       "kind": "github",
       "repo": "CodefyUI/CodefyUI-Plugin-Graph-Copilot",
       "ref": "",
