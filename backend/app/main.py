@@ -82,6 +82,7 @@ from .core.auth import (
 )
 from .core.body_limit import BodySizeLimitMiddleware, RequestBodyTooLarge
 from .core.cache import execution_cache_stats
+from .core.coded_http import CodedHTTPException, coded_http_exception_handler
 from .core.db import Database
 from .core.git.service import GitService
 from .core import instance_lock
@@ -783,6 +784,10 @@ async def host_guard(request: Request, call_next):
 # Outermost of all, added last: anti-clickjacking / nosniff / referrer
 # headers on every response, the 421 and 403 refusals above included.
 app.add_middleware(SecurityHeadersMiddleware)
+
+
+# A refusal with a code beside its English detail (``core.coded_http``).
+app.add_exception_handler(CodedHTTPException, coded_http_exception_handler)
 
 
 @app.exception_handler(RequestBodyTooLarge)
