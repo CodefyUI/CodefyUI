@@ -42,7 +42,7 @@ const copy = (id: string, extra: Partial<HintCopy> = {}): HintCopy => ({
 /** Every id this client can explain. Mirrors `HINT_IDS` in error_hints.py. */
 const HINTS: Readonly<Record<string, HintCopy>> = {
   linear_in_features: copy('linear_in_features', { needs: ['got', 'expected'] }),
-  linear_needs_flatten: copy('linear_needs_flatten', { needs: ['shape', 'got'] }),
+  linear_needs_flatten: copy('linear_needs_flatten', { needs: ['shape', 'got', 'expected'] }),
   matmul_shape: copy('matmul_shape', { needs: ['a', 'b', 'got', 'expected'] }),
   conv_channels: copy('conv_channels', { needs: ['expected', 'got'] }),
   norm_features: copy('norm_features', { needs: ['expected', 'got'] }),
