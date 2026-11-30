@@ -72,7 +72,11 @@ function ExampleItem({ example }: { example: LocalizedExample }) {
       }}
       title={example.description}
     >
-      <div className={tabStyles.exampleName}>{example.name}</div>
+      <div className={tabStyles.exampleName}>{example.title}</div>
+      {/* The English name is the handle the docs and the opened tab use. */}
+      {example.title !== example.name && (
+        <div className={tabStyles.exampleNameEn} lang="en">{example.name}</div>
+      )}
       {example.description && (
         <div className={tabStyles.exampleDesc}>{example.description}</div>
       )}

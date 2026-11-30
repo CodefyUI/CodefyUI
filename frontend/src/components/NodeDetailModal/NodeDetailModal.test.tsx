@@ -883,7 +883,7 @@ describe('NodeDetailModal — tabs', () => {
 
     expect(
       screen.getByText(
-        'Record node outputs is off — turn it on in Settings and re-run to capture values',
+        'Record node outputs is off. Turn it on in Settings and run again to capture values.',
       ),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('shape [2, 2]')).toBeInTheDocument());
@@ -1359,7 +1359,7 @@ describe('NodeDetailModal — parameter editing', () => {
     // The visible param's description and range, behind its "?".
     expect(screen.queryByRole('button', { name: 'About hidden' })).toBeNull();
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'About units' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent('widthRange: 1 — 512');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('widthRange: 1 to 512');
   });
 
   it('shows the no-params message for a node with none', () => {

@@ -22,10 +22,15 @@ type T = (key: TranslationKey, vars?: Record<string, string | number>) => string
 interface HintCopy {
   meaning: TranslationKey;
   try: TranslationKey;
-  /** Values the `meaning` sentence cannot do without... */
+  /**
+   * Values the `meaning` and `try` sentences cannot do without, a derived
+   * `max` included (it exists only when `classes` / `vocab` is a number)...
+   */
   needs?: string[];
-  /** ...and the sentence used when one of them is missing. */
+  /** ...and the sentence used when one of them is missing... */
   meaningShort?: TranslationKey;
+  /** ...with the values IT cannot do without (the `try` sentence's too). */
+  shortNeeds?: string[];
 }
 
 const copy = (id: string, extra: Partial<HintCopy> = {}): HintCopy => ({
@@ -35,9 +40,9 @@ const copy = (id: string, extra: Partial<HintCopy> = {}): HintCopy => ({
 });
 
 /** Every id this client can explain. Mirrors `HINT_IDS` in error_hints.py. */
-const HINTS: Record<string, HintCopy> = {
+const HINTS: Readonly<Record<string, HintCopy>> = {
   linear_in_features: copy('linear_in_features', { needs: ['got', 'expected'] }),
-  linear_needs_flatten: copy('linear_needs_flatten', { needs: ['shape', 'got'] }),
+  linear_needs_flatten: copy('linear_needs_flatten', { needs: ['shape', 'got', 'expected'] }),
   matmul_shape: copy('matmul_shape', { needs: ['a', 'b', 'got', 'expected'] }),
   conv_channels: copy('conv_channels', { needs: ['expected', 'got'] }),
   norm_features: copy('norm_features', { needs: ['expected', 'got'] }),
@@ -51,11 +56,12 @@ const HINTS: Record<string, HintCopy> = {
   dtype_mismatch: copy('dtype_mismatch', { needs: ['a', 'b'] }),
   embedding_index_dtype: copy('embedding_index_dtype', { needs: ['found'] }),
   target_out_of_range: copy('target_out_of_range', {
-    needs: ['target', 'classes'],
+    needs: ['target', 'classes', 'max'],
     meaningShort: 'errorHint.target_out_of_range.meaningShort',
+    shortNeeds: ['target'],
   }),
   embedding_out_of_range: copy('embedding_out_of_range', {
-    needs: ['vocab'],
+    needs: ['vocab', 'max'],
     meaningShort: 'errorHint.embedding_out_of_range.meaningShort',
   }),
   device_mismatch: copy('device_mismatch', { needs: ['a', 'b'] }),
@@ -82,6 +88,9 @@ export function parseErrorHint(raw: unknown): ErrorHint | undefined {
   return { id, values: clean };
 }
 
+/** The sentence keys and required values of every hint, for the contract test. */
+export const HINT_SPECS: Readonly<Record<string, Readonly<HintCopy>>> = HINTS;
+
 export function isKnownHint(hint: ErrorHint | undefined | null): hint is ErrorHint {
   return !!hint && Object.prototype.hasOwnProperty.call(HINTS, hint.id);
 }
@@ -101,9 +110,18 @@ export function hintText(t: T, hint: ErrorHint | undefined | null): { meaning: s
   const top = typeof values.classes === 'number' ? values.classes
     : typeof values.vocab === 'number' ? values.vocab : undefined;
   if (top !== undefined) values.max = top - 1;
-  const complete = (spec.needs ?? []).every((k) => values[k] !== undefined);
+  const has = (keys: string[] | undefined) => (keys ?? []).every((k) => values[k] !== undefined);
   let meaningKey: TranslationKey | undefined = spec.meaning;
-  if (!complete) meaningKey = spec.meaningShort;
+  if (!has(spec.needs)) meaningKey = has(spec.shortNeeds) ? spec.meaningShort : undefined;
   if (!meaningKey) return null;
   return { meaning: t(meaningKey, values), tryText: t(spec.try, values) };
+}
+
+/**
+ * *hint* when this client can draw an explanation for it, else undefined: a
+ * known id whose required values are missing explains nothing, and the
+ * caller keeps its older one-line error mapping for it.
+ */
+export function renderableHint(hint: ErrorHint | undefined | null): ErrorHint | undefined {
+  return hintText((key) => key, hint) ? (hint as ErrorHint) : undefined;
 }

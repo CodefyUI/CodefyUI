@@ -1,6 +1,6 @@
 ---
 name: debug-with-me
-description: Debug a failed or badly training run together with a learner - read the actual error or metrics, locate the node, explain the cause in plain language, suggest the smallest fix, let the student apply it or ask for it to be applied, then confirm with a re-run. Covers the classic beginner failures (shape mismatch into Linear, missing Flatten, float labels with cross-entropy, NaN from a high learning rate, no shuffling, evaluating on training data, overfitting). Use when a run fails, the loss does not fall, goes to nan, or accuracy looks wrong.
+description: Debug a failed or badly training run together with a learner. Read the actual error or metrics, locate the node, explain the cause in plain language, suggest the smallest fix, let the student apply it or ask for it to be applied, then confirm with a re-run. Covers the classic beginner failures (shape mismatch into Linear, missing Flatten, float labels with cross-entropy, NaN from a high learning rate, no shuffling, evaluating on training data, overfitting). Use when a run fails, the loss does not fall, goes to nan, or accuracy looks wrong.
 license: AGPL-3.0-only
 metadata:
   codefyui-skill-version: "1"
@@ -69,9 +69,9 @@ that is progress; start again at step 1.
 | --- | --- | --- |
 | `mat1 and mat2 shapes cannot be multiplied (AxB and CxD)` at a `Linear` | `Linear.in_features` (C) is not the number of features arriving (B) | Set `in_features` to B; compute B from the layers before it |
 | A shape error at `Linear` with a 4-D input, e.g. `[64, 32, 14, 14]` | No `Flatten` between the convolution part and `Linear` | Insert `Flatten` (`start_dim` 1) before the first `Linear` |
-| `expected scalar type Long but found Float`, or a target-shape error, at the loss | Float or one-hot labels given to `CrossEntropyLoss`, which wants integer class indices `[N]` | Use integer labels (cast or fix the label column), or a loss that takes floats such as `BCEWithLogitsLoss` for binary 0/1 targets |
+| `expected scalar type Long but found Float`, or a target-shape error, at the loss | Labels meant as class numbers arrive as floats. `CrossEntropyLoss` takes either integer class indices `[N]` or float class probabilities with the output's shape `[N, C]` (one-hot or soft labels); a float `[N]` target or a one-hot of another shape fails | For class numbers, use integer labels (`target_type` class on TensorDataset or CSVReader, or a cast). For one-hot or soft labels, make them `[N, C]` floats. For binary 0/1 targets, `BCEWithLogitsLoss` takes floats |
 | `train_loss` becomes `nan` or `inf` after a few steps, or jumps up and down wildly | Learning rate too high | Lower `Optimizer.lr` by 10x; optionally set `TrainingLoop.grad_clip_norm` to 1.0 |
-| Loss flat from epoch 1 | Learning rate far too low, or the optimiser built on a different model output than `TrainingLoop.model` | Raise `lr`; wire `Optimizer.model` from the same `SequentialModel.model` output |
+| Loss flat from epoch 1 | Learning rate far too low, or the optimizer built on a different model output than `TrainingLoop.model` | Raise `lr`; wire `Optimizer.model` from the same `SequentialModel.model` output |
 | Loss falls in steps or stalls oddly; data sorted by class | `DataLoader.shuffle` off for training | Turn `shuffle` on for the training loader (keep it off for validation and test) |
 | Accuracy near 100% that seems too good | Evaluating on the training data | Feed `EvaluateModel.dataset` from the test split (or a `DatasetSplit` held-out part) |
 | `train_loss` keeps falling while `val_loss` rises | Overfitting | Fewer epochs or `early_stopping_patience`, `Dropout`, weight decay, more data |

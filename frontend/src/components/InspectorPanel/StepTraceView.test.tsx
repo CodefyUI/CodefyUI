@@ -150,7 +150,7 @@ describe('StepTraceView', () => {
     mockStepIndex.mockRejectedValue(new RunDataExpiredError('r1'));
     render(<StepTraceView runId="r1" nodeId="n1" />);
     await waitFor(() =>
-      expect(screen.getByText('Run data expired — re-run to capture')).toBeInTheDocument(),
+      expect(screen.getByText('Run data expired. Run again to capture it.')).toBeInTheDocument(),
     );
   });
 

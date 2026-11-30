@@ -52,3 +52,33 @@ def test_route_set_headers_are_not_overwritten():
         resp = client.get("/")
     assert resp.headers["content-security-policy"] == "default-src 'none'"
     assert resp.headers["x-content-type-options"] == "nosniff"
+
+
+def test_an_unhandled_exception_500_carries_security_headers():
+    """Starlette's ServerErrorMiddleware sits outside every add_middleware
+    layer, so the 500 it renders for an unhandled exception skipped them."""
+    from fastapi import FastAPI
+
+    from app.core.security_headers import install_outermost
+
+    broken = FastAPI()
+
+    @broken.get("/boom")
+    async def boom():
+        raise RuntimeError("unhandled")
+
+    install_outermost(broken)
+    with TestClient(broken, raise_server_exceptions=False) as client:
+        resp = client.get("/boom")
+    assert resp.status_code == 500
+    assert resp.headers.get("x-frame-options") == "SAMEORIGIN"
+    assert resp.headers.get("x-content-type-options") == "nosniff"
+
+
+def test_the_real_app_wraps_its_whole_stack():
+    from app.core.security_headers import SecurityHeadersMiddleware
+
+    with _client() as client:
+        client.get("/api/health")
+    assert isinstance(app.middleware_stack, SecurityHeadersMiddleware)
+    assert not any(m.cls is SecurityHeadersMiddleware for m in app.user_middleware)

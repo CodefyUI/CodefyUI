@@ -16,7 +16,7 @@ from ...core.param_values import bool_param, float_param, parse_float_sequence
 #: hyperparameter nobody can reach.
 OPTIMIZER_TYPES = [
     "Adam", "SGD", "AdamW", "RMSprop", "Adagrad", "RAdam", "NAdam", "Rprop",
-    "ASGD",
+    "ASGD", "Adamax", "Adadelta",
 ]
 
 # ── which hyperparameter belongs to which algorithm ───────────────────────
@@ -28,8 +28,9 @@ OPTIMIZER_TYPES = [
 # of every existing Adagrad graph on upgrade. So each set below lists the
 # algorithms whose torch default equals this node's declared default, which
 # makes every new parameter a no-op until someone edits it.
-_BETAS_TYPES = frozenset({"Adam", "AdamW", "RAdam", "NAdam"})
-_EPS_TYPES = frozenset({"Adam", "AdamW", "RAdam", "NAdam", "RMSprop"})
+_BETAS_TYPES = frozenset({"Adam", "AdamW", "RAdam", "NAdam", "Adamax"})
+# Adadelta is absent for the same reason as Adagrad: its torch eps is 1e-6.
+_EPS_TYPES = frozenset({"Adam", "AdamW", "RAdam", "NAdam", "RMSprop", "Adamax"})
 _MOMENTUM_TYPES = frozenset({"SGD", "RMSprop"})
 _SGD_ONLY = frozenset({"SGD"})
 _AMSGRAD_TYPES = frozenset({"Adam", "AdamW"})
@@ -82,13 +83,23 @@ def _reject_inapplicable(
 class OptimizerNode(BaseNode):
     NODE_NAME = "Optimizer"
     CATEGORY = "Training"
-    DESCRIPTION = "Turn gradients into weight updates: 9 algorithms"
+    DESCRIPTION = "Turn gradients into weight updates: 11 algorithms"
     DETAILS = (
-        "Nine torch algorithms. Hyperparameters are shown only under the "
+        "Eleven torch.optim algorithms: Adam, SGD, AdamW, RMSprop, Adagrad, "
+        "RAdam, NAdam, Rprop, ASGD, Adamax and Adadelta. Hyperparameters are shown only under the "
         "algorithms that accept them (momentum for SGD and RMSprop, betas for the "
         "Adam family, amsgrad for Adam and AdamW), and a non-zero weight_decay on "
         "an algorithm that has none, such as Rprop, fails the run rather than "
-        "being ignored."
+        "being ignored. LBFGS is not offered: it needs a closure that "
+        "re-evaluates the loss, which TrainingLoop's step does not pass."
+    )
+    KEYWORDS: tuple[str, ...] = (
+        "torch.optim", "optim.Adam", "optim.SGD", "optim.AdamW",
+        "optim.RMSprop", "optim.Adagrad", "optim.RAdam", "optim.NAdam",
+        "optim.Rprop", "optim.ASGD", "optim.Adamax", "optim.Adadelta",
+        "Adam", "SGD", "AdamW", "RMSprop", "Adagrad", "RAdam", "NAdam",
+        "Rprop", "ASGD", "Adamax", "Adadelta", "momentum", "nesterov",
+        "weight decay", "gradient descent", "優化器", "最佳化器",
     )
 
     # #254. An optimizer is a live handle: it holds references to the
@@ -220,6 +231,8 @@ class OptimizerNode(BaseNode):
             "NAdam": optim.NAdam,
             "Rprop": optim.Rprop,
             "ASGD": optim.ASGD,
+            "Adamax": optim.Adamax,
+            "Adadelta": optim.Adadelta,
         }
 
         optimizer_cls = optimizer_map.get(opt_type)

@@ -81,6 +81,26 @@ describe('openExample', () => {
     expect(useToastStore.getState().toasts[0].message).toBe('Failed to load example');
   });
 
+  it('words a coded load refusal in the UI language instead of the generic toast', async () => {
+    mockedRest.loadExample.mockRejectedValue(new rest.ApiError(404, 'Failed to load example: Not Found', {
+      detail: 'Example not found',
+      code: 'example_not_found',
+      params: { path: 'Usage_Example/Gone' },
+    }));
+
+    await expect(openExample('Usage_Example/Gone')).resolves.toBe(false);
+    expect(useToastStore.getState().toasts[0].message).toBe('There is no example at Usage_Example/Gone.');
+  });
+
+  it('keeps the generic toast for a refusal without a code it knows', async () => {
+    mockedRest.loadExample.mockRejectedValue(new rest.ApiError(500, 'Failed to load example: Internal Server Error', {
+      detail: 'boom',
+    }));
+
+    await expect(openExample('x')).resolves.toBe(false);
+    expect(useToastStore.getState().toasts[0].message).toBe('Failed to load example');
+  });
+
   // -- #200 item 4: the two fields this reader used to drop --
 
   it('carries the example description onto the tab', async () => {

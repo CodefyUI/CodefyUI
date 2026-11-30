@@ -36,7 +36,6 @@ import json
 import logging
 import os
 import stat
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -359,48 +358,107 @@ def scan_mods(project: Path, tree: ModsTree | None = None) -> dict[str, Any]:
 
 # ── Trust ─────────────────────────────────────────────────────────────────
 
+def _git_read(project: Path, args: list[str],
+              ok_codes: tuple[int, ...] = (0,)) -> Any:
+    """``git <args>`` in *project* through the Source Control tab's runner,
+    which turns off what a repository's own config could make a read run
+    (fsmonitor, filters, lazy fetches). Raises ``GitError`` on any failure;
+    every caller below turns that into the answer that does NOT trust."""
+    from .git import runner
+
+    return runner.run_git(args, cwd=project, timeout=10, ok_codes=ok_codes,
+                          read_only=True)
+
+
 def _git_head(project: Path) -> str | None:
-    """The project's HEAD commit, or None (no git, not a repository, unborn)."""
+    """The project's HEAD commit, or None (no git, not a repository, unborn,
+    or git could not answer)."""
+    from .git.errors import GitError
+
     try:
-        proc = subprocess.run(["git", "-C", str(project), "rev-parse", "--verify", "-q", "HEAD"],
-                              capture_output=True, text=True, timeout=10,
-                              stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
+        proc = _git_read(project, ["rev-parse", "--verify", "-q", "HEAD"],
+                         ok_codes=(0, 1, 128))
+    except GitError:
         return None
-    head = proc.stdout.strip()
+    head = proc.out.strip()
     return head if proc.returncode == 0 and head else None
 
 
-#: Refs git writes while an operation that brings in someone else's files
-#: is stopped half-way. HEAD has not moved yet, but the working tree already
-#: holds the incoming files.
-_IN_PROGRESS_REFS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD")
+#: What git leaves in the git directory while an operation that brings in
+#: files from elsewhere is unfinished. Read as FILES under the resolved git
+#: directory -- never as refs, which a branch called ``MERGE_HEAD`` also
+#: satisfies. ``SQUASH_MSG`` is the only trace of ``merge --squash``;
+#: ``rebase-merge`` / ``rebase-apply`` are a rebase (or ``am``) at every
+#: moment, including an interactive one paused at ``break``, which writes
+#: no ``REBASE_HEAD``. The staged-changes check in :func:`mods_trust_state`
+#: covers what leaves no file at all (``cherry-pick --no-commit``).
+_IN_PROGRESS_FILES = (
+    "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD",
+    "SQUASH_MSG", "BISECT_LOG", "rebase-merge", "rebase-apply", "sequencer",
+)
 
 
 def _operation_in_progress(project: Path) -> bool:
-    """True while a merge, cherry-pick, revert or rebase is stopped in
-    *project*, or when that cannot be told (fails closed)."""
-    for ref in _IN_PROGRESS_REFS:
-        try:
-            proc = subprocess.run(
-                ["git", "-C", str(project), "rev-parse", "--verify", "-q", ref],
-                capture_output=True, text=True, timeout=10,
-                stdin=subprocess.DEVNULL)
-        except (OSError, subprocess.SubprocessError):
+    """True while a merge, cherry-pick, revert, rebase, ``am`` or bisect is
+    unfinished in *project*, or when that cannot be told (fails closed: not
+    a repository, git missing or failing, an unreadable git directory)."""
+    from .git.errors import GitError
+
+    try:
+        git_dir = Path(_git_read(project, ["rev-parse", "--absolute-git-dir"]).out.strip())
+        if not git_dir.is_absolute() or not git_dir.is_dir():
             return True
-        if proc.returncode == 0:
+        return any(os.path.lexists(git_dir / name) for name in _IN_PROGRESS_FILES)
+    except (GitError, OSError):
+        return True
+
+
+def _mods_staged_matches_head(project: Path) -> bool:
+    """True when the index holds nothing under ``mods/`` that HEAD does not.
+
+    ``merge --squash``, ``cherry-pick --no-commit`` and ``checkout <rev> --
+    mods`` bring files in without moving HEAD, and every one of them STAGES
+    them; the owner editing a file does not. An unborn HEAD has no history
+    for anything to arrive from and passes. Any failure is False."""
+    from .git.errors import GitError
+
+    try:
+        if _git_head(project) is None:
             return True
-    return False
+        # --no-ext-diff and --no-textconv as on every diff in git/diff.py:
+        # --quiet builds no patch on current git, but which options make a
+        # diff run diff.external has changed between releases.
+        proc = _git_read(project, ["diff", "--cached", "--quiet", "--no-ext-diff",
+                                   "--no-textconv", "HEAD", "--", "mods"], ok_codes=(0, 1))
+    except GitError:
+        return False
+    return proc.returncode == 0
+
+
+def _git_repo_state(project: Path) -> bool | None:
+    """True inside a work tree, False when *project* is certainly not in
+    one, None when git could not say (a timeout, a refused repository, no
+    git on PATH while a ``.git`` is there). None is never "outside git"."""
+    from .git.errors import GitError
+
+    try:
+        proc = _git_read(project, ["rev-parse", "--is-inside-work-tree"],
+                         ok_codes=(0, 128))
+    except GitError as exc:
+        if exc.code == "git_missing" and not any(
+                (d / ".git").exists() for d in (project, *project.parents)):
+            return False
+        return None
+    if proc.returncode == 0:
+        return True if proc.out.strip() == "true" else None
+    return False if "not a git repository" in proc.err else None
 
 
 def _git_repo(project: Path) -> bool:
-    try:
-        proc = subprocess.run(["git", "-C", str(project), "rev-parse", "--is-inside-work-tree"],
-                              capture_output=True, text=True, timeout=10,
-                              stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return proc.returncode == 0 and proc.stdout.strip() == "true"
+    """Is *project* in a git work tree, as a yes/no fact for display (the
+    agent context). Trust decisions use :func:`_git_repo_state`, where "git
+    could not say" is not "no"."""
+    return _git_repo_state(project) is True
 
 
 def _entry(project: Path) -> dict[str, Any]:
@@ -470,9 +528,12 @@ def mods_trust_state(project: Path, tree: ModsTree | None = None) -> dict[str, A
     ``untrusted``: never agreed. ``changed``: agreed to a different tree.
 
     An owned project (created or imported here) is trusted without asking
-    while its HEAD has not moved since the record (the owner editing their
-    own files), or when it is not a git repository at all; a change that
-    came with a moved HEAD (a pull, a checkout) asks like any other. A file
+    while its HEAD has not moved since the record, no git operation is
+    unfinished and nothing under ``mods/`` is staged against HEAD (the owner
+    editing their own files), or when it is certainly not a git repository;
+    a change that came with a moved HEAD (a pull, a checkout), a squash or
+    ``--no-commit`` merge or cherry-pick, or a git that cannot answer asks
+    like any other. A file
     an agent wrote (:func:`mark_agent_write`) is not the owner's edit: while
     one is pending the shortcut is off, and presets alone ask too.
     """
@@ -497,9 +558,16 @@ def mods_trust_state(project: Path, tree: ModsTree | None = None) -> dict[str, A
         # a pull must never run on the strength of "no record yet".
         # A merge stopped on a conflict is the exception to "HEAD did not
         # move": the pulled files are already in the tree (round 7).
-        if not _git_repo(project) or (
-                "mods_head" in entry and entry.get("mods_head") == _git_head(project)
-                and not _operation_in_progress(project)):
+        # Nor is any other way files arrive without HEAD moving: what
+        # ``merge --squash`` or ``cherry-pick --no-commit`` bring in is
+        # STAGED, so the index under mods/ must match HEAD, and git's
+        # operation files must be absent. Every check fails closed.
+        in_git = _git_repo_state(project)
+        if in_git is False or (
+                in_git is True
+                and "mods_head" in entry and entry.get("mods_head") == _git_head(project)
+                and not _operation_in_progress(project)
+                and _mods_staged_matches_head(project)):
             return {**answer, "state": "trusted", "owned": True,
                     "full": bool(entry.get("mods_full", True))}
     old = entry.get("mods_files") if isinstance(entry.get("mods_files"), dict) else None

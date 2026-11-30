@@ -24,6 +24,7 @@ import { useToastStore } from '../../store/toastStore';
 import { isAnyModalOpen, type ModalName } from '../../store/modalState';
 import { useDeleteKey } from '../../hooks/useDeleteKey';
 import { useI18n, type TranslationKey } from '../../i18n';
+import { useFlowAriaLabels } from '../Canvas/flowAriaLabels';
 import { generateId } from '../../utils';
 import { CANVAS_MIN_ZOOM } from '../../styles/theme';
 import { EdgeLaneProvider } from '../Canvas/EdgeLaneContext';
@@ -112,6 +113,14 @@ const LAYER_DEFS: LayerDef[] = [
     params: [p_int('in_channels', 1, 'Input channels'), p_int('out_channels', 32, 'Output channels'), p_int('kernel_size', 3, 'Kernel size'), p_int('stride', 1, 'Stride'), p_int('padding', 1, 'Padding', 0)],
   },
   {
+    type: 'Conv3d', category: 'Convolution',
+    params: [p_int('in_channels', 1, 'Input channels'), p_int('out_channels', 32, 'Output channels'), p_int('kernel_size', 3, 'Kernel size'), p_int('stride', 1, 'Stride'), p_int('padding', 1, 'Padding', 0)],
+  },
+  {
+    type: 'ConvTranspose1d', category: 'Convolution',
+    params: [p_int('in_channels', 32, 'Input channels'), p_int('out_channels', 16, 'Output channels'), p_int('kernel_size', 2, 'Kernel size'), p_int('stride', 2, 'Stride'), p_int('padding', 0, 'Padding', 0), p_int('output_padding', 0, 'Output padding', 0)],
+  },
+  {
     type: 'ConvTranspose2d', category: 'Convolution',
     params: [p_int('in_channels', 32, 'Input channels'), p_int('out_channels', 16, 'Output channels'), p_int('kernel_size', 3, 'Kernel size'), p_int('stride', 1, 'Stride'), p_int('padding', 1, 'Padding', 0)],
   },
@@ -126,6 +135,10 @@ const LAYER_DEFS: LayerDef[] = [
   },
   {
     type: 'LayerNorm', category: 'Normalization',
+    params: [p_int('normalized_shape', 512, 'Normalized shape')],
+  },
+  {
+    type: 'RMSNorm', category: 'Normalization',
     params: [p_int('normalized_shape', 512, 'Normalized shape')],
   },
   {
@@ -148,6 +161,26 @@ const LAYER_DEFS: LayerDef[] = [
   {
     type: 'AdaptiveAvgPool2d', category: 'Pooling',
     params: [p_int('output_size', 1, 'Output size')],
+  },
+  {
+    type: 'AdaptiveMaxPool2d', category: 'Pooling',
+    params: [p_int('output_size', 1, 'Output size')],
+  },
+  {
+    type: 'MaxPool1d', category: 'Pooling',
+    params: [p_int('kernel_size', 2, 'Kernel size'), p_int('stride', 2, 'Stride'), p_int('padding', 0, 'Padding', 0)],
+  },
+  {
+    type: 'AvgPool1d', category: 'Pooling',
+    params: [p_int('kernel_size', 2, 'Kernel size'), p_int('stride', 2, 'Stride'), p_int('padding', 0, 'Padding', 0)],
+  },
+  {
+    type: 'AdaptiveAvgPool1d', category: 'Pooling',
+    params: [p_int('output_size', 1, 'Output size')],
+  },
+  {
+    type: 'MaxPool3d', category: 'Pooling',
+    params: [p_int('kernel_size', 2, 'Kernel size'), p_int('stride', 2, 'Stride'), p_int('padding', 0, 'Padding', 0)],
   },
   // Regularization
   {
@@ -205,6 +238,14 @@ const LAYER_DEFS: LayerDef[] = [
   {
     type: 'Flatten', category: 'Utility',
     params: [],
+  },
+  {
+    type: 'Identity', category: 'Utility',
+    params: [],
+  },
+  {
+    type: 'PixelShuffle', category: 'Utility',
+    params: [p_int('upscale_factor', 2, 'Height and width grow by this factor')],
   },
   {
     type: 'SelectIndex', category: 'Utility',
@@ -583,6 +624,7 @@ function LayersFlowInner({
   onCancel: () => void;
 }) {
   const { t } = useI18n();
+  const flowAriaLabels = useFlowAriaLabels();
   const { screenToFlowPosition, fitView } = useReactFlow();
   // Delete, in place of React Flow's own binding (#501).
   useDeleteKey();
@@ -1136,6 +1178,7 @@ function LayersFlowInner({
             <EdgeLaneProvider edges={edges} nodes={nodes}>
               <ReactFlow
                 nodes={nodes}
+                ariaLabelConfig={flowAriaLabels}
                 edges={edges}
                 onNodesChange={handleNodesChange}
                 onEdgesChange={onEdgesChange}

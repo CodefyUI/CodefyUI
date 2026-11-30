@@ -1722,7 +1722,11 @@ def update() -> None:
         section(f"切換至 release {pinned_tag}（前後端同版）",
                 f"Checking out release {pinned_tag} (frontend/backend in sync)")
         run(["git", "fetch", "--tags", "origin"], cwd=ROOT)
-        run(["git", "checkout", "-f", pinned_tag], cwd=ROOT)
+        # refs/tags/<tag>, not <tag>: given a bare name, git checks out a
+        # local branch of that name over the tag, and with no such tag it
+        # creates one tracking origin/<tag>. `--` keeps a missing tag from
+        # being read as a path. HEAD ends detached at the tag either way.
+        run(["git", "checkout", "-f", f"refs/tags/{pinned_tag}", "--"], cwd=ROOT)
         # install() reads this to fetch the matching dist.
         os.environ["CODEFYUI_RELEASE_TAG"] = pinned_tag
     else:

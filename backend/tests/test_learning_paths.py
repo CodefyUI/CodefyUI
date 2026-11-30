@@ -89,16 +89,52 @@ def _minimal(**lesson_overrides) -> dict:
 @pytest.mark.parametrize("override", [
     {"example": "../etc"},
     {"example": "/abs"},
+    # Drive-qualified and drive-relative Windows paths, and an NTFS stream:
+    # joined to the examples folder on Windows each of these leaves it.
+    {"example": "C:/outside"},
+    {"example": "C:outside"},
+    {"example": "c:outside/graph"},
+    {"example": "A/B:stream"},
+    {"example": "A\\B"},
     {"title": {"en": "only english"}},
     {"title": {"en": "x", "zh-TW": "  "}},
     {"objectives": [{"en": "x", "zh-TW": "x"}]},
     {"requires": ["curl | sh"]},
     {"id": "Bad Id"},
+    # ``$`` also matches before a trailing newline; fullmatch does not.
+    {"id": "abc\n"},
+    {"requires": ["gpu\n"]},
+    {"requires": ["plugin:x\n"]},
     {"surprise": 1},
 ])
 def test_invalid_lessons_are_refused(override):
     with pytest.raises(Exception):
         parse_learning_paths(_minimal(**override))
+
+
+def test_valid_requirements_and_ids_still_pass():
+    parsed = parse_learning_paths(_minimal(id="l-2", requires=["gpu", "download", "plugin:a.b_c"]))
+    assert parsed.paths[0].lessons[0].requires == ["gpu", "download", "plugin:a.b_c"]
+
+
+def test_a_lesson_whose_example_leaves_the_examples_folder_is_dropped(tmp_path):
+    examples = tmp_path / "examples"
+    (examples / "A" / "B").mkdir(parents=True)
+    (examples / "A" / "B" / "graph.json").write_text("{}", encoding="utf-8")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "graph.json").write_text("{}", encoding="utf-8")
+    try:
+        (examples / "Link").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks are not available here")
+    data = _minimal()
+    data["paths"][0]["lessons"].append(
+        {**data["paths"][0]["lessons"][0], "id": "l2", "example": "Link"})
+    file = examples / "learning_paths.json"
+    file.write_text(json.dumps(data), encoding="utf-8")
+    loaded = load_learning_paths(file, examples)
+    assert [x["id"] for x in loaded[0]["lessons"]] == ["l1"]
 
 
 def test_duplicate_lesson_ids_are_refused():

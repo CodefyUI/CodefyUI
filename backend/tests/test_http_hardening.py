@@ -50,6 +50,23 @@ def test_bootstrap_refuses_a_foreign_origin_without_fetch_metadata():
             assert resp.status_code == 403, origin
 
 
+def test_bootstrap_fallback_compares_the_whole_origin():
+    """Without fetch metadata the Origin is compared as scheme, host and
+    port: an https page on the same host:port is another origin (it was
+    compared by host alone), and a malformed Origin is a 403, not a 500."""
+    with _client() as client:
+        for origin in ("https://localhost:8000", "http://localhost:8000/x",
+                       "http://user@localhost:8000", "http://[", "http://localhost:99999",
+                       "ftp://localhost:8000", "http://LOCALHOST:8001"):
+            resp = client.get(BOOT, headers={"Origin": origin})
+            assert resp.status_code == 403, origin
+        same = client.get(BOOT, headers={"Origin": "http://LocalHost:8000"})
+        assert same.status_code == 200
+    with TestClient(app, base_url="http://localhost") as client:
+        default_port = client.get(BOOT, headers={"Origin": "http://localhost:80"})
+    assert default_port.status_code == 200
+
+
 def test_bootstrap_refuses_cross_site_fetch_metadata():
     with _client() as client:
         resp = client.get(BOOT, headers={"Sec-Fetch-Site": "cross-site"})

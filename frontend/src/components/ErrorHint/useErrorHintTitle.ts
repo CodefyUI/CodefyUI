@@ -1,5 +1,6 @@
 import { useI18n } from '../../i18n';
-import { useErrorHintStore } from '../../store/errorHintStore';
+import { hintKey, useErrorHintStore } from '../../store/errorHintStore';
+import { useTabStore } from '../../store/tabStore';
 import { hintText } from '../../utils/errorHints';
 
 /**
@@ -8,7 +9,9 @@ import { hintText } from '../../utils/errorHints';
  * selector per card, on a store that changes only when a node fails.
  */
 export function useErrorHintTitle(nodeId: string, error: string | undefined): string | undefined {
-  const hint = useErrorHintStore((s) => s.byNode[nodeId]);
+  // Cards render only on the active tab's canvas.
+  const tabId = useTabStore((s) => s.activeTabId);
+  const hint = useErrorHintStore((s) => s.byNode[hintKey(tabId, nodeId)]);
   const t = useI18n((s) => s.t);
   useI18n((s) => s.locale);
   if (!error) return error;

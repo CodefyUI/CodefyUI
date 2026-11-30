@@ -557,7 +557,7 @@ describe('BaseNode', () => {
       }),
     );
     // The Results panel's words for the same two numbers.
-    expect(screen.getByText('輪次 2/10')).toBeInTheDocument();
+    expect(screen.getByText('epoch 2/10')).toBeInTheDocument();
     expect(screen.getByText('損失：0.1235')).toBeInTheDocument();
     expect(screen.queryByText(/Epoch|Loss/)).toBeNull();
   });
@@ -1102,7 +1102,7 @@ describe('BaseNode', () => {
     });
     const { container } = renderBody(baseData({ definition: def }));
     const titles = Array.from(container.querySelectorAll('[title]')).map((el) => el.getAttribute('title'));
-    expect(titles).toContain('2D 點，shape [N, 2]。');
+    expect(titles).toContain('2D 點，形狀 [N, 2]。');
     expect(titles).toContain('base64 編碼的 PNG 散點圖。');
     expect(titles).toContain('not in the catalog');
     expect(screen.getByText('工具')).toBeTruthy();
@@ -1298,7 +1298,7 @@ describe('BaseNode bypass', () => {
     const badge = screen.getByText('BYPASS');
     expect(badge).toBeInTheDocument();
     expect(badge.getAttribute('title')).toBe(
-      'Skipped — input passes straight through',
+      'Skipped: input passes straight through',
     );
 
     // The card carries the dim/strike-through class, and says so in the DOM

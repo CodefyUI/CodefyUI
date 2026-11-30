@@ -36,6 +36,8 @@ interface LessonCardProps {
 export function LessonCard({ path, lesson, index, variant, onClose }: LessonCardProps) {
   const { t, locale } = useI18n();
   const done = useLearnStore((s) => s.done.includes(lesson.id));
+  // "Path complete" only when every lesson of the path is done, not just this last one.
+  const pathComplete = useLearnStore((s) => path.lessons.every((l) => s.done.includes(l.id)));
   const tried = useLearnStore((s) => s.tried[lesson.id]);
   const storageAvailable = useLearnStore((s) => s.storageAvailable);
   const setDone = useLearnStore((s) => s.setDone);
@@ -174,7 +176,7 @@ export function LessonCard({ path, lesson, index, variant, onClose }: LessonCard
             {t('learn.next')}
           </button>
         )}
-        {variant === 'sidebar' && !next && done && (
+        {variant === 'sidebar' && !next && pathComplete && (
           <span className={styles.pathDone}>{t('learn.pathDone')}</span>
         )}
       </div>

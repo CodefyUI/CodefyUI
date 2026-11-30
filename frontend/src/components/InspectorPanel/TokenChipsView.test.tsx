@@ -49,7 +49,7 @@ describe('TokenChipsView', () => {
 
   it('renders the empty-output message when token list is empty', () => {
     render(<TokenChipsView tokens={list([])} tokenIds={null} offsets={null} />);
-    expect(screen.getByText('No tokens — input text was empty.')).toBeInTheDocument();
+    expect(screen.getByText('No tokens. The input text was empty.')).toBeInTheDocument();
   });
 
   it('renders chips with count header for non-empty tokens', () => {

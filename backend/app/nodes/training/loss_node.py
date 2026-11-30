@@ -10,12 +10,20 @@ from ...core.node_base import (
 from ...core.param_values import parse_float_sequence
 
 #: The select vocabulary. Every entry accepts ``reduction``; the sets below
-#: say which accept anything else.
+#: say which accept anything else. Every entry is callable as
+#: ``loss_fn(output, target)``, the only way TrainingLoop (the one consumer
+#: of this node's port) calls it.
 LOSS_TYPES = [
     "CrossEntropyLoss", "MSELoss", "BCEWithLogitsLoss", "L1Loss",
     "SmoothL1Loss", "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss",
-    "MarginRankingLoss", "CosineEmbeddingLoss",
+    "HingeEmbeddingLoss", "PoissonNLLLoss",
 ]
+
+#: Offered until round 7, refused now: their forward takes three tensors
+#: (input1, input2, target), so TrainingLoop's two-argument call raised a
+#: TypeError at the first batch. A saved graph that selects one gets this
+#: message when the node runs instead.
+_THREE_TENSOR_TYPES = frozenset({"MarginRankingLoss", "CosineEmbeddingLoss"})
 
 #: Losses taking a per-class (or per-element) ``weight`` tensor.
 _WEIGHT_TYPES = frozenset({
@@ -28,6 +36,8 @@ _IGNORE_INDEX_TYPES = frozenset({"CrossEntropyLoss", "NLLLoss"})
 _LABEL_SMOOTHING_TYPES = frozenset({"CrossEntropyLoss"})
 #: Positive-class rebalancing for binary logits.
 _POS_WEIGHT_TYPES = frozenset({"BCEWithLogitsLoss"})
+#: Huber's switch point between the quadratic and the linear regime.
+_DELTA_TYPES = frozenset({"HuberLoss"})
 
 REDUCTIONS = ["mean", "sum", "none"]
 
@@ -62,14 +72,31 @@ class LossNode(BaseNode):
     CATEGORY = "Training"
     DESCRIPTION = "Cross-entropy, MSE, BCE and eight more losses"
     DETAILS = (
-        "Eleven torch losses. The options that only some of them take "
-        "(label_smoothing, per-class weight, ignore_index, pos_weight) are shown "
+        "Eleven torch.nn losses. Each takes two tensors, loss_fn(output, "
+        "target), the call TrainingLoop makes: CrossEntropyLoss, MSELoss, "
+        "BCEWithLogitsLoss, L1Loss, SmoothL1Loss, NLLLoss, KLDivLoss, "
+        "HuberLoss, BCELoss, HingeEmbeddingLoss (target +1/-1) and "
+        "PoissonNLLLoss (output read as a log-rate). A loss that takes three "
+        "tensors (MarginRankingLoss, CosineEmbeddingLoss) is not offered, "
+        "because TrainingLoop cannot call it; use a PythonScript node for one. "
+        "The options that only some "
+        "of them take (label_smoothing, per-class weight, ignore_index, "
+        "pos_weight, delta) are shown "
         "only under the types that accept them. In TrainingLoop, "
         "CrossEntropyLoss and NLLLoss on per-token logits [B, T, V] with "
         "[B, T] class targets average over every token, the same number "
         "LMCrossEntropyLoss gives: an output whose first two dimensions match "
         "the targets is read with its classes last. A channel-first output "
         "[B, C, L] against [B, L] targets is read as torch reads it."
+    )
+    KEYWORDS: tuple[str, ...] = (
+        "nn.CrossEntropyLoss", "nn.MSELoss", "nn.BCEWithLogitsLoss",
+        "nn.L1Loss", "nn.SmoothL1Loss", "nn.NLLLoss", "nn.KLDivLoss",
+        "nn.HuberLoss", "nn.BCELoss", "nn.HingeEmbeddingLoss", "nn.PoissonNLLLoss",
+        "CrossEntropyLoss", "MSELoss", "BCEWithLogitsLoss", "L1Loss",
+        "SmoothL1Loss", "NLLLoss", "KLDivLoss", "HuberLoss", "BCELoss",
+        "HingeEmbeddingLoss", "PoissonNLLLoss", "cross entropy", "mean squared error", "MAE",
+        "label smoothing", "criterion", "損失函數", "交叉熵",
     )
 
     @classmethod
@@ -152,6 +179,18 @@ class LossNode(BaseNode):
                 visible_when={"type": sorted(_POS_WEIGHT_TYPES)},
                 advanced=True,
             ),
+            ParamDefinition(
+                name="delta",
+                param_type=ParamType.FLOAT,
+                default=1.0,
+                description=(
+                    "HuberLoss: errors smaller than this are squared, larger "
+                    "ones count linearly"
+                ),
+                min_value=0.0,
+                visible_when={"type": sorted(_DELTA_TYPES)},
+                advanced=True,
+            ),
         ]
 
     def execute(self, inputs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
@@ -159,6 +198,11 @@ class LossNode(BaseNode):
         import torch.nn as nn
 
         loss_type = params.get("type", "CrossEntropyLoss")
+        if loss_type in _THREE_TENSOR_TYPES:
+            raise ValueError(
+                f"Loss: {loss_type} compares two predictions with a target, so it "
+                "needs three tensors, and TrainingLoop calls loss_fn(output, target) "
+                "with two. It is no longer offered; pick another loss type.")
 
         loss_map = {
             "CrossEntropyLoss": nn.CrossEntropyLoss,
@@ -170,8 +214,8 @@ class LossNode(BaseNode):
             "KLDivLoss": nn.KLDivLoss,
             "HuberLoss": nn.HuberLoss,
             "BCELoss": nn.BCELoss,
-            "MarginRankingLoss": nn.MarginRankingLoss,
-            "CosineEmbeddingLoss": nn.CosineEmbeddingLoss,
+            "HingeEmbeddingLoss": nn.HingeEmbeddingLoss,
+            "PoissonNLLLoss": nn.PoissonNLLLoss,
         }
 
         loss_cls = loss_map.get(loss_type)
@@ -209,6 +253,18 @@ class LossNode(BaseNode):
         if loss_type in _POS_WEIGHT_TYPES and pos_weight is not None:
             kwargs["pos_weight"] = torch.tensor(
                 pos_weight, dtype=torch.float32)
+
+        if loss_type in _DELTA_TYPES:
+            raw_delta = params.get("delta", 1.0)
+            try:
+                delta = float(1.0 if raw_delta in (None, "") else raw_delta)
+            except (TypeError, ValueError):
+                raise ValueError(
+                    f"Loss delta: {raw_delta!r} is not a number") from None
+            if not delta > 0:
+                raise ValueError(
+                    f"Loss delta: {delta} must be greater than 0")
+            kwargs["delta"] = delta
 
         loss_fn = loss_cls(**kwargs)
 

@@ -220,6 +220,14 @@ describe('MathText with hostile LaTeX', () => {
     expect(Math.max(...sizes)).toBeLessThanOrEqual(50);
   });
 
+  it('a formula nested deep enough to overflow the stack falls back, not to the crash screen (review 4)', async () => {
+    const deep = '{'.repeat(20_000) + 'x' + '}'.repeat(20_000);
+    const { container } = render(<MathText text={`before $${deep}$ after`} />);
+    await waitFor(() => expect(container.querySelector('[class*="fallback"]')).toBeTruthy());
+    expect(container.textContent).toContain('before');
+    expect(container.textContent).toContain('after');
+  });
+
   it('stops a macro expansion bomb without hanging', async () => {
     const bomb = '$' + '\\def\\a{xxxxxxxxxx}' +
       Array.from({ length: 8 }, (_, i) => {

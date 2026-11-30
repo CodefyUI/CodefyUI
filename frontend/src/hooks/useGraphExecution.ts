@@ -22,11 +22,11 @@ import { getRun, validateGraph } from '../api/rest';
 import { findEntryPoints } from '../utils/findEntryPoints';
 import { localizedPackTitle } from '../utils/packAvailability';
 import { friendlyError, missingPackFromError } from '../utils/errorMessages';
-import { isKnownHint, parseErrorHint } from '../utils/errorHints';
+import { parseErrorHint, renderableHint } from '../utils/errorHints';
 import { useErrorHintStore } from '../store/errorHintStore';
 import { dismissValidationToasts, issuesFromErrors, showValidationError, showValidationIssues } from '../utils/validationToasts';
 import { useI18n } from '../i18n';
-import { codedMessage, workerMessageText } from '../utils/runReasons';
+import { codedMessage, runRefusalText, workerMessageText } from '../utils/runReasons';
 import {
   MESSAGE_TOO_BIG_EVENT,
   RECONNECTED_EVENT,
@@ -409,7 +409,7 @@ export function useGraphExecution() {
           // message (copyable, searchable) and the explanation is drawn under
           // it; without one, the older one-line mapping still applies.
           const hint = data.status === 'error' ? parseErrorHint(data.hint) : undefined;
-          const explained = isKnownHint(hint) ? hint : undefined;
+          const explained = renderableHint(hint);
           const detail = data.error
             ? (explained ? String(data.error) : friendlyError(data.error, data.error_type))
             : '';
@@ -418,7 +418,7 @@ export function useGraphExecution() {
           // node rather than on every status this node reports.
           if (data.status === 'error') {
             toastMissingPack(data.error, data.error_type);
-            useErrorHintStore.getState().setNodeHint(String(data.node_id), explained);
+            useErrorHintStore.getState().setNodeHint(tabId, String(data.node_id), explained);
           }
 
           // runLog.*: the editor's own line, in the language the UI is in. A
@@ -471,7 +471,7 @@ export function useGraphExecution() {
             message: String(text),
             kind: 'text',
             type: 'info',
-            ...(isKnownHint(textHint) ? { hint: textHint } : {}),
+            ...(renderableHint(textHint) ? { hint: textHint } : {}),
           });
         }
 
@@ -626,10 +626,17 @@ export function useGraphExecution() {
             typeof data.run_id === 'string' && data.run_id ? data.run_id : null;
           const notStarted = tab?.status === 'running' && !tab.lastRunId
             && (attachedTo === null || closedRuns.has(attachedTo));
-          const message = useI18n.getState().t(
-            notStarted ? 'status.runNotStarted' : 'execution.rejected');
+          const { t: tr } = useI18n.getState();
+          // A refusal with a code this build knows says why, in the user's
+          // language; otherwise the general sentence, with the server's
+          // English after it in the log.
+          const coded = runRefusalText(codedMessage(data), tr);
+          const message = coded
+            ?? tr(notStarted ? 'status.runNotStarted' : 'execution.rejected');
           useToastStore.getState().addToast(message, 'warning');
-          store.addTabLog(tabId, { message: `${message} (${data.error})`, type: 'info' });
+          store.addTabLog(tabId, {
+            message: coded ?? `${message} (${data.error})`, type: 'info',
+          });
           if (notStarted) store.setTabStatus(tabId, 'idle');
           return;
         }
@@ -638,7 +645,8 @@ export function useGraphExecution() {
         // A worker's error carries a code (#841): worded here as the Runs
         // panel words it, so the two views of one run agree.
         const { t } = useI18n.getState();
-        const error = workerMessageText(data.error, codedMessage(data), t);
+        const error = runRefusalText(codedMessage(data), t)
+          ?? workerMessageText(data.error, codedMessage(data), t);
         store.addTabLog(tabId, { message: t('runLog.error', { error }), type: 'error' });
         // A fail-fast run re-raises the node's exception, so a missing pack
         // reaches the client here too — untyped, which is why the message

@@ -7,5 +7,5 @@ export interface LocaleBundle {
   messages: Record<TranslationKey, string>;
   nodes?: NodeTranslations;
   examples?: ExampleTranslations;
-  presets?: Record<string, { description?: string }>;
+  presets?: Record<string, { name?: string; description?: string }>;
 }

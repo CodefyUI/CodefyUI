@@ -521,22 +521,40 @@ def _extract_tar(tar_path: Path, dest_dir: Path) -> None:
 
 
 def _zip_member_path(name: str) -> PurePosixPath | None:
-    """The relative path a zip member names, or ``None`` when it escapes.
+    """The relative path a zip member names, or ``None`` when it escapes or
+    names something not every OS can store.
 
     Backslashes are read as separators because Windows tools write them, and
     a member that is absolute, names a drive, or has a ``..`` segment is
     refused rather than cleaned up: an archive that tries it is not one to
     second-guess.
+
+    Every other segment must be a name a file can have on every OS, by the
+    same rule an upload's name meets (``data_paths.check_file_name``): no
+    colon (a later ``pkg/D:x`` replaces everything joined before it on
+    Windows, and elsewhere in a name it is an NTFS alternate data stream),
+    no control or Windows-reserved character (``<>"|?*``), not only dots,
+    and no device name (``CON``, ``nul.txt``, ``com1.py``). A segment may
+    not END in a dot or a space either: Windows drops them, so ``a.py.`` and
+    ``.. `` would be written as a different name from the one checked.
     """
+    from app.core.data_paths import UnstorableName, check_file_name
+
     parts = PurePosixPath(name.replace("\\", "/")).parts
     if not parts or name.startswith(("/", "\\")):
         return None
-    # A colon in ANY segment, not only the first: on Windows a later segment
-    # that names a drive (``pkg/D:x``) replaces everything joined before it,
-    # and elsewhere in a name it is an NTFS alternate data stream.
-    if any(part == ".." or ":" in part for part in parts):
-        return None
-    return PurePosixPath(*[part for part in parts if part not in ("", ".")])
+    kept = []
+    for part in parts:
+        if part in ("", "."):
+            continue
+        if part == ".." or part.endswith((".", " ")):
+            return None
+        try:
+            check_file_name(part)
+        except UnstorableName:
+            return None
+        kept.append(part)
+    return PurePosixPath(*kept)
 
 
 def _extract_zip(zip_path: Path, dest_dir: Path) -> None:
@@ -574,6 +592,17 @@ def _extract_zip(zip_path: Path, dest_dir: Path) -> None:
                 if not relative.parts:
                     continue
                 target = root.joinpath(*relative.parts)
+                if not target.resolve().is_relative_to(root):
+                    # The write site's own containment check, whatever the
+                    # name check above decided (an existing link, a rule a
+                    # future platform reads differently).
+                    raise SourceRefused(
+                        f"{zip_path.name} holds a member this build will not "
+                        f"unpack.",
+                        reason="unsafe_member",
+                        hint=f"{info.filename!r} would be written outside "
+                             f"the directory it is unpacked into.",
+                    )
                 if info.is_dir():
                     target.mkdir(parents=True, exist_ok=True)
                     continue

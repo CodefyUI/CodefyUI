@@ -14,6 +14,7 @@ import type {
 import { resolveSerializedNodes, resolveSerializedEdges } from '.';
 import { autoLayout, nodesBoundingBox, stackUnboundNotes } from './autoLayout';
 import { readGraphDevice, readGraphSeed } from './graphSettings';
+import { serverMessageText } from './serverMessages';
 import {
   effectivePresets,
   mergeUnknownPresetsIntoPalette,
@@ -196,7 +197,11 @@ export async function readSavedGraphDocument(
   if (res.status === 404) throw new GraphMissingError(file);
   // The same message `loadGraph` produces, so a failure that is not a 404
   // still reads the way every other load failure in the app reads.
-  if (!res.ok) throw new Error(`Load failed: ${res.statusText}`);
+  if (!res.ok) {
+    // A coded refusal (a graph a newer CodefyUI saved, say) says why.
+    const worded = serverMessageText(await res.json().catch(() => null));
+    throw new Error(worded ?? `Load failed: ${res.statusText}`);
+  }
   return resolveSavedGraph((await res.json()) as SavedGraphPayload, boundFile);
 }
 

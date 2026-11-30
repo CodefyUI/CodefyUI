@@ -18,6 +18,13 @@
   border-color: var(--border-base);
 }
 
+.exampleNameEn {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+
 .exampleName {
   font-size: var(--fs-md);
   font-weight: var(--fw-medium);

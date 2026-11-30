@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from ..config import settings
 from ..core import plugin_loader
+from ..core.coded_http import CodedHTTPException
 from ..core.data_paths import lookup_exists, resolve_under
 from ..core.graph_engine import is_note_node
 from ..core.example_tags import DECLARABLE_MAIN_TAGS, MAIN_TAG_RANK, MAIN_TAGS, resolve_gallery, sort_key
@@ -34,7 +35,7 @@ def _as_list(value) -> list:
 
 #: ``(base, source, path_prefix) -> (signature, entries)``: the last scan of
 #: each examples tree. The signature is every ``graph.json`` under the tree
-#: with its inode, size and mtime, so adding, removing, editing or replacing
+#: with its inode, size, mtime and ctime, so adding, removing, editing or replacing
 #: an example (or installing, updating or removing the pack that ships it --
 #: a new tree is a new key) re-scans; an unchanged tree costs one directory
 #: walk and a ``stat`` per file instead of reading and parsing every graph.
@@ -51,7 +52,12 @@ def _tree_signature(base: Path) -> tuple[list[Path], tuple]:
         except OSError:
             sig.append((graph_file.as_posix(), None))
             continue
-        sig.append((graph_file.as_posix(), st.st_ino, st.st_size, st.st_mtime_ns))
+        # ctime too: a rewrite to the same size with the mtime put back
+        # (a sync tool, ``touch -r``) leaves the other three as they were,
+        # but setting the mtime moves the POSIX ctime. (On Windows st_ctime
+        # is the creation time, so there only the other three count.)
+        sig.append((graph_file.as_posix(), st.st_ino, st.st_size,
+                    st.st_mtime_ns, st.st_ctime_ns))
     return files, tuple(sig)
 
 
@@ -88,6 +94,11 @@ def _scan_examples(base: Path, source: str, path_prefix: str = "") -> list[dict]
 def _parse_examples(base: Path, files: list[Path], source: str, path_prefix: str) -> list[dict]:
     out: list[dict] = []
     for graph_file in files:
+        # A graph.json that is a link out of the tree is not an example of
+        # this tree: the load route refuses it, and the listing must not
+        # read a file outside to show its name.
+        if resolve_under(base, graph_file.relative_to(base).as_posix()) is None:
+            continue
         try:
             data = json.loads(graph_file.read_text(encoding="utf-8"))
         except Exception:
@@ -208,12 +219,19 @@ def _read_example(resolved: Path, path: str) -> dict:
     ``exists()``, and a folder named ``graph.json`` IsADirectoryError, both
     500s on this open GET), 422 when it is not a JSON graph."""
     if not lookup_exists(resolved) or not resolved.is_file():
-        raise HTTPException(status_code=404, detail=f"Example not found: {path}")
+        raise CodedHTTPException(404, f"Example not found: {path}",
+                                 code="example_not_found", path=path)
     try:
-        return json.loads(resolved.read_text(encoding="utf-8"))
+        data = json.loads(resolved.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, ValueError):
-        raise HTTPException(status_code=422,
-                            detail=f"Example is not a readable graph: {path}") from None
+        data = None
+    # Valid JSON that is not an object (``null``, ``[]``, ``42``) is no
+    # graph either, as the listing already says.
+    if not isinstance(data, dict):
+        raise CodedHTTPException(
+            422, f"Example is not a readable graph: {path}",
+            code="example_unreadable", path=path)
+    return data
 
 
 @router.get("/load")
@@ -232,7 +250,8 @@ async def load_example(path: str = Query(..., description="Relative path to the 
                 examples_root = plugin_dir / "examples"
                 resolved = _safe_resolve_under(examples_root, f"{rest}/graph.json")
                 return _read_example(resolved, path)
-        raise HTTPException(status_code=404, detail=f"Plugin '{plugin_id}' not installed")
+        raise CodedHTTPException(404, f"Plugin '{plugin_id}' not installed",
+                                 code="example_plugin_missing", plugin=plugin_id)
 
     resolved = _safe_resolve_under(settings.EXAMPLES_DIR, f"{path}/graph.json")
     return _read_example(resolved, path)

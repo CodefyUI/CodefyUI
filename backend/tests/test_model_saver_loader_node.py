@@ -1278,19 +1278,29 @@ _ALL_LAYER_CONFIGS = [
     *WRAPPER_LAYER_CONFIGS,
     {"type": "Conv2d", "in_channels": 1, "out_channels": 2, "kernel_size": 3},
     {"type": "Conv1d", "in_channels": 1, "out_channels": 2, "kernel_size": 3},
+    {"type": "Conv3d", "in_channels": 1, "out_channels": 2, "kernel_size": 3},
+    {"type": "ConvTranspose1d", "in_channels": 1, "out_channels": 2, "kernel_size": 3},
     {"type": "ConvTranspose2d", "in_channels": 1, "out_channels": 2, "kernel_size": 3},
     {"type": "BatchNorm2d", "num_features": 2},
     {"type": "BatchNorm1d", "num_features": 2},
     {"type": "LayerNorm", "normalized_shape": 4},
+    {"type": "RMSNorm", "normalized_shape": 4},
     {"type": "GroupNorm", "num_groups": 2, "num_channels": 4},
     {"type": "InstanceNorm2d", "num_features": 2},
+    {"type": "MaxPool1d", "kernel_size": 2},
     {"type": "MaxPool2d", "kernel_size": 2},
+    {"type": "MaxPool3d", "kernel_size": 2},
+    {"type": "AvgPool1d", "kernel_size": 2},
     {"type": "AvgPool2d", "kernel_size": 2},
+    {"type": "AdaptiveAvgPool1d", "output_size": 1},
     {"type": "AdaptiveAvgPool2d", "output_size": 1},
+    {"type": "AdaptiveMaxPool2d", "output_size": 1},
     {"type": "Dropout"},
     {"type": "Dropout2d"},
     {"type": "Linear", "in_features": 4, "out_features": 2},
     {"type": "Flatten"},
+    {"type": "Identity"},
+    {"type": "PixelShuffle", "upscale_factor": 2},
     {"type": "Embedding", "num_embeddings": 4, "embedding_dim": 2},
     *({"type": t} for t in (
         "ReLU", "GELU", "Sigmoid", "Tanh", "LeakyReLU", "ELU", "SiLU", "Mish",
@@ -1767,3 +1777,125 @@ def test_state_dict_mode_on_a_full_model_file_names_the_mode(tmp_path, monkeypat
     message = str(exc.value)
     assert message.startswith("ModelLoader (load_mode=state_dict) could not read full.pt")
     assert "load_mode=full_model" in message
+
+
+# ── The layers added with the 95-node wave, saved and loaded (#885) ──────
+
+
+def _chain_spec(layers: list[tuple[str, dict]]) -> dict:
+    """A straight layer-editor graph: Input, *layers* in order, Output."""
+    nodes = [{"id": "in", "type": "Input", "ports": [{"id": "p_x", "name": "x"}]}]
+    edges = []
+    prev = "in"
+    for i, (layer_type, params) in enumerate(layers):
+        node_id = f"n{i}"
+        nodes.append({"id": node_id, "type": layer_type, "params": params})
+        edge = {"id": f"e{i}", "source": prev, "target": node_id}
+        if prev == "in":
+            edge["sourceHandle"] = "p_x"
+        edges.append(edge)
+        prev = node_id
+    nodes.append({"id": "out", "type": "Output", "ports": [{"id": "p_y", "name": "y"}]})
+    edges.append({"id": "e_out", "source": prev, "target": "out", "targetHandle": "p_y"})
+    return {"version": 2, "nodes": nodes, "edges": edges}
+
+
+#: Two graphs that between them use every layer type the wave added to
+#: ``_build_layer``, each with the input shape it expects.
+_NEW_LAYER_GRAPHS = {
+    "1d": ((2, 2, 16), [
+        ("ConvTranspose1d", {"in_channels": 2, "out_channels": 4, "kernel_size": 3}),
+        ("MaxPool1d", {"kernel_size": 2}),                     # (2, 4, 9)
+        ("AvgPool1d", {"kernel_size": 3}),                     # (2, 4, 3)
+        ("AdaptiveAvgPool1d", {"output_size": 2}),             # (2, 4, 2)
+        ("RMSNorm", {"normalized_shape": 2}),
+        ("Identity", {}),
+        ("Flatten", {}),
+        ("Linear", {"in_features": 8, "out_features": 3}),
+    ]),
+    "3d": ((2, 1, 4, 8, 8), [
+        ("Conv3d", {"in_channels": 1, "out_channels": 4, "kernel_size": 3, "padding": 1}),
+        ("MaxPool3d", {"kernel_size": 2}),                     # (2, 4, 2, 4, 4)
+        ("Reshape", {"shape": "8,4,4"}),
+        ("PixelShuffle", {"upscale_factor": 2}),               # (2, 2, 8, 8)
+        ("Dropout2d", {}),
+        ("AdaptiveMaxPool2d", {"output_size": 2}),             # (2, 2, 2, 2)
+        ("Flatten", {}),
+        ("Linear", {"in_features": 8, "out_features": 3}),
+    ]),
+}
+
+_SAVE_MODES = [
+    ("state_dict", "pytorch", ".pt"),
+    ("state_dict", "safetensors", ".safetensors"),
+    ("full_model", "pytorch", ".pt"),
+]
+
+
+def test_the_new_layer_graphs_cover_every_new_layer_type():
+    """So the round trip below cannot quietly stop covering a layer."""
+    used = {t for _shape, layers in _NEW_LAYER_GRAPHS.values() for t, _ in layers}
+    new = {"Conv3d", "ConvTranspose1d", "MaxPool1d", "MaxPool3d", "AvgPool1d",
+           "AdaptiveAvgPool1d", "AdaptiveMaxPool2d", "Dropout2d", "PixelShuffle",
+           "RMSNorm", "Identity"}
+    assert new <= used, sorted(new - used)
+    assert new <= _configs_build_layer_accepts()
+
+
+@pytest.mark.parametrize("rms_fallback", [False, True], ids=["nn.RMSNorm", "RMSNormFallback"])
+@pytest.mark.parametrize("save_mode,fmt,suffix", _SAVE_MODES, ids=[f"{m}-{f}" for m, f, _ in _SAVE_MODES])
+@pytest.mark.parametrize("graph", sorted(_NEW_LAYER_GRAPHS))
+def test_a_model_using_the_new_layers_round_trips(graph, save_mode, fmt, suffix, rms_fallback,
+                                                  monkeypatch):
+    """Build, save in each mode the saver supports, load, compare outputs.
+
+    ``rms_fallback`` removes ``nn.RMSNorm`` so ``make_rms_norm`` builds the
+    CodefyUI fallback -- what a torch older than 2.4 gets -- and a
+    ``full_model`` file holding it has to load through the allowlist too.
+    """
+    import json
+
+    from app.nodes.utility.graph_model import GraphModelModule
+    from app.nodes.utility.sequential_modules import RMSNormFallback
+    from app.nodes.utility.sequential_node import SequentialModelNode
+
+    if rms_fallback:
+        if graph != "1d":
+            pytest.skip("only the 1d graph holds an RMSNorm")
+        monkeypatch.delattr(nn, "RMSNorm", raising=False)
+
+    shape, layers = _NEW_LAYER_GRAPHS[graph]
+    params = {"layers": json.dumps(_chain_spec(layers))}
+
+    with _saved(f"_new_layers_{graph}_{save_mode}_{rms_fallback}{suffix}") as path:
+        torch.manual_seed(23)
+        original = SequentialModelNode().build_module(params)
+        original.eval()
+        if rms_fallback:
+            assert any(isinstance(m, RMSNormFallback) for m in original.modules())
+
+        ModelSaverNode().execute(
+            {"model": original},
+            {"path": path, "save_mode": save_mode, "format": fmt},
+        )
+
+        if save_mode == "full_model":
+            loaded = ModelLoaderNode().execute(
+                {}, {"path": path, "load_mode": "full_model", "device": "cpu"},
+            )["model"]
+            assert isinstance(loaded, GraphModelModule)
+            assert [type(m) for m in loaded.modules()] == [type(m) for m in original.modules()]
+        else:
+            torch.manual_seed(99)  # different initial weights, so the load must matter
+            fresh = SequentialModelNode().build_module(params)
+            loaded = ModelLoaderNode().execute(
+                {"model": fresh},
+                {"path": path, "load_mode": "state_dict", "device": "cpu", "strict": True},
+            )["model"]
+        loaded.eval()
+
+        x = torch.randn(*shape)
+        with torch.no_grad():
+            expected = original(x=x)
+            assert expected.shape == (shape[0], 3)
+            assert torch.allclose(expected, loaded(x=x))

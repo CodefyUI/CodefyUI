@@ -1,5 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
-import { loadExample } from '../api/rest';
+import { ApiError, loadExample } from '../api/rest';
 import { useNodeDefStore } from '../store/nodeDefStore';
 import { useTabStore, type GraphDocument } from '../store/tabStore';
 import { useToastStore } from '../store/toastStore';
@@ -15,6 +15,7 @@ import {
   mergeUnknownPresetsIntoPalette,
   withPresetDefaults,
 } from './presetOwnership';
+import { serverMessageText } from './serverMessages';
 import { canFillTab } from './tabFill';
 
 /**
@@ -229,8 +230,14 @@ function applyToActiveTab(example: ResolvedExample): void {
   }
 }
 
-function reportLoadFailure(): false {
-  useToastStore.getState().addToast(useI18n.getState().t('empty.loadError'), 'error');
+/**
+ * Toast a failed load. A refusal the server coded (example not found,
+ * unreadable, plugin not installed) is worded in the UI language; anything
+ * else gets the generic message.
+ */
+function reportLoadFailure(error: unknown): false {
+  const coded = error instanceof ApiError ? serverMessageText(error.body) : null;
+  useToastStore.getState().addToast(coded ?? useI18n.getState().t('empty.loadError'), 'error');
   return false;
 }
 
@@ -285,8 +292,8 @@ export function openExample(path: string): Promise<boolean> {
       if (!canFillTab(getTab(activeTabId))) useTabStore.getState().addTab();
       applyToActiveTab(example);
       return true;
-    } catch {
-      return reportLoadFailure();
+    } catch (error) {
+      return reportLoadFailure(error);
     }
   });
 }
@@ -302,8 +309,8 @@ export function openExampleInNewTab(path: string): Promise<boolean> {
     let example: ResolvedExample;
     try {
       example = await fetchResolvedExample(path);
-    } catch {
-      return reportLoadFailure();
+    } catch (error) {
+      return reportLoadFailure(error);
     }
     useTabStore.getState().addTab();
     applyToActiveTab(example);
@@ -369,8 +376,8 @@ export function insertExample(
         example.presets,
       );
       return true;
-    } catch {
-      return reportLoadFailure();
+    } catch (error) {
+      return reportLoadFailure(error);
     }
   };
   // A drop is one gesture at one point, so two drops are two inserts; only a

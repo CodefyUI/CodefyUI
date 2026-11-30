@@ -1,3 +1,4 @@
+import math
 from typing import Any
 
 from ...core.node_base import BaseNode, DataType, ParamDefinition, ParamType, PortDefinition
@@ -38,16 +39,54 @@ def _plateau_mode(raw: Any) -> str:
     return mode
 
 
+def _positive_int(raw: Any, name: str) -> int:
+    from ...core.param_values import _as_whole_number
+
+    # int() truncated 2.9 to 2 and read True as 1; a fraction is refused.
+    value = _as_whole_number(raw)
+    if value is None:
+        raise ValueError(
+            f"LRScheduler {name}: {raw!r} is not a whole number")
+    if value < 1:
+        raise ValueError(f"LRScheduler {name}: {value} must be at least 1")
+    return value
+
+
+def _float_in(raw: Any, name: str, *, strict_low: bool) -> float:
+    """A factor in (0, 1] (``strict_low``) or [0, 1], as LinearLR demands."""
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        raise ValueError(f"LRScheduler {name}: {raw!r} is not a number") from None
+    low_ok = value > 0 if strict_low else value >= 0
+    if not low_ok or value > 1:
+        bound = "above 0" if strict_low else "0 or more"
+        raise ValueError(
+            f"LRScheduler {name}: {value} must be {bound} and at most 1")
+    return value
+
+
 class LRSchedulerNode(BaseNode):
     NODE_NAME = "LRScheduler"
     CATEGORY = "Training"
-    DESCRIPTION = "Change the learning rate during a run: 10 schedules"
+    DESCRIPTION = "Change the learning rate during a run: 12 schedules"
     DETAILS = (
-        "Ten schedules, including StepLR, CosineAnnealingLR, ReduceLROnPlateau, "
-        "OneCycleLR and the warmup families. Lengths such as step_size, T_max and "
+        "Twelve schedules, including torch.optim.lr_scheduler's StepLR, "
+        "MultiStepLR, ExponentialLR, CosineAnnealingLR, "
+        "CosineAnnealingWarmRestarts, ReduceLROnPlateau, OneCycleLR, LinearLR "
+        "and PolynomialLR, and the warmup families built with SequentialLR. "
+        "Lengths such as step_size, T_max and "
         "total_steps are counted in the unit TrainingLoop.scheduler_step picks: "
         "epochs by default, optimizer steps otherwise. A length longer than the "
         "run means the schedule never finishes."
+    )
+    KEYWORDS: tuple[str, ...] = (
+        "lr_scheduler", "StepLR", "MultiStepLR", "ExponentialLR",
+        "CosineAnnealingLR", "CosineAnnealingWarmRestarts",
+        "ReduceLROnPlateau", "OneCycleLR", "LinearLR", "PolynomialLR",
+        "SequentialLR", "warmup", "warmup_cosine", "warmup_linear",
+        "constant_with_warmup", "cosine", "learning rate decay",
+        "學習率排程", "學習率衰減",
     )
 
     # #254. A scheduler is a live handle exactly like a model or an
@@ -89,7 +128,51 @@ class LRSchedulerNode(BaseNode):
                 param_type=ParamType.SELECT,
                 default="StepLR",
                 description="Scheduler type",
-                options=["StepLR", "CosineAnnealingLR", "ExponentialLR", "ReduceLROnPlateau", "CosineAnnealingWarmRestarts", "MultiStepLR", "OneCycleLR", "warmup_cosine", "warmup_linear", "constant_with_warmup"],
+                options=["StepLR", "CosineAnnealingLR", "ExponentialLR", "ReduceLROnPlateau", "CosineAnnealingWarmRestarts", "MultiStepLR", "OneCycleLR", "warmup_cosine", "warmup_linear", "constant_with_warmup", "LinearLR", "PolynomialLR"],
+            ),
+            ParamDefinition(
+                name="total_iters",
+                param_type=ParamType.INT,
+                default=5,
+                min_value=1,
+                description=(
+                    "LinearLR / PolynomialLR: scheduler steps until the LR "
+                    "reaches its final value, then it holds. Same unit as "
+                    "step_size (TrainingLoop.scheduler_step)."
+                ),
+                visible_when={"type": ["LinearLR", "PolynomialLR"]},
+            ),
+            ParamDefinition(
+                name="start_factor",
+                param_type=ParamType.FLOAT,
+                default=1.0 / 3,
+                min_value=0.0,
+                max_value=1.0,
+                description=(
+                    "LinearLR: the first LR as a fraction of the optimizer's "
+                    "LR (must be above 0). Below end_factor is a warmup."
+                ),
+                visible_when={"type": ["LinearLR"]},
+            ),
+            ParamDefinition(
+                name="end_factor",
+                param_type=ParamType.FLOAT,
+                default=1.0,
+                min_value=0.0,
+                max_value=1.0,
+                description="LinearLR: the final LR as a fraction of the optimizer's LR.",
+                visible_when={"type": ["LinearLR"]},
+            ),
+            ParamDefinition(
+                name="power",
+                param_type=ParamType.FLOAT,
+                default=1.0,
+                min_value=0.0,
+                description=(
+                    "PolynomialLR: the decay curve's exponent; 1 is a "
+                    "straight line down to 0 over total_iters."
+                ),
+                visible_when={"type": ["PolynomialLR"]},
             ),
             ParamDefinition(
                 name="warmup_steps",
@@ -320,6 +403,25 @@ class LRSchedulerNode(BaseNode):
                 total_steps=params.get("total_steps", 1000),
                 pct_start=float(params.get("pct_start", 0.3)),
             )
+        elif sched_type in ("LinearLR", "PolynomialLR"):
+            total_iters = _positive_int(params.get("total_iters", 5), "total_iters")
+            if sched_type == "LinearLR":
+                start = _float_in(params.get("start_factor", 1.0 / 3), "start_factor", strict_low=True)
+                end = _float_in(params.get("end_factor", 1.0), "end_factor", strict_low=False)
+                sched = lr_scheduler.LinearLR(
+                    optimizer, start_factor=start, end_factor=end,
+                    total_iters=total_iters)
+            else:
+                try:
+                    power = float(params.get("power", 1.0))
+                except (TypeError, ValueError):
+                    raise ValueError(
+                        f"LRScheduler power: {params.get('power')!r} is not a number") from None
+                # NaN passes "power < 0" and made every later lr NaN.
+                if not math.isfinite(power) or power < 0:
+                    raise ValueError(f"LRScheduler power: {power} must be a finite number, 0 or more")
+                sched = lr_scheduler.PolynomialLR(
+                    optimizer, total_iters=total_iters, power=power)
         elif sched_type in ("warmup_cosine", "warmup_linear", "constant_with_warmup"):
             # The standard LM pretraining shapes (#297): a linear ramp from
             # ~0 to the optimizer's LR over warmup_steps, then cosine decay,

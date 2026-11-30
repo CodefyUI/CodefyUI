@@ -69,8 +69,12 @@ jobs:
           curl -LsSf https://astral.sh/uv/0.13.8/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      # The version reaches the scripts through env, like every other
+      # expression: test_installer_pins.py allows no ${{ }} in a run: body.
       - name: Provision Python ${{ matrix.python }}
-        run: uv python install ${{ matrix.python }}
+        env:
+          PYTHON_VERSION: ${{ matrix.python }}
+        run: uv python install "$PYTHON_VERSION"
 
       - name: Verify uv.lock is in sync with pyproject.toml
         working-directory: backend
@@ -78,8 +82,10 @@ jobs:
 
       - name: Create venv and install backend (with [dev] extra)
         working-directory: backend
+        env:
+          PYTHON_VERSION: ${{ matrix.python }}
         run: |
-          uv venv --python ${{ matrix.python }}
+          uv venv --python "$PYTHON_VERSION"
           uv pip install -e ".[dev]"
 
       - name: pytest

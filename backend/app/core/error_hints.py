@@ -91,7 +91,6 @@ _NOT_ON_DEVICE = re.compile(r"Tensor on device (\S+) is not on the expected devi
 _ARG_DEVICE = re.compile(r"Tensor for argument \w+ is on (\S+) but expected on (\S+)")
 _PAIR_DEVICE = re.compile(
     r"input\(device='?([\w:]+)'?\) and weight\(device='?([\w:]+)'?\)\s+must be on the same device")
-_ANOMALY_NAN = re.compile(r"Function '(\w+)' returned nan values")
 _LOSS_NAN = re.compile(r"\bloss\b[^\n]*\b(nan|inf|infinite|non-finite)\b", re.IGNORECASE)
 
 #: Device spellings in torch's tensor type names, for the "Input type ...
@@ -129,8 +128,27 @@ def describe_inputs(inputs: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     return out
 
 
+#: Longest string a hint value may carry. A hint is an id and a few short
+#: values the client drops into a sentence; a value pulled out of a message
+#: (a file path, a shape) is shortened to its TAIL, which is the part that
+#: names the file, so the hint can never be what makes an event large.
+HINT_VALUE_MAX_CHARS = 200
+
+
+def clip_hint_value(value: Any) -> Any:
+    """*value* if it is a short scalar, a shortened string, or None."""
+    if isinstance(value, bool) or isinstance(value, (int, float)):
+        return value
+    if isinstance(value, str):
+        if len(value) > HINT_VALUE_MAX_CHARS:
+            return "..." + value[-(HINT_VALUE_MAX_CHARS - 3):]
+        return value
+    return None
+
+
 def _hint(hint_id: str, **values: Any) -> dict[str, Any]:
-    return {"id": hint_id, "values": {k: v for k, v in values.items() if v is not None}}
+    clipped = {k: clip_hint_value(v) for k, v in values.items() if v is not None}
+    return {"id": hint_id, "values": {k: v for k, v in clipped.items() if v is not None}}
 
 
 def _type_device(name: str) -> str:
@@ -150,6 +168,17 @@ def _first_tensor(meta: Mapping[str, Mapping[str, Any]]) -> Mapping[str, Any] | 
 
 def _is_linear(node_type: str) -> bool:
     return node_type == "Linear" or node_type.endswith("Linear")
+
+
+def _computes_class_loss(node_type: str) -> bool:
+    """A node whose failure "expected Long, found Float" is about LABELS.
+
+    The bare message comes from any op that wants a whole-number tensor
+    (``torch.bmm`` of a long and a float tensor says exactly the same), so
+    it names labels only where a classification loss runs: a loss node or a
+    training loop. Everywhere else it is a plain dtype mismatch.
+    """
+    return "Loss" in node_type or node_type.endswith(("TrainingLoop", "Train"))
 
 
 def classify_error(
@@ -275,10 +304,14 @@ def _classify(
     m = _EMB_DTYPE.search(text)
     if m:
         return _hint("embedding_index_dtype", found=m.group(1))
-    m = _SCALAR.search(text) or _TARGET_DTYPE.search(text)
+    target = _TARGET_DTYPE.search(text)
+    m = target or _SCALAR.search(text)
     if m:
         expected, found = m.groups()
-        if expected == "Long" and found in ("Float", "Double", "Half", "BFloat16"):
+        # torch 2.14's wording names the target; the older bare wording
+        # names labels only inside a classification loss.
+        if (expected == "Long" and found in ("Float", "Double", "Half", "BFloat16")
+                and (target is not None or _computes_class_loss(node_type))):
             return _hint("labels_not_long", expected=expected, found=found)
         return _hint("dtype_mismatch", a=expected, b=found)
     if "multi-target not supported" in text:
@@ -303,22 +336,29 @@ def _classify(
     # Index ranges.
     m = _TARGET_RANGE.search(text)
     if m:
+        # The class count is said only when it is certain: the node got
+        # exactly one floating tensor, and it is (batch, classes). With two
+        # floating inputs there is no telling which one reached the loss,
+        # and a (batch, classes, ...) tensor is left out too; the client
+        # then shows the sentence without a number.
         classes = None
-        for entry in meta.values():
-            shape = entry.get("shape") or []
-            if len(shape) == 2 and str(entry.get("dtype", "")).startswith(("float", "bfloat")):
+        floats = [entry for entry in meta.values()
+                  if str(entry.get("dtype", "")).startswith(("float", "bfloat"))]
+        if len(floats) == 1:
+            shape = floats[0].get("shape") or []
+            if len(shape) == 2:
                 classes = int(shape[1])
-                break
         return _hint("target_out_of_range", target=int(m.group(1)), classes=classes)
     if "index out of range in self" in text and "Embedding" in node_type:
         vocab = params.get("num_embeddings")
         return _hint("embedding_out_of_range",
                      vocab=int(vocab) if isinstance(vocab, (int, float)) else None)
 
-    # Training blew up.
-    m = _ANOMALY_NAN.search(text)
-    if m:
-        return _hint("loss_not_finite", function=m.group(1))
+    # Training blew up. Anomaly detection's "Function 'SqrtBackward0'
+    # returned nan values" is deliberately NOT matched: it is about a
+    # GRADIENT, and the loss it came from can be perfectly finite
+    # (``(x.sqrt() * 0).sum()`` at x = 0 is a loss of 0.0 with a NaN
+    # gradient), so "the loss became NaN" would be a guess.
     if _LOSS_NAN.search(text):
         return _hint("loss_not_finite")
 

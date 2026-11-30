@@ -26,9 +26,12 @@ from app.core.seeding import seed_rngs
 
 
 def _rng_states() -> dict[str, Any]:
+    # The WHOLE numpy state: the key array alone is equal for two states at
+    # different positions (and with or without a cached Gaussian).
+    kind, keys, pos, has_gauss, gauss = np.random.get_state()
     states: dict[str, Any] = {
         "random": random.getstate(),
-        "numpy": np.random.get_state()[1].tolist(),
+        "numpy": (kind, keys.tolist(), pos, has_gauss, gauss),
         "torch": torch.get_rng_state().tolist(),
     }
     if torch.backends.mps.is_available():
@@ -36,13 +39,31 @@ def _rng_states() -> dict[str, Any]:
     return states
 
 
+def _disturb_every_stream() -> None:
+    random.random()
+    np.random.randn()  # moves the position AND fills the Gaussian cache
+    torch.rand(1)
+    if torch.backends.mps.is_available():
+        torch.rand(1, device="mps")
+
+
 @pytest.mark.parametrize("seed", [0, 1, 12345, 2 ** 32 + 7, -3])
-def test_seed_node_rngs_matches_seed_rngs(seed):
+def test_seed_node_rngs_matches_seed_rngs(seed, monkeypatch):
     seed_rngs(seed)
     expected = _rng_states()
-    random.random(), np.random.rand(), torch.rand(1)  # disturb every stream
+    _disturb_every_stream()
+    assert _rng_states() != expected
+    calls = []
+    real = graph_engine.seed_rngs
+    monkeypatch.setattr(graph_engine, "seed_rngs",
+                        lambda s: (calls.append(s), real(s)))
     graph_engine._seed_node_rngs(seed)
     assert _rng_states() == expected
+    # On a machine without CUDA/XPU/MTIA this compared the FAST path, not
+    # the fallback. (CUDA, XPU and MTIA generators are not compared here:
+    # with one present the fast path is not taken at all.)
+    if graph_engine._lazy_seed_backends_absent(torch):
+        assert calls == []
 
 
 def test_seed_node_rngs_falls_back_when_a_lazy_backend_exists(monkeypatch):
@@ -124,24 +145,27 @@ async def test_seeded_run_identical_before_and_after(monkeypatch):
 
 
 def test_fast_seeding_falls_back_when_torch_moves_a_private_name(monkeypatch):
-    """A torch release without ``mps._is_in_bad_fork`` still seeds every
-    generator: the fast path hands over to ``seed_rngs``."""
-    import random
+    """A torch release without one of the private names the fast path uses
+    still seeds every generator: the fast path hands over to ``seed_rngs``.
 
-    import torch
-
-    from app.core import graph_engine
-    from app.core.seeding import seed_rngs
-
+    Only the fast path's own torch calls are made to fail. Patching
+    ``torch.mps._is_in_bad_fork`` itself, as this test once did, also breaks
+    ``torch.manual_seed`` (which calls it), so ``seed_rngs`` could not move
+    the CPU generator either and the test passed without any fallback.
+    """
     seed_rngs(1234)
-    expected = (random.getstate(), torch.default_generator.get_state())
+    expected = _rng_states()
+    _disturb_every_stream()
 
-    def gone():
+    def gone(_torch, _value):
         raise AttributeError("module 'torch.mps' has no attribute '_is_in_bad_fork'")
 
+    calls = []
+    real = graph_engine.seed_rngs
     monkeypatch.setattr(graph_engine, "_lazy_seed_backends_absent", lambda _t: True)
-    monkeypatch.setattr(torch.mps, "_is_in_bad_fork", gone)
-    seed_rngs(99)  # move every generator away first
+    monkeypatch.setattr(graph_engine, "_fast_torch_seed", gone)
+    monkeypatch.setattr(graph_engine, "seed_rngs",
+                        lambda s: (calls.append(s), real(s)))
     graph_engine._seed_node_rngs(1234)
-    assert random.getstate() == expected[0]
-    assert torch.equal(torch.default_generator.get_state(), expected[1])
+    assert calls == [1234]
+    assert _rng_states() == expected

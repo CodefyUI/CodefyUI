@@ -658,11 +658,12 @@ def _first_layers(spec: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
 _SEQUENCE_LAYERS = frozenset({
     "LSTM", "GRU", "RNN", "TransformerEncoder", "TransformerDecoder",
     "MultiHeadAttention", "PositionalEncoding", "Embedding", "Conv1d",
+    "MaxPool1d", "AvgPool1d", "AdaptiveAvgPool1d", "ConvTranspose1d",
 })
 #: Layer types whose params say what input they take.
 _SHAPED_LAYERS = frozenset({
-    "Linear", "Conv1d", "Conv2d", "ConvTranspose2d", "BatchNorm2d",
-    "BatchNorm1d", "InstanceNorm2d", "GroupNorm", "LayerNorm", "Embedding",
+    "Linear", "Conv1d", "ConvTranspose1d", "Conv2d", "ConvTranspose2d", "Conv3d", "BatchNorm2d",
+    "BatchNorm1d", "InstanceNorm2d", "GroupNorm", "LayerNorm", "RMSNorm", "Embedding",
     "LSTM", "GRU", "RNN", "TransformerEncoder", "TransformerDecoder",
     "MultiHeadAttention", "PositionalEncoding",
 })
@@ -706,13 +707,18 @@ def _layer_inputs(layer: Mapping[str, Any], sides: list[int],
     if kind == "Linear":
         width = get("in_features") or 1
         return flat(width) + sequence(lambda t: ("float", (t, width)))
-    if kind == "Conv1d":
+    if kind in ("Conv1d", "ConvTranspose1d"):
         channels = get("in_channels") or 1
         return sequence(lambda t: ("float", (channels, t)))
     if kind in ("Conv2d", "ConvTranspose2d", "BatchNorm2d", "InstanceNorm2d",
                 "GroupNorm"):
         channels = get("in_channels", "num_features", "num_channels") or 1
         return [(("float", (channels, s, s)), s in hinted_sides)
+                for s in image]
+    if kind == "Conv3d":
+        # A volume (C, D, H, W): one side for all three, as for images.
+        channels = get("in_channels") or 1
+        return [(("float", (channels, s, s, s)), s in hinted_sides)
                 for s in image]
     if kind == "BatchNorm1d":
         width = get("num_features") or 1
@@ -721,7 +727,7 @@ def _layer_inputs(layer: Mapping[str, Any], sides: list[int],
         return sequence(lambda t: ("long", (t,)))
     width = get("normalized_shape", "input_size", "d_model", "embed_dim") or 1
     shapes = sequence(lambda t: ("float", (t, width)))
-    if kind == "LayerNorm":
+    if kind in ("LayerNorm", "RMSNorm"):
         shapes = flat(width) + shapes
     return shapes
 

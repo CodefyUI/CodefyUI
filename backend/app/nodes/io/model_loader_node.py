@@ -192,6 +192,18 @@ _CODEFYUI_MODULE_CLASSES: tuple[tuple[str, str], ...] = (
     ("app.nodes.utility.sequential_modules", "MultiHeadAttentionBlock"),
     ("app.nodes.utility.sequential_modules", "PositionalEncodingBlock"),
 
+    # ``nn.RMSNorm`` for a torch older than 2.4, which ``make_rms_norm`` builds
+    # in its place -- on such a torch every layer-editor model with an RMSNorm
+    # layer holds one. Audited: the class defines no pickle hooks of its own
+    # and inherits ``nn.Module.__setstate__``, which restores the instance
+    # ``__dict__`` as the file has it. So a file can give any attribute any
+    # value the weights_only unpickler admits (primitives, containers,
+    # tensors, the classes on this list), not only the ``normalized_shape``,
+    # ``eps`` and ``weight`` the constructor sets. ``forward`` only reads
+    # ``normalized_shape``, ``eps`` and ``weight``; a malformed value makes it
+    # raise (the shape check runs first) and runs no file-chosen code.
+    ("app.nodes.utility.sequential_modules", "RMSNormFallback"),
+
     # The LLM wave's model (#289) and the three classes it is built from --
     # admitting the outer class alone would refuse the file one level down.
     # Audited: ints, floats, strings, bools, torch submodules, parameters and

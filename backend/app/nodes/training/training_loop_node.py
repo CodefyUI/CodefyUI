@@ -1672,7 +1672,9 @@ class TrainingLoopNode(BaseNode):
                     "Run this many batches before each optimizer step, "
                     "dividing each one's loss by the same number. 4 at "
                     "batch_size 8 gives the gradients of batch_size 32 "
-                    "while only ever holding 8 in memory (1 = off)."
+                    "while only ever holding 8 in memory, as long as the "
+                    "loss is a mean, every batch is full and no layer "
+                    "looks across the batch (BatchNorm does) (1 = off)."
                 ),
                 min_value=1,
                 advanced=True,

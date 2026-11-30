@@ -21,13 +21,16 @@ nothing touches the network.
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import threading
 import time
 from typing import Any
 
 import pytest
 
+from app.core import graph_engine
 from app.core import run_service as run_service_module
+from app.core.execution_context import CancellationError
 from app.core.db import Database
 from app.core.node_base import BaseNode, DataType, PortDefinition
 from app.core.node_registry import registry
@@ -206,10 +209,21 @@ async def test_cancel_abandons_a_stuck_dataset_node_and_frees_the_queue(
     after = await store.get_run(stuck.run_id)
     assert after.status == STATUS_CANCELLED
     assert after.finished_at == record.finished_at
-    # The service still admits exactly one cpu run at a time afterwards.
-    again = await service.submit(_graph("_QuickSeeded"),
-                                 options={"seed": 7}, name="again")
-    await _await_status(store, again.run_id, (STATUS_SUCCEEDED,))
+    # The service still admits exactly one cpu run at a time afterwards:
+    # with two runs that both block, the second is QUEUED until the first
+    # gives its slot back. (A cancellation that released the slot twice
+    # would let the second start at once.)
+    for event in (_gate.entered, _gate.release, _gate.returned):
+        event.clear()
+    first = await service.submit(_graph("_CooperativeBlocking"), name="first")
+    assert await asyncio.to_thread(_gate.entered.wait, 10.0)
+    second = await service.submit(_graph("_QuickSeeded"), name="second")
+    assert first.status == STATUS_RUNNING
+    assert second.status == "queued"
+    assert (await store.get_run(second.run_id)).status == "queued"
+    _gate.release.set()
+    await _await_status(store, first.run_id, (STATUS_SUCCEEDED,))
+    await _await_status(store, second.run_id, (STATUS_SUCCEEDED,))
     assert not service._runs
 
 
@@ -236,3 +250,128 @@ def test_the_downloading_dataset_nodes_opt_in():
     for cls in (DatasetNode, HuggingFaceDatasetNode, KaggleDatasetNode,
                 TextCorpusDatasetNode):
         assert cls.ABANDON_ON_CANCEL is True, cls.__name__
+
+
+# ── _await_node_call on its own: deterministic, driven by events ──────────
+
+
+class _Ctx:
+    """The one attribute ``_await_node_call`` reads from a context."""
+
+    def __init__(self) -> None:
+        self.cancelled = False
+
+
+async def _drain_abandoned(releases: list[threading.Event]) -> None:
+    for release in releases:
+        release.set()
+    deadline = time.monotonic() + 10.0
+    while graph_engine.abandoned_node_calls() and time.monotonic() < deadline:
+        await asyncio.sleep(0.02)
+    assert graph_engine.abandoned_node_calls() == 0
+
+
+async def test_abandoned_calls_cannot_starve_the_other_nodes_and_fail_fast_when_full():
+    """Finding: abandoned calls used to keep default-executor threads, so
+    enough Stops on hung downloads left no thread for ANY node. They now
+    live in their own pool; ordinary nodes keep running, and an abandonable
+    node that would only queue behind abandoned calls fails at once."""
+    loop = asyncio.get_running_loop()
+    # A default executor as small as it gets: one abandoned call on it
+    # would be enough to starve every later node.
+    loop.set_default_executor(concurrent.futures.ThreadPoolExecutor(1))
+    limit = graph_engine.ABANDONABLE_MAX_THREADS
+    releases: list[threading.Event] = []
+    try:
+        for i in range(limit):
+            entered, release = threading.Event(), threading.Event()
+            releases.append(release)
+
+            def stuck(entered=entered, release=release) -> str:
+                entered.set()
+                release.wait(30.0)
+                return "late"
+
+            ctx = _Ctx()
+            task = asyncio.ensure_future(graph_engine._await_node_call(
+                loop, stuck, ctx, True, f"stuck{i}"))
+            assert await asyncio.to_thread(entered.wait, 10.0)
+            ctx.cancelled = True
+            with pytest.raises(CancellationError):
+                await task
+        assert graph_engine.abandoned_node_calls() == limit
+
+        # An ordinary node still runs, on the default executor.
+        quick = asyncio.ensure_future(graph_engine._await_node_call(
+            loop, lambda: "ok", _Ctx(), False, "quick"))
+        done, _ = await asyncio.wait({quick}, timeout=10.0)
+        assert done and quick.result() == "ok"
+
+        # Another abandonable node is refused at once, with a coded error.
+        with pytest.raises(graph_engine.AbandonedCallsBusy) as refused:
+            await graph_engine._await_node_call(
+                loop, lambda: "never", _Ctx(), True, "next")
+        assert refused.value.code == "background_calls_busy"
+        assert refused.value.params == {"running": limit, "limit": limit}
+    finally:
+        await _drain_abandoned(releases)
+    # Once they return, abandonable nodes run again.
+    assert await graph_engine._await_node_call(
+        loop, lambda: "again", _Ctx(), True, "again") == "again"
+
+
+@pytest.mark.parametrize("outcome", ["value", "error"])
+async def test_stop_wins_when_the_call_finishes_in_the_same_instant(
+        monkeypatch, outcome):
+    """Finding: a call that returned (or raised) just after Stop was
+    delivered as a normal result, or as an ordinary error that went into the
+    retry path. Stop now wins: the outcome is dropped."""
+    # One long poll, so the only thing that can end the wait is the call
+    # finishing; the stop flag is already set by then.
+    monkeypatch.setattr(graph_engine, "_ABANDON_POLL_S", 60.0)
+    loop = asyncio.get_running_loop()
+    entered, release = threading.Event(), threading.Event()
+
+    def call() -> str:
+        entered.set()
+        release.wait(30.0)
+        if outcome == "error":
+            raise RuntimeError("late error")
+        return "late"
+
+    ctx = _Ctx()
+    task = asyncio.ensure_future(
+        graph_engine._await_node_call(loop, call, ctx, True, "tie"))
+    assert await asyncio.to_thread(entered.wait, 10.0)
+    ctx.cancelled = True
+    release.set()
+    with pytest.raises(CancellationError):
+        await task
+    assert graph_engine.abandoned_node_calls() == 0
+
+
+async def test_a_seeded_run_says_in_its_own_log_when_an_abandoned_call_is_alive(
+        service, store):
+    """Finding: a seeded run that starts while an abandoned call can still
+    draw from the global RNGs was only logged on the server. The run now
+    carries a ``seed_not_guaranteed`` warning the user sees."""
+    stuck = await service.submit(_graph("_BlockingDataset"), name="stuck")
+    assert await asyncio.to_thread(_gate.entered.wait, 10.0)
+    await service.cancel(stuck.run_id)
+    await _await_status(store, stuck.run_id, (STATUS_CANCELLED,))
+    assert graph_engine.abandoned_node_calls() == 1
+
+    seeded = await service.submit(_graph("_QuickSeeded"),
+                                  options={"seed": 7}, name="seeded")
+    await _await_status(store, seeded.run_id, (STATUS_SUCCEEDED,))
+    warnings = [e.payload for e in await store.get_events(seeded.run_id)
+                if e.type == "run_warning"]
+    assert [w.get("kind") for w in warnings] == ["seed_not_guaranteed"], warnings
+
+    # Without an abandoned call alive, a seeded run says nothing.
+    await _drain_abandoned([_gate.release])
+    clean = await service.submit(_graph("_QuickSeeded"),
+                                 options={"seed": 7}, name="clean")
+    await _await_status(store, clean.run_id, (STATUS_SUCCEEDED,))
+    assert not [e for e in await store.get_events(clean.run_id)
+                if e.type == "run_warning"]

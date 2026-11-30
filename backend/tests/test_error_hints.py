@@ -43,6 +43,18 @@ def test_linear_in_features_names_both_sizes_and_the_param():
                  "values": {"got": 3136, "expected": 1024, "param": "in_features"}}
 
 
+def test_sequence_into_linear_names_the_last_size():
+    # Linear accepts (*, in_features): (8, 16, 30) is a valid sequence input
+    # whose fix may be in_features=30, not a Flatten. The hint id is the same
+    # one as for an image; its wording (en.ts) offers both remedies, and the
+    # values carry the last size and in_features for either.
+    x = torch.randn(8, 16, 30)
+    h = _hint(lambda: nn.Linear(28, 10)(x), node_type="Linear",
+              input_meta=describe_inputs({"tensor": x}))
+    assert h == {"id": "linear_needs_flatten",
+                 "values": {"shape": "[8, 16, 30]", "got": 30, "expected": 28}}
+
+
 def test_image_into_linear_says_flatten():
     x = torch.randn(8, 1, 28, 30)
     h = _hint(lambda: nn.Linear(28, 10)(x), node_type="Linear",
@@ -102,9 +114,21 @@ def test_reshape_invalid():
 # ── dtypes ────────────────────────────────────────────────────────────────
 
 
-def test_float_class_labels_into_cross_entropy():
-    h = _hint(lambda: F.cross_entropy(torch.randn(4, 10), torch.tensor([1., 2., 3., 4.])))
+@pytest.mark.parametrize("node_type", ["Loss", "TrainingLoop", "LMCrossEntropyLoss"])
+def test_float_class_labels_into_cross_entropy(node_type):
+    h = _hint(lambda: F.cross_entropy(torch.randn(4, 10), torch.tensor([1., 2., 3., 4.])),
+              node_type=node_type)
     assert h == {"id": "labels_not_long", "values": {"expected": "Long", "found": "Float"}}
+
+
+@pytest.mark.parametrize("call", [
+    lambda: torch.bmm(torch.ones(1, 2, 2, dtype=torch.long), torch.ones(1, 2, 2)),
+])
+def test_long_versus_float_outside_a_loss_is_not_called_labels(call):
+    # "expected scalar type Long but found Float" is torch.bmm's message too,
+    # with no label in sight: outside a loss it is a plain dtype mismatch.
+    h = _hint(call, node_type="PythonScript")
+    assert h == {"id": "dtype_mismatch", "values": {"a": "Long", "b": "Float"}}
 
 
 def test_labels_with_an_extra_dimension():
@@ -132,6 +156,21 @@ def test_target_out_of_range_reports_target_and_class_count():
     h = _hint(lambda: F.cross_entropy(logits, torch.tensor([1, 2, 3, 12])),
               input_meta=describe_inputs({"logits": logits}))
     assert h == {"id": "target_out_of_range", "values": {"target": 12, "classes": 10}}
+
+
+def test_target_out_of_range_omits_a_class_count_it_cannot_be_sure_of():
+    # Two floating inputs: the 2-D one is NOT the logits. Before, its 100 was
+    # reported as the class count, which says target 12 should be valid.
+    logits = torch.randn(2, 10, 3, 3)
+    target = torch.full((2, 3, 3), 12, dtype=torch.long)
+    meta = describe_inputs({"unrelated": torch.randn(2, 100), "logits": logits,
+                            "target": target})
+    h = _hint(lambda: F.cross_entropy(logits, target), input_meta=meta)
+    assert h == {"id": "target_out_of_range", "values": {"target": 12}}
+    two_d = describe_inputs({"other": torch.randn(4, 100), "logits": torch.randn(4, 10)})
+    h = _hint(lambda: F.cross_entropy(torch.randn(4, 10), torch.tensor([12, 0, 0, 0])),
+              input_meta=two_d)
+    assert h == {"id": "target_out_of_range", "values": {"target": 12}}
 
 
 def test_embedding_index_out_of_range_reports_vocab():
@@ -179,17 +218,22 @@ def test_out_of_memory_reuses_the_existing_classifier():
     assert classify_error(oom) == {"id": "out_of_memory", "values": {"device": "cuda:0"}}
 
 
-def test_nan_in_backward_under_anomaly_detection():
+def test_nan_gradient_under_anomaly_detection_is_not_called_a_nan_loss():
+    # The forward loss here is 0.0, finite; only its gradient is NaN. The
+    # message names a backward function, not the loss, so no hint is given.
     def bad():
         with torch.autograd.detect_anomaly(check_nan=True):
-            x = torch.tensor([-1.0], requires_grad=True)
-            torch.sqrt(x).sum().backward()
+            x = torch.tensor([0.0], requires_grad=True)
+            loss = (x.sqrt() * 0).sum()
+            assert torch.isfinite(loss)
+            loss.backward()
 
     import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        h = _hint(bad)
-    assert h["id"] == "loss_not_finite"
+        exc = _raised(bad)
+    assert "returned nan values" in str(exc)
+    assert classify_error(exc) is None
 
 
 def test_loss_nan_message():
@@ -244,12 +288,48 @@ def test_unknown_errors_get_no_hint(exc):
     assert classify_error(exc) is None
 
 
-def test_every_returned_id_is_declared():
-    produced = {
-        _hint(lambda: nn.Linear(1024, 10)(torch.randn(64, 3136)), node_type="Linear")["id"],
-        _hint(lambda: torch.randn(2, 3) + torch.randn(2, 4))["id"],
-    }
-    assert produced <= set(HINT_IDS)
+def test_every_declared_id_is_produced_and_every_produced_id_is_declared(tmp_path):
+    # One real failure per branch of the classifier. Equality, not subset:
+    # an id in HINT_IDS that no rule returns is as wrong as the reverse.
+    class ScriptPolicyError(Exception):
+        pass
+
+    class PackMissingError(Exception):
+        pass
+
+    image = torch.randn(8, 1, 28, 30)
+    logits = torch.randn(4, 10)
+    cases = [
+        classify_error(_raised(lambda: nn.Linear(1024, 10)(torch.randn(64, 3136))),
+                       node_type="Linear"),
+        classify_error(_raised(lambda: nn.Linear(28, 10)(image)), node_type="Linear",
+                       input_meta=describe_inputs({"tensor": image})),
+        _hint(lambda: torch.randn(2, 3) @ torch.randn(4, 5), node_type="MatMul"),
+        _hint(lambda: nn.Conv2d(3, 16, 3)(torch.randn(8, 1, 28, 28))),
+        _hint(lambda: nn.BatchNorm2d(16).eval()(torch.randn(2, 8, 4, 4))),
+        _hint(lambda: nn.Conv2d(1, 4, 3)(torch.randn(28))),
+        _hint(lambda: torch.randn(2, 3) + torch.randn(2, 4)),
+        _hint(lambda: torch.cat([torch.randn(2, 3), torch.randn(2, 4)], dim=0)),
+        _hint(lambda: F.cross_entropy(torch.randn(4, 10), torch.tensor([1, 2, 3]))),
+        _hint(lambda: torch.randn(2, 3).reshape(4, 2)),
+        _hint(lambda: F.cross_entropy(logits, torch.tensor([1., 2., 3., 4.])), node_type="Loss"),
+        _hint(lambda: nn.CrossEntropyLoss()(logits, torch.tensor([[1], [2], [3], [4]]))),
+        _hint(lambda: nn.Linear(4, 2)(torch.ones(1, 4, dtype=torch.long))),
+        _hint(lambda: nn.Embedding(100, 8)(torch.tensor([5., 1.]))),
+        _hint(lambda: F.cross_entropy(logits, torch.tensor([1, 2, 3, 12]))),
+        _hint(lambda: nn.Embedding(100, 8)(torch.tensor([200])), node_type="Embedding"),
+        _hint(lambda: torch.ones(2) + torch.ones(2, device="meta")),
+        classify_error(NodeOOMError("x", node_id="1", node_type="Linear", device="cuda:0")),
+        classify_error(ValueError("loss is nan at epoch 3")),
+        classify_error(KeyError("tensor"), input_ports=["tensor"], provided_inputs=[]),
+        _hint(lambda: open(tmp_path / "missing.txt")),
+        classify_error(ModuleNotFoundError("No module named 'sklearn'", name="sklearn")),
+        classify_error(PackMissingError("needs pack=vision-extra")),
+        classify_error(ScriptPolicyError("import os is not allowed")),
+    ]
+    produced = [c["id"] for c in cases if c]
+    assert len(produced) == len(cases), cases
+    assert set(produced) == set(HINT_IDS)
 
 
 def test_describe_inputs_skips_non_tensors():
@@ -268,6 +348,31 @@ def test_error_fields_carries_the_hint_and_the_cap_keeps_it():
                                 "error": "y" * 5000, "hint": hint}, cap_bytes=200)
     assert capped.get("hint") == hint
     assert "hint" not in error_fields("error", {"error": "x"})
+
+
+def test_a_hint_value_is_bounded_in_the_hint_and_in_the_payload():
+    import json
+
+    from app.core.error_hints import HINT_VALUE_MAX_CHARS
+
+    hint = classify_error(FileNotFoundError(2, "not found", "x" * 5000 + "/data.csv"))
+    assert hint["id"] == "file_not_found"
+    path = hint["values"]["path"]
+    assert len(path) == HINT_VALUE_MAX_CHARS and path.endswith("/data.csv")
+
+    # A hint built elsewhere is bounded where the payload is built.
+    huge = {"id": "file_not_found", "values": {"path": "p" * 5000, "nested": {"a": 1},
+                                               **{f"k{i}": i for i in range(50)}}}
+    fields = error_fields("error", {"error": "x", "hint": huge})
+    assert len(json.dumps(fields["hint"])) < 1000
+    assert "nested" not in fields["hint"]["values"]
+
+    # And the elided marker respects its own cap: the hint is dropped
+    # before the marker is allowed to exceed it.
+    for cap in (200, 400, 4000):
+        capped = cap_event_payload({"node_id": "1", "status": "error",
+                                    "error": "y" * 50000, "hint": huge}, cap_bytes=cap)
+        assert len(json.dumps(capped).encode()) <= cap
 
 
 class _LinearLike(BaseNode):

@@ -301,6 +301,13 @@
   user-select: none;
 }
 
+/* The alias a search matched through: muted, after the name. */
+.nodeItemAlias {
+  font-weight: var(--fw-normal);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
 .nodeItemName {
   font-size: var(--fs-md);
   font-weight: var(--fw-medium);
@@ -420,6 +427,15 @@
   margin-bottom: var(--sp-1);
 }
 
+.presetNameEn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
 .presetName {
   font-size: var(--fs-md);
   font-weight: var(--fw-semibold);
@@ -490,6 +506,26 @@
   text-align: center;
   color: var(--text-muted);
   font-size: var(--fs-md);
+}
+
+/* "Did you mean": the closest names when a search finds nothing. */
+.didYouMean {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+
+.didYouMeanButton {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.didYouMeanButton:hover,
+.didYouMeanButton:focus-visible {
+  text-decoration: underline;
 }
 
 .errorWrapper {

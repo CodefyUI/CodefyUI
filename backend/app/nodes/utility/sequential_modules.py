@@ -160,6 +160,55 @@ class TransformerDecoderBlock(nn.Module):
         )
 
 
+class RMSNormFallback(nn.Module):
+    """``nn.RMSNorm`` for a torch that lacks it (it arrived in 2.4).
+
+    Written to give the same numbers as ``nn.RMSNorm`` in torch 2.11 and
+    2.14 (the tests compare them bit for bit): ``x / sqrt(mean(x^2) + eps)``
+    over the trailing ``normalized_shape`` dims, computed in float32 for
+    float16 and bfloat16 input (squaring 300 in float16 overflows) and cast
+    back before ``* weight``; ``eps=None`` means the machine epsilon of that
+    computation dtype; an input whose trailing dims differ from
+    ``normalized_shape`` is refused with torch's message. The parameter is
+    named ``weight`` as in ``nn.RMSNorm``, so a state dict moves between
+    the two unchanged.
+    """
+
+    def __init__(self, normalized_shape, eps: float | None = None,
+                 elementwise_affine: bool = True):
+        super().__init__()
+        if isinstance(normalized_shape, int):
+            normalized_shape = (normalized_shape,)
+        self.normalized_shape = tuple(int(d) for d in normalized_shape)
+        self.eps = eps
+        if elementwise_affine:
+            self.weight = nn.Parameter(torch.ones(self.normalized_shape))
+        else:
+            self.register_parameter("weight", None)
+
+    def forward(self, x):
+        shape = self.normalized_shape
+        if x.dim() < len(shape) or tuple(x.shape[x.dim() - len(shape):]) != shape:
+            raise RuntimeError(
+                f"Given normalized_shape={list(shape)}, expected input with shape "
+                f"[*{', '.join(str(d) for d in shape)}], but got input of size{list(x.shape)}")
+        dims = tuple(range(-len(shape), 0))
+        compute = torch.float32 if x.dtype in (torch.float16, torch.bfloat16) else x.dtype
+        xc = x.to(compute)
+        eps = self.eps if self.eps is not None else torch.finfo(compute).eps
+        y = xc * torch.rsqrt(xc.pow(2).mean(dim=dims, keepdim=True) + eps)
+        if self.weight is not None:
+            y = y * self.weight
+        return y.to(x.dtype)
+
+
+def make_rms_norm(normalized_shape, eps: float | None = None,
+                  elementwise_affine: bool = True) -> nn.Module:
+    """``nn.RMSNorm`` when this torch has it, else :class:`RMSNormFallback`."""
+    cls = getattr(nn, "RMSNorm", None) or RMSNormFallback
+    return cls(normalized_shape, eps=eps, elementwise_affine=elementwise_affine)
+
+
 class LSTMBlock(nn.Module):
     """``nn.LSTM`` returning only the output tensor (drops the hidden state)."""
 

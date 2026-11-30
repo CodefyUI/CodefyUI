@@ -233,6 +233,40 @@ describe('NodesTab', () => {
     expect(screen.queryByText('MaxPool')).toBeNull();
   });
 
+  it('shows the alias a node matched through, muted after its name', () => {
+    seedStore({
+      categorized: {
+        Utility: [{ ...def('Concat', 'Utility'), keywords: ['torch.cat', 'concatenate'] }, def('Linear', 'Utility')],
+      },
+    });
+    render(<NodesTab />);
+    fireEvent.change(screen.getByPlaceholderText('Search nodes...'), {
+      target: { value: 'torch.cat' },
+    });
+    expect(screen.getByText('Concat')).toBeTruthy();
+    expect(screen.getByTestId('node-match-alias').textContent?.trim()).toBe('torch.cat');
+    expect(screen.queryByText('Linear')).toBeNull();
+    // A name match needs no hint.
+    fireEvent.change(screen.getByPlaceholderText('Search nodes...'), {
+      target: { value: 'concat' },
+    });
+    expect(screen.queryByTestId('node-match-alias')).toBeNull();
+  });
+
+  it('offers the closest names when nothing matches, and fills the query on click', () => {
+    seedStore({
+      categorized: { CNN: [def('MaxPool2d', 'CNN'), def('Conv2d', 'CNN')] },
+    });
+    render(<NodesTab />);
+    const input = screen.getByPlaceholderText('Search nodes...') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'maxpooool3d' } });
+    const box = screen.getByTestId('palette-did-you-mean');
+    expect(box.textContent).toContain('Did you mean');
+    fireEvent.click(within(box).getByText('MaxPool2d'));
+    expect(input.value).toBe('MaxPool2d');
+    expect(screen.getByText('MaxPool2d')).toBeTruthy();
+  });
+
   it('filters nodes by description', () => {
     seedStore({
       categorized: { CNN: [def('Conv2d', 'CNN', 'a convolution layer')] },
@@ -519,7 +553,7 @@ const packedDef = (): NodeDefinition => ({
 // The pack is named from this build's own copy, not from the server title
 // above: the Package Center this sentence sends the reader to says the same.
 const PALETTE_SENTENCE =
-  'Needs the Word vectors (GloVe) pack — drag it now, install from the Package Center.';
+  'Needs the Word vectors (GloVe) pack. You can drag it now and install it from the Package Center.';
 
 describe('NodesTab — needs-pack badge', () => {
   it('shows a Needs pack badge for a node whose pack is missing and keeps it draggable', () => {
@@ -919,7 +953,7 @@ describe('NodesTab — presets group', () => {
     ['en', 'intermediate', 'intermediate'],
     ['en', 'advanced', 'advanced'],
     ['zh-TW', 'beginner', '入門'],
-    ['zh-TW', 'intermediate', '中級'],
+    ['zh-TW', 'intermediate', '中階'],
     ['zh-TW', 'advanced', '進階'],
   ])('in %s, a preset tagged %s shows the badge "%s"', (locale, tag, label) => {
     useI18n.setState({ locale });
@@ -956,12 +990,41 @@ describe('NodesTab — presets group', () => {
     });
     render(<NodesTab />);
     // By role: the placeholder is translated.
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '中級' } });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '中階' } });
     expect(screen.queryByText('LSTM Sequence')).toBeNull();
 
     act(() => useI18n.setState({ locale: 'zh-TW' }));
     expect(screen.getByText('LSTM Sequence')).toBeTruthy();
     expect(screen.queryByText('LeNet')).toBeNull();
+  });
+
+  // Round 7: the palette headed a shipped preset with its English name in the
+  // Chinese UI. The Chinese name heads the row, the English one sits beside it.
+  it('heads a shipped preset with its Chinese name in zh-TW and finds it by either name', () => {
+    useI18n.setState({ locale: 'zh-TW' });
+    seedStore({
+      presets: [preset('Training Pipeline', 'Training'), preset('My Own', 'CNN')],
+    });
+    render(<NodesTab />);
+    expect(screen.getByText('訓練流程')).toBeTruthy();
+    expect(screen.getByText('Training Pipeline')).toBeTruthy();
+    // A preset with no translation keeps its own name, alone.
+    expect(screen.getAllByText('My Own')).toHaveLength(1);
+
+    const search = screen.getByRole('textbox');
+    fireEvent.change(search, { target: { value: '訓練流程' } });
+    expect(screen.getByText('訓練流程')).toBeTruthy();
+    expect(screen.queryByText('My Own')).toBeNull();
+    fireEvent.change(search, { target: { value: 'training pipeline' } });
+    expect(screen.getByText('訓練流程')).toBeTruthy();
+    expect(screen.queryByText('My Own')).toBeNull();
+  });
+
+  it('heads a preset with its English name alone in the en locale', () => {
+    seedStore({ presets: [preset('Training Pipeline', 'Training')] });
+    render(<NodesTab />);
+    expect(screen.getByText('Training Pipeline')).toBeTruthy();
+    expect(screen.queryByText('訓練流程')).toBeNull();
   });
 
   it('hovering a preset toggles its hover background', () => {

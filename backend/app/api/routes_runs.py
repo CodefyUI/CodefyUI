@@ -66,6 +66,7 @@ from ..config import settings
 from ..core import memory_admission as mem
 from ..core import memory_estimate
 from ..core.auth import TOKEN_HEADER, constant_time_equals, session_token
+from ..core.coded_http import CodedHTTPException
 from ..core.run_service import (
     RunService,
     RunServiceUnavailable,
@@ -336,8 +337,15 @@ async def submit_run(request: Request):
         result = await service.submit(body.graph, options=body.options,
                                       name=body.name)
     except RunSubmitError as exc:
+        if getattr(exc, "code", None):
+            raise CodedHTTPException(400, str(exc), code=exc.code,
+                                     **exc.params) from None
         raise HTTPException(status_code=400, detail=str(exc))
     except RunServiceUnavailable as exc:
+        # The same refusal the canvas socket words (``refusal_fields``).
+        if getattr(exc, "code", None):
+            raise CodedHTTPException(503, str(exc), code=exc.code,
+                                     **exc.params) from None
         raise HTTPException(status_code=503, detail=str(exc))
     return {"run_id": result.run_id, "status": result.status}
 

@@ -155,6 +155,9 @@ export interface NodeDefinition {
    * Optional: a server or plugin built before the split sends no such key.
    */
   details?: string;
+  /** Search aliases (torch names, abbreviations, Chinese terms). Optional:
+   *  older servers and plugins send none. */
+  keywords?: string[];
   inputs: PortDefinition[];
   outputs: PortDefinition[];
   params: ParamDefinition[];

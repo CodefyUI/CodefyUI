@@ -5,7 +5,7 @@ import re
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 from uuid import uuid4
 
 # Windows reads MIME types from the registry, which other installers (VS, IIS,
@@ -82,6 +82,7 @@ from .core.auth import (
 )
 from .core.body_limit import BodySizeLimitMiddleware, RequestBodyTooLarge
 from .core.cache import execution_cache_stats
+from .core.coded_http import CodedHTTPException, coded_http_exception_handler
 from .core.db import Database
 from .core.git.service import GitService
 from .core import instance_lock
@@ -104,7 +105,7 @@ from .core.preset_registry import preset_registry
 from .core.port_stats import worker_stats_key
 from .core.run_output_store import MAX_RUNS as RUN_OUTPUT_STORE_MAX_RUNS, RunOutputStore
 from .core.run_service import RunService
-from .core.security_headers import SecurityHeadersMiddleware
+from .core.security_headers import install_outermost as install_security_headers
 from .core.ssh_launch import SshLauncher
 from .core.worker_store import WorkerStore
 from .core.workers import WorkerRegistry
@@ -780,9 +781,14 @@ async def host_guard(request: Request, call_next):
     )
 
 
-# Outermost of all, added last: anti-clickjacking / nosniff / referrer
-# headers on every response, the 421 and 403 refusals above included.
-app.add_middleware(SecurityHeadersMiddleware)
+# Outermost of all, outside Starlette's own ServerErrorMiddleware too:
+# anti-clickjacking / nosniff / referrer headers on every response, the 421
+# and 403 refusals above and an unhandled exception's 500 included.
+install_security_headers(app)
+
+
+# A refusal with a code beside its English detail (``core.coded_http``).
+app.add_exception_handler(CodedHTTPException, coded_http_exception_handler)
 
 
 @app.exception_handler(RequestBodyTooLarge)
@@ -934,8 +940,39 @@ def _bootstrap_is_cross_origin(request: Request) -> bool:
     origin = request.headers.get("origin")
     if origin is None:
         return False
-    host = request.headers.get("host", "").strip().lower()
-    return urlparse(origin.strip()).netloc.lower() != host
+    # The whole origin -- scheme, host and port -- not the host alone: an
+    # https page is another origin than the http server on the same
+    # host:port. A malformed Origin (``http://[``) is refused, never a 500.
+    try:
+        parts = urlsplit(origin.strip())
+    except ValueError:
+        return True
+    if parts.path or parts.query or parts.fragment or parts.username \
+            or parts.password:
+        return True
+    theirs = _origin_key(parts.scheme.lower(), parts.netloc)
+    ours = _origin_key(request.url.scheme.lower(),
+                       request.headers.get("host", "").strip())
+    return theirs is None or theirs != ours
+
+
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _origin_key(scheme: str, netloc: str) -> tuple[str, str, int] | None:
+    """``(scheme, host, port)`` with the scheme's default port filled in,
+    or None when *netloc* is not a host[:port] of an http(s) origin."""
+    if scheme not in _DEFAULT_PORTS or not netloc:
+        return None
+    try:
+        parts = urlsplit(f"{scheme}://{netloc}")
+        port = parts.port
+    except ValueError:
+        return None
+    if not parts.hostname or parts.username or parts.password \
+            or parts.path or parts.query or parts.fragment:
+        return None
+    return scheme, parts.hostname.lower(), port or _DEFAULT_PORTS[scheme]
 
 
 @app.get("/api/auth/bootstrap")
@@ -1077,9 +1114,12 @@ def mount_spa(target: FastAPI, dist_dir: Path) -> None:
         return FileResponse(dist_dir / "index.html", headers=index_headers)
 
 
-# Outermost: gzip whole JSON/text bodies for non-loopback clients only;
-# streams, files and loopback traffic pass through untouched. See
-# core/compression.py for what is and is not compressed, and why.
+# Outermost of the added middleware (only the security headers, installed
+# above around the whole stack, are further out): gzip whole JSON/text
+# bodies and the SPA's text bundles for non-loopback clients only; streams,
+# ranged requests, binary downloads and loopback traffic pass through
+# untouched. See core/compression.py for what is and is not compressed, and
+# why.
 from .core.compression import JsonGZipMiddleware  # noqa: E402
 
 app.add_middleware(JsonGZipMiddleware)

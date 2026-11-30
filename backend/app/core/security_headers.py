@@ -22,8 +22,15 @@ The headers, and why each is safe for this app:
 
 Headers are only added when the response does not already set them, so a
 route with a stricter policy of its own keeps it.
+
+Installed with :func:`install_outermost`, not ``add_middleware``: Starlette
+keeps its ``ServerErrorMiddleware`` outside every user middleware, so a
+middleware added the usual way never sees the 500 an unhandled exception
+turns into, and that response went out without these headers.
 """
 from __future__ import annotations
+
+from typing import Any
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -55,3 +62,18 @@ class SecurityHeadersMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+def install_outermost(app: Any) -> None:
+    """Wrap *app*'s whole middleware stack, ``ServerErrorMiddleware``
+    included, in :class:`SecurityHeadersMiddleware`.
+
+    Starlette builds the stack on the first request from
+    ``build_middleware_stack``; this wraps what that returns, so the
+    middleware registered after this call is inside it too."""
+    build = app.build_middleware_stack
+
+    def build_with_headers() -> ASGIApp:
+        return SecurityHeadersMiddleware(build())
+
+    app.build_middleware_stack = build_with_headers

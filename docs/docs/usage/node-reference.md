@@ -14,8 +14,8 @@ This table reflects the current release, but the backend is authoritative. Check
 
 | Category | Nodes | Count |
 |----------|-------|------:|
-| **CNN** | Conv2d, Conv1d, Conv2dExplicit, ConvTranspose2d, MaxPool2d, AvgPool2d, AdaptiveAvgPool2d, BatchNorm2d, Dropout, Activation | 10 |
-| **RNN** | LSTM, GRU, RNNCell | 3 |
+| **CNN** | Conv2d, Conv1d, Conv3d, Conv2dExplicit, ConvTranspose2d, ConvTranspose1d, MaxPool2d, AvgPool2d, AdaptiveAvgPool2d, AdaptiveMaxPool2d, MaxPool1d, MaxPool3d, AvgPool1d, AdaptiveAvgPool1d, BatchNorm2d, Dropout, Activation, Dropout2d, PixelShuffle | 19 |
+| **RNN** | LSTM, GRU, RNNCell, RNN | 4 |
 | **Transformer** | MultiHeadAttention, TransformerEncoder, TransformerDecoder, MoELayer | 4 |
 | **RL** | DQN, PPO, EnvWrapper, RewardModel, KLDivergence, PolicyRollout, PPOClipObjective, GroupRelativeAdvantage, Discount, GridWorldEnv, PreferenceDataset, BradleyTerryLoss, BradleyTerryTrain, RLTrainingLoop | 14 |
 | **Data** | Dataset, ImageFolderDataset, DataLoader, DatasetBatch, Transform, HuggingFaceDataset, KaggleDataset, TensorInput, TextInput, CSVReader, ColumnSelector, RowSelector, Normalize, SyntheticDataset, SyntheticShapes, SyntheticSegmentation, SyntheticSequence, TrainTestSplit, KFoldSplit, DatasetSplit, ResizeTransform, ToTensorTransform, NormalizeTransform, RandomCrop, RandomHorizontalFlip, RandomRotation, ColorJitter, RandAugment, ComposeTransform, TensorDataset | 30 |
@@ -23,11 +23,11 @@ This table reflects the current release, but the backend is authoritative. Check
 | **Training** | Optimizer, Loss, TrainingLoop, EvaluateModel, LRScheduler, SequentialModel, BackwardOnce, FreezeParameters | 8 |
 | **IO** | ImageReader, ImageWriter, ImageBatchReader, FileReader, CheckpointSaver, CheckpointLoader, ModelLoader, ModelSaver, Inference, GraphInput, GraphOutput, VideoLoad, VideoWrite | 13 |
 | **Control** | Start | 1 |
-| **Utility** | Print, Reshape, Concat, Flatten, Linear, Visualize, Embedding, PythonScript, ScatterPlot2D, DecisionBoundary | 10 |
-| **Normalization** | BatchNorm1d, LayerNorm, GroupNorm, InstanceNorm2d | 4 |
-| **Tensor Operations** | Add, MatMul, Mean, Multiply, ScalarMultiply, Permute, Softmax, Argmax, Split, Squeeze, Stack, TensorCreate, Unsqueeze, MaskedFill, TensorStats | 15 |
+| **Utility** | Print, Reshape, Concat, Flatten, Linear, Visualize, Embedding, PythonScript, ScatterPlot2D, DecisionBoundary, Identity | 11 |
+| **Normalization** | BatchNorm1d, LayerNorm, GroupNorm, InstanceNorm2d, RMSNorm | 5 |
+| **Tensor Operations** | Add, MatMul, Mean, Multiply, ScalarMultiply, Permute, Softmax, Argmax, Split, Squeeze, Stack, TensorCreate, Unsqueeze, MaskedFill, TensorStats, Subtract, Divide, Power, Maximum, Minimum, Remainder, MathFunction, Sqrt, Exp, Log, Abs, Clamp, Sum, Max, Min, Prod, Std, Var, Any, All, LogSumExp, CumSum, CumProd, Argmin, Compare, Where, LogicalOp, IsFinite, NanToNum, LogSoftmax, Cast, Cdist, Cholesky, Cross, Determinant, Diagonal, Dot, Eigh, Einsum, Expand, Flip, Gather, IndexSelect, Inverse, Kron, LpNormalize, MoveDim, Norm, Outer, Pad, QR, Repeat, Roll, Scatter, Select, Slice, Solve, Sort, SVD, TopK, Trace, Transpose, Tril, Triu, Unflatten, FFT, Interpolate, MatrixRank, PairedCosineSimilarity, PairwiseDistance, Tensordot, Arange, Bincount, Clone, Detach, Linspace, NonZero, OneHot, RandomTensor, TensorLike, ToDevice, Unique | 97 |
 | **LLM** | LLMChat, Tokenizer, WordVector, TextEmbedding, EmbeddingScatter, CosineSimilarity, AttentionMask, AttentionHeatmap, PositionalEncoding, CausalLMModel, LMCrossEntropyLoss, LMTokenizer, TextCorpusDataset, LMTokenizedDataset, DataMixDataset, PerplexityEvaluate, TextGenerate, DocumentLoader, TextChunker, VectorStore, Retriever, PromptBuilder, HFTextGenerate | 23 |
-| **Classical** | KNN, LinearRegression, LogisticRegression, DecisionTreeClassifier, RandomForestClassifier, SVMClassifier, MLPClassifier, Accuracy, RegressionMetrics | 9 |
+| **Classical** | KNN, LinearRegression, LogisticRegression, DecisionTreeClassifier, RandomForestClassifier, SVMClassifier, MLPClassifier, Accuracy, ClassificationMetrics, RegressionMetrics | 10 |
 | **Diffusion** | Upsample, TimestepEmbedding, Lerp, GaussianNoise, DDPMSampler, DiffusionUNet, DiffusionTrainingLoop | 7 |
 | **VLA** | VLAModel, VLARollout, VLAActionEval, PushWorldEnv, PushWorldDemos | 5 |
 

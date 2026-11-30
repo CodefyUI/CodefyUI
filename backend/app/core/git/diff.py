@@ -35,8 +35,11 @@ never typed and this process would then wait for.
 ``--no-textconv`` is beside it for the same reason: ``diff.<x>.textconv``
 in the repository's config plus ``diff=x`` in ``.gitattributes`` is a
 program run on each file's contents, and ``--no-ext-diff`` does not stop
-it. Filter drivers are emptied for diffs by the runner
-(``runner.filter_neutralizers``).
+it. The runner does the rest for every diff and status: it empties every
+filter driver the config names (``runner.filter_neutralizers``, and the
+read is refused when that list cannot be read), keeps out of submodule
+working trees (``--ignore-submodules=dirty``) and turns off a partial
+clone's lazy fetch (``runner.READ_ONLY_ENV``).
 """
 
 from __future__ import annotations

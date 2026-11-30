@@ -325,7 +325,7 @@ describe('InspectorPanel — single node mode', () => {
     mockOutput.mockRejectedValue(new RunDataExpiredError('run1'));
     render(<InspectorPanel />);
     await waitFor(() =>
-      expect(screen.getByText(/Run data expired — re-run to capture/)).toBeInTheDocument(),
+      expect(screen.getByText(/Run data expired. Run again to capture it./)).toBeInTheDocument(),
     );
   });
 
@@ -335,14 +335,14 @@ describe('InspectorPanel — single node mode', () => {
     mockOutput.mockRejectedValue(new RunDataExpiredError('run1'));
     render(<InspectorPanel />);
     await waitFor(() =>
-      expect(screen.getByText(/Run data expired — re-run to capture/)).toBeInTheDocument(),
+      expect(screen.getByText(/Run data expired. Run again to capture it./)).toBeInTheDocument(),
     );
     const callsBefore = mockOutput.mock.calls.length;
 
     act(() => useI18n.setState({ locale: 'zh-TW' }));
 
     // A locale switch refetches nothing, so the line has to translate itself.
-    expect(screen.getByText(/執行資料已過期 — 重新執行以擷取/)).toBeInTheDocument();
+    expect(screen.getByText(/執行資料已過期。重新執行即可擷取/)).toBeInTheDocument();
     expect(screen.queryByText(/Run data expired/)).toBeNull();
     expect(mockOutput).toHaveBeenCalledTimes(callsBefore);
   });
@@ -1329,7 +1329,7 @@ describe('InspectorPanel — a node the last run has nothing for', () => {
     await waitFor(() => expect(screen.getByText('shape [2, 2]')).toBeInTheDocument());
     expect(mockOutput).toHaveBeenCalledTimes(1);
     expect(mockOutput).toHaveBeenCalledWith('run1', 'src', 'out');
-    expect(screen.queryByText('Run data expired — re-run to capture')).toBeNull();
+    expect(screen.queryByText('Run data expired. Run again to capture it.')).toBeNull();
   });
 
   function withStatus(n: Node<NodeData>, executionStatus: ExecutionStatus): Node<NodeData> {
@@ -1359,7 +1359,7 @@ describe('InspectorPanel — a node the last run has nothing for', () => {
     // Its own output: with no list nothing is certain, so it is asked for,
     // and the 404 reads as expired.
     await waitFor(() =>
-      expect(screen.getByText('Run data expired — re-run to capture')).toBeInTheDocument(),
+      expect(screen.getByText('Run data expired. Run again to capture it.')).toBeInTheDocument(),
     );
     expect(mockOutput).toHaveBeenCalledTimes(1);
     expect(mockOutput).toHaveBeenCalledWith('run1', 'att', 'weights');
@@ -1385,7 +1385,7 @@ describe('InspectorPanel — a node the last run has nothing for', () => {
       ).toBeInTheDocument(),
     );
     expect(mockOutput).not.toHaveBeenCalled();
-    expect(screen.queryByText('Run data expired — re-run to capture')).toBeNull();
+    expect(screen.queryByText('Run data expired. Run again to capture it.')).toBeNull();
   });
 
   it('follows the Record node outputs switch while the node stays selected', async () => {

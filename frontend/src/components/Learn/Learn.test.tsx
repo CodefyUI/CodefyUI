@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { StrictMode } from 'react';
 import type { LearningPath } from '../../api/rest';
 import { useI18n } from '../../i18n';
 import { useTabStore } from '../../store/tabStore';
@@ -202,9 +203,15 @@ describe('LessonCard', () => {
     expect(openExampleInNewTab).toHaveBeenCalledWith('Others/B');
     unmount();
 
+    // The last lesson done but not the ones before it: not complete (review 4).
     seed({ done: ['c'] });
-    renderCard(2);
+    const last = renderCard(2);
     expect(screen.queryByRole('button', { name: 'Next lesson' })).toBeNull();
+    expect(screen.queryByText('Path complete')).toBeNull();
+    last.unmount();
+
+    seed({ done: ['a', 'b', 'c'] });
+    renderCard(2);
     expect(screen.getByText('Path complete')).toBeInTheDocument();
   });
 });
@@ -290,9 +297,26 @@ describe('entries', () => {
     );
     seed({ galleryView: 'learn' });
     useUIStore.setState({ templateGalleryOpen: true });
-    const { unmount } = render(<TemplateGalleryModal />);
+    render(<TemplateGalleryModal />);
     expect(screen.getByRole('button', { name: 'Learn' })).toHaveAttribute('aria-pressed', 'true');
-    unmount();
+    act(() => useUIStore.getState().closeTemplateGallery());
+    expect(useLearnStore.getState().galleryView).toBe('examples');
+  });
+
+  it('opens on Learn under StrictMode, whose effect replay is not a close (review 4)', () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    );
+    seed({ galleryView: 'learn' });
+    useUIStore.setState({ templateGalleryOpen: true });
+    render(
+      <StrictMode>
+        <TemplateGalleryModal />
+      </StrictMode>,
+    );
+    expect(useLearnStore.getState().galleryView).toBe('learn');
+    expect(screen.getByRole('button', { name: 'Learn' })).toHaveAttribute('aria-pressed', 'true');
+    act(() => useUIStore.getState().closeTemplateGallery());
     expect(useLearnStore.getState().galleryView).toBe('examples');
   });
 });

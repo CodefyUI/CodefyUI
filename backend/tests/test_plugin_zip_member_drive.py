@@ -33,3 +33,38 @@ def test_the_windows_join_really_escapes():
 def test_ordinary_members_still_pass():
     assert github._zip_member_path("pkg/nodes/a.py") == PurePosixPath("pkg/nodes/a.py")
     assert github._zip_member_path("pkg\\nodes\\a.py") == PurePosixPath("pkg/nodes/a.py")
+
+
+# -- round 7 cross-review, finding 12: names Windows cannot store as spelled --
+
+
+@pytest.mark.parametrize("name", [
+    "pkg/NUL.txt", "pkg/CON", "pkg/con", "pkg/com1.py", "pkg/LPT9", "pkg/aux .py",
+    "pkg/.. /evil.py", "pkg/a.py.", "pkg/a.py ", "pkg/dir./a.py",
+    "pkg/a?.py", "pkg/a*.py", "pkg/a<b.py", "pkg/a|b.py", 'pkg/a"b.py',
+    "pkg/a\x01b.py", "pkg/\x7f.py", "pkg/...",
+])
+def test_a_segment_windows_reads_differently_is_refused(name):
+    assert github._zip_member_path(name) is None
+
+
+@pytest.mark.parametrize("name", [
+    "pkg/console.py", "pkg/nodes/auxiliary.py", "pkg/.hidden", "pkg/a.b.c.py",
+    "pkg/nodes/", "./pkg/a.py", "pkg/con_fig.json",
+])
+def test_ordinary_names_near_the_rule_still_pass(name):
+    assert github._zip_member_path(name) is not None
+
+
+def test_the_extractor_refuses_such_a_member(tmp_path):
+    import zipfile
+
+    archive = tmp_path / "p.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("pkg/plugin.toml", "")
+        zf.writestr("pkg/NUL.py", "X = 1\n")
+    dest = tmp_path / "out"
+    dest.mkdir()
+    with pytest.raises(github.SourceRefused) as caught:
+        github._extract_zip(archive, dest)
+    assert caught.value.reason == "unsafe_member"
