@@ -53,7 +53,10 @@ function createMath(displayMode: boolean) {
           error: null,
         };
       } catch (error) {
-        if (error instanceof katex.ParseError || error instanceof TypeError) {
+        // RangeError too: a formula nested a few thousand levels deep (from
+        // a plugin's description, say) overflows KaTeX's recursive parser,
+        // and that must not reach the app's crash screen (review 4).
+        if (error instanceof katex.ParseError || error instanceof TypeError || error instanceof RangeError) {
           return { html: '', error: error as Error };
         }
         throw error;
