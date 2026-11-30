@@ -36,9 +36,11 @@ export function useLocalizedExamples(examples: ExampleSummary[]): LocalizedExamp
         descriptionEn: example.description,
         title: teTitle(example.path) ?? example.name,
       })),
-    // `locale`, not `te`: zustand hands back the same `te` function across a
-    // locale change (it reads the locale off the store when called), so
-    // depending on it would memoise the English text forever.
+    // `locale` as well as `te`: zustand hands back the same `te` function
+    // across a switch to a locale already loaded (it reads the locale off the
+    // store when called). When the active locale's tables arrive late, the
+    // store hands out new functions, which is what `te` and `teTitle` here
+    // catch (i18n/index.ts, lazyLoad.test.tsx).
     [examples, locale, te, teTitle],
   );
 }

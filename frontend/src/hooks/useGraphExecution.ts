@@ -22,7 +22,7 @@ import { getRun, validateGraph } from '../api/rest';
 import { findEntryPoints } from '../utils/findEntryPoints';
 import { localizedPackTitle } from '../utils/packAvailability';
 import { friendlyError, missingPackFromError } from '../utils/errorMessages';
-import { isKnownHint, parseErrorHint } from '../utils/errorHints';
+import { parseErrorHint, renderableHint } from '../utils/errorHints';
 import { useErrorHintStore } from '../store/errorHintStore';
 import { dismissValidationToasts, issuesFromErrors, showValidationError, showValidationIssues } from '../utils/validationToasts';
 import { useI18n } from '../i18n';
@@ -409,7 +409,7 @@ export function useGraphExecution() {
           // message (copyable, searchable) and the explanation is drawn under
           // it; without one, the older one-line mapping still applies.
           const hint = data.status === 'error' ? parseErrorHint(data.hint) : undefined;
-          const explained = isKnownHint(hint) ? hint : undefined;
+          const explained = renderableHint(hint);
           const detail = data.error
             ? (explained ? String(data.error) : friendlyError(data.error, data.error_type))
             : '';
@@ -418,7 +418,7 @@ export function useGraphExecution() {
           // node rather than on every status this node reports.
           if (data.status === 'error') {
             toastMissingPack(data.error, data.error_type);
-            useErrorHintStore.getState().setNodeHint(String(data.node_id), explained);
+            useErrorHintStore.getState().setNodeHint(tabId, String(data.node_id), explained);
           }
 
           // runLog.*: the editor's own line, in the language the UI is in. A
@@ -471,7 +471,7 @@ export function useGraphExecution() {
             message: String(text),
             kind: 'text',
             type: 'info',
-            ...(isKnownHint(textHint) ? { hint: textHint } : {}),
+            ...(renderableHint(textHint) ? { hint: textHint } : {}),
           });
         }
 

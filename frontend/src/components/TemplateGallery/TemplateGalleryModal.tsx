@@ -66,6 +66,16 @@ function matches(example: LocalizedExample, query: string): boolean {
  *
  * Mounted once at the app root and driven by `uiStore.templateGalleryOpen`.
  */
+// Every other way in (toolbar, sidebar, empty canvas) opens on the examples,
+// so the view resets when the gallery CLOSES: on the store flag going false,
+// not on an effect cleanup, which StrictMode's replay also runs on mount and
+// which reset a gallery the Welcome screen had just opened on Learn.
+useUIStore.subscribe((s, prev) => {
+  if (prev.templateGalleryOpen && !s.templateGalleryOpen) {
+    useLearnStore.getState().setGalleryView('examples');
+  }
+});
+
 export function TemplateGalleryModal() {
   const open = useUIStore((s) => s.templateGalleryOpen);
   if (!open) return null;
@@ -83,9 +93,6 @@ function TemplateGalleryBody() {
   const view = useLearnStore((s) => s.galleryView);
   const setView = useLearnStore((s) => s.setGalleryView);
   const learning = view === 'learn';
-  // Every other way in (toolbar, sidebar, empty canvas) opens on the
-  // examples, so the view resets when the gallery closes.
-  useEffect(() => () => useLearnStore.getState().setGalleryView('examples'), []);
 
   const catalog = useExampleCatalog();
   const { examples, loading, error, reload: load } = catalog;
