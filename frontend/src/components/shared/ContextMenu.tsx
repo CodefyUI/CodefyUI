@@ -30,7 +30,8 @@ export function ContextMenu({ x, y, items, onSelect, onClose }: ContextMenuProps
   return (
     <div ref={ref} className={styles.menu} style={{ left: x, top: y }}>
       {items.map((item) => (
-        <div
+        <button
+          type="button"
           key={item.id}
           className={styles.item}
           onClick={() => {
@@ -39,7 +40,7 @@ export function ContextMenu({ x, y, items, onSelect, onClose }: ContextMenuProps
           }}
         >
           {item.label}
-        </div>
+        </button>
       ))}
     </div>
   );

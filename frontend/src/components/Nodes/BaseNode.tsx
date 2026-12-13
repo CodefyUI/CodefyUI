@@ -538,9 +538,16 @@ export function BaseNodeBody({ id, data, selected, bodyExtra }: BaseNodeProps) {
                   <span className={styles.layersCount}>{count}</span>
                   <span>{t('layersEditor.layerCount', { count: '' }).replace(/\s*$/, '')}</span>
                 </div>
-                <div className={styles.layersHint}>
+                <button
+                  type="button"
+                  className={`${styles.layersHint} nodrag`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openLayersModal(id);
+                  }}
+                >
                   {t('layersEditor.hint')}
-                </div>
+                </button>
               </>
             );
           })()}
