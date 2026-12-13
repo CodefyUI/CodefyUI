@@ -56,6 +56,23 @@ def test_pearson_matches_pandas(frame):
     assert result["row_labels"] == result["columns"]
 
 
+def test_pearson_constant_decimal_after_pairwise_filtering():
+    # The mean of three 0.1s can differ from 0.1 in float64. The final
+    # row is excluded for the cross term but not for the second diagonal.
+    frame = pd.DataFrame({"a": [1.0, 2.0, 3.0, np.nan], "b": [0.1, 0.1, 0.1, 0.2]})
+    matrix = _run(torch.tensor(frame.to_numpy()))["matrix"].numpy()
+    np.testing.assert_allclose(matrix, frame.corr().to_numpy(), equal_nan=True)
+    constant = _run([[0.1], [0.1], [0.1]])["matrix"].numpy()
+    assert math.isnan(constant[0, 0])
+
+
+@pytest.mark.parametrize("scale", [1e-12, 1e-100])
+def test_pearson_preserves_small_nonzero_variation(scale):
+    table = [[scale, 3 * scale], [2 * scale, 2 * scale], [3 * scale, scale]]
+    matrix = _run(table)["matrix"].numpy()
+    assert matrix[0, 1] == pytest.approx(-1.0)
+
+
 def test_spearman_matches_pandas(frame):
     result = _run(torch.tensor(frame.to_numpy()), {"method": "spearman"},
                   columns=list(frame.columns))
