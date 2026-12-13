@@ -35,21 +35,26 @@ def _penalty_kwargs(penalty: str, C: float, sklearn_version: str) -> dict[str, A
     scikit-learn 1.8 deprecated ``penalty`` (removal planned for 1.10) in
     favour of ``l1_ratio`` and ``C``. Before 1.8, ``l1_ratio`` only counts with
     penalty='elasticnet', so ``l1_ratio=1`` there quietly fits an L2 model.
-    Hence one spelling per version range; both fit the same model.
+    Since 1.10, use ``alpha=1/C`` instead of passing the deprecated ``C``.
+    The graph still stores inverse strength, independently of sklearn.
     """
     if penalty not in ("l2", "l1", "none"):
         raise ValueError(
             f"LogisticRegression: penalty must be l2, l1 or none, got {penalty!r}."
         )
-    # Checked here for every option: from 1.8, "none" hands scikit-learn
-    # C=inf, so its own check would never see this C. `not >` rejects NaN too.
+    # Validate every option, even when "none" ignores C. `not >` rejects NaN too.
     if not C > 0:
         raise ValueError(f"LogisticRegression: C must be greater than 0, got {C}.")
     # saga fits L1 for any number of classes; lbfgs fits L2 and the
     # unpenalised model, and refuses L1.
     solver = "saga" if penalty == "l1" else "lbfgs"
-    if Version(sklearn_version).release < (1, 8):
+    release = Version(sklearn_version).release
+    if release < (1, 8):
         return {"C": C, "penalty": None if penalty == "none" else penalty, "solver": solver}
+    if release >= (1, 10):
+        if penalty == "none":
+            return {"alpha": 0.0, "solver": solver}
+        return {"alpha": 1.0 / C, "l1_ratio": 1.0 if penalty == "l1" else 0.0, "solver": solver}
     if penalty == "none":
         # An infinite C is the unpenalised fit. The node's C goes unused, as
         # it does with penalty=None.
