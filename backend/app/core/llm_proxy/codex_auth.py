@@ -20,6 +20,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import logging
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -245,6 +246,16 @@ class _LoginFlow:
 # The flow singleton is mutated only from the server's single event loop
 # (route handlers + the callback connection handler); no threads.
 _flow: _LoginFlow | None = None
+# cancel_login is synchronous. Retain client cleanup even after the flow is gone.
+_pending_closes: set[asyncio.Task[None]] = set()
+
+
+async def _close_exchange_client(client: httpx.AsyncClient) -> None:
+    try:
+        await client.aclose()
+    except Exception:
+        # A transport error must neither undo settlement nor log session data.
+        logging.getLogger(__name__).warning("Could not close the login exchange client")
 
 
 def build_authorize_url(*, port: int, state: str, challenge: str) -> str:
@@ -381,10 +392,12 @@ def _settle() -> None:
             pass
     if flow.exchange_client is not None:
         try:
-            asyncio.get_running_loop()
-            asyncio.ensure_future(flow.exchange_client.aclose())
+            loop = asyncio.get_running_loop()
         except RuntimeError:
-            pass  # no running loop -> client transport is GC-closed
+            return  # synchronous teardown after the event loop has closed
+        close = loop.create_task(_close_exchange_client(flow.exchange_client))
+        _pending_closes.add(close)
+        close.add_done_callback(_pending_closes.discard)
 
 
 def cancel_login() -> None:

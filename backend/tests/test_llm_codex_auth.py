@@ -213,6 +213,35 @@ async def test_new_login_during_refresh_cannot_be_overwritten():
 # -- full login flow over a real localhost socket ------------------------------
 
 @pytest.mark.asyncio
+async def test_cancel_retains_client_cleanup_until_completion(monkeypatch, caplog):
+    release = asyncio.Event()
+    calls = []
+
+    class DelayedClient(httpx.AsyncClient):
+        async def aclose(self):
+            calls.append(True)
+            await release.wait()
+            await super().aclose()
+            raise OSError("private transport detail")
+
+    flow = codex_auth._LoginFlow()
+    flow.exchange_client = DelayedClient(transport=httpx.MockTransport(lambda _: httpx.Response(200)))
+    monkeypatch.setattr(codex_auth, "_flow", flow)
+    before = codex_auth._pending_closes.copy()
+    codex_auth.cancel_login()
+    codex_auth.cancel_login()
+    await asyncio.sleep(0)
+    pending = codex_auth._pending_closes - before
+    assert flow.settled.is_set() and len(pending) == 1
+    release.set()
+    await asyncio.gather(*pending)
+    assert calls == [True]
+    assert not pending.intersection(codex_auth._pending_closes)
+    assert "Could not close the login exchange client" in caplog.text
+    assert "private transport detail" not in caplog.text
+
+
+@pytest.mark.asyncio
 async def test_login_flow_end_to_end():
     def token_handler(request: httpx.Request) -> httpx.Response:
         body = dict(pair.split("=", 1) for pair in request.content.decode().split("&"))

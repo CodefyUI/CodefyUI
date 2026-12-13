@@ -170,7 +170,7 @@ async def run(
         outputs = await execute_graph(
             nodes,
             edges,
-            on_progress=_on_progress if verbose else _on_progress,
+            on_progress=_on_progress,
             context=context,
             preset_fallback=preset_fallback,
         )
