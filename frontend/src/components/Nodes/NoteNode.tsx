@@ -187,10 +187,10 @@ function NoteNodeInner({ id, data, selected }: NodeProps & { data: NodeData }) {
               draggable={false}
             />
           ) : (
-            <div className={styles.imagePlaceholder} onClick={() => fileInputRef.current?.click()}>
-              <span className={styles.imagePlaceholderIcon}>&#128247;</span>
+            <button type="button" className={`nodrag ${styles.imagePlaceholder}`} onClick={() => fileInputRef.current?.click()}>
+              <span aria-hidden="true" className={styles.imagePlaceholderIcon}>&#128247;</span>
               <span>{t('note.imagePlaceholder')}</span>
-            </div>
+            </button>
           )}
           <input
             ref={fileInputRef}

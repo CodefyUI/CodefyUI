@@ -119,6 +119,9 @@ interface LogRowProps {
 const LogRow = memo(function LogRow({ entry, isExpanded, onToggle, onSelectNode }: LogRowProps) {
   const { t } = useI18n();
   const isError = entry.type === 'error';
+  const toggleLabel = isError
+    ? t(isExpanded ? 'results.hideErrorDetails' : 'results.clickToExpand')
+    : undefined;
   return (
     <div data-log-row="">
       <div
@@ -128,16 +131,25 @@ const LogRow = memo(function LogRow({ entry, isExpanded, onToggle, onSelectNode 
           borderLeft: `2px solid ${LOG_TYPE_COLORS[entry.type]}`,
         }}
         onClick={isError ? () => onToggle(entry) : undefined}
-        title={isError ? t('results.clickToExpand') : undefined}
+        title={toggleLabel}
       >
         {isError && (
-          <span className={styles.expandIcon}>{isExpanded ? '\u25BE' : '\u25B8'}</span>
+          // Native keyboard activation bubbles to the same handler as clicking the row.
+          <button
+            type="button"
+            className={styles.expandIcon}
+            aria-expanded={isExpanded}
+            aria-label={`${toggleLabel}: ${entry.message.slice(0, 100)}`}
+          >
+            {isExpanded ? '\u25BE' : '\u25B8'}
+          </button>
         )}
         <span className={styles.timestamp}>
           {formatTimestamp(entry.timestamp)}
         </span>
         {entry.nodeId && (
-          <span
+          <button
+            type="button"
             className={styles.nodeIdBadge}
             style={{ cursor: 'pointer' }}
             title={t('results.clickToHighlight')}
@@ -149,7 +161,7 @@ const LogRow = memo(function LogRow({ entry, isExpanded, onToggle, onSelectNode 
             {String(entry.nodeId).slice(0, 8)}
             {/* The node inside the card that drew it (#559). */}
             {entry.innerNodeId && ` › ${innerNodeLabel(entry.nodeId, entry.innerNodeId)}`}
-          </span>
+          </button>
         )}
         {entry.kind === 'chart' && entry.chart?.kind ? (
           <ChartView chart={entry.chart} className={styles.logChart} />

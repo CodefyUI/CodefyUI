@@ -10,6 +10,12 @@
 }
 
 .item {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: none;
+  text-align: start;
+  font-family: inherit;
   padding: var(--sp-3) var(--sp-5);
   cursor: pointer;
   color: var(--text-primary);

@@ -463,6 +463,14 @@ describe('ScatterModal — sidebar list', () => {
     expect(screen.getByText(/No labels match/i)).toBeTruthy();
   });
 
+  it('gives blank point labels a searchable button name', () => {
+    const pts = [{ x: 0, y: 0, label: '  ' }, { x: 1, y: 1, label: '' }];
+    render(<ScatterModal isOpen onClose={() => {}} title="t" inlinePoints={pts} />);
+    expect(within(sidebar()).getByRole('button', { name: '#0' })).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText(/Filter labels/i), { target: { value: '#1' } });
+    expect(within(sidebar()).getByRole('button', { name: '#1' })).toBeTruthy();
+  });
+
   it('clicking a label row recentres the view on that point', () => {
     const pts: ScatterPoint[] = [
       { x: 0, y: 0, label: 'origin' },
@@ -473,7 +481,7 @@ describe('ScatterModal — sidebar list', () => {
     const svg = plotSvg();
     const plotW = Number(svg.getAttribute('width'));
     const plotH = Number(svg.getAttribute('height'));
-    fireEvent.click(within(sidebar()).getByText('corner'));
+    fireEvent.click(within(sidebar()).getByRole('button', { name: 'corner' }));
     const dot = document.querySelector('circle[data-idx="1"]') as SVGCircleElement;
     // 'corner' should now sit at the view centre (the crosshair).
     expect(parseFloat(dot.getAttribute('cx') as string)).toBeCloseTo(plotW / 2, 1);

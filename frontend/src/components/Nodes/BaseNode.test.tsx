@@ -696,6 +696,13 @@ describe('BaseNode', () => {
     expect(useTabStore.getState().getActiveTab().layersModalNodeId).toBe('n1');
   });
 
+  it('can open the layers editor using the architecture button without a double-click', () => {
+    renderBody(baseData({ type: 'SequentialModel', params: { layers: FOUR_NODE_LAYERS } }));
+    const name = useI18n.getState().t('layersEditor.hint');
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(useTabStore.getState().getActiveTab().layersModalNodeId).toBe('n1');
+  });
+
   it('SequentialModel with invalid layers JSON falls back to count 0', () => {
     const data = baseData({
       type: 'SequentialModel',

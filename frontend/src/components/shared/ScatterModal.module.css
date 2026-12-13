@@ -156,10 +156,22 @@
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  padding: var(--sp-2) var(--sp-3);
+  padding-right: var(--sp-3);
   border-radius: var(--radius-sm);
-  cursor: pointer;
   transition: background var(--transition-fast);
+}
+
+.centerBtn {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0 var(--sp-2) var(--sp-3);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: start;
 }
 
 .row:hover,

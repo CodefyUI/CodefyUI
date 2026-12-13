@@ -190,7 +190,11 @@
 }
 
 .expandIcon {
-  margin-right: var(--sp-2);
+  background: transparent;
+  border: none;
+  padding: 0 var(--sp-2);
+  cursor: pointer;
+  font-family: inherit;
   font-size: var(--fs-xs);
   color: var(--text-muted);
 }
@@ -203,6 +207,7 @@
 }
 
 .nodeIdBadge {
+  font-family: inherit;
   font-size: var(--fs-xs);
   color: var(--text-muted);
   background: var(--surface-raised);

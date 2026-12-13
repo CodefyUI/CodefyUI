@@ -312,7 +312,7 @@ describe('NoteNode', () => {
     expect(screen.getByText(useI18n.getState().t('note.imagePlaceholder'))).toBeTruthy();
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     const clickSpy = vi.spyOn(fileInput, 'click');
-    const placeholder = container.querySelector('[class*="imagePlaceholder"]') as HTMLElement;
+    const placeholder = screen.getByRole('button', { name: useI18n.getState().t('note.imagePlaceholder') });
     fireEvent.click(placeholder);
     expect(clickSpy).toHaveBeenCalled();
   });

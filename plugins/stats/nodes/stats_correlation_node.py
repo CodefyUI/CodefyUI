@@ -76,11 +76,15 @@ def _pearson(x: np.ndarray, y: np.ndarray) -> float:
     """Pearson r for two equal-length, already-cleaned vectors."""
     if x.size < _MIN_PAIRS:
         return float("nan")
+    # Check the original pairs: the mean of repeated decimals can differ
+    # from the input by one ulp. An epsilon would discard real small spreads.
+    if np.all(x == x[0]) or np.all(y == y[0]):
+        return float("nan")
     xc = x - x.mean()
     yc = y - y.mean()
-    denom = float(np.sqrt(float(xc @ xc) * float(yc @ yc)))
-    if denom == 0.0:
-        # A constant column has no variance, so no correlation is defined.
+    # Take square roots before multiplying to avoid underflow of the product.
+    denom = float(np.linalg.norm(xc)) * float(np.linalg.norm(yc))
+    if denom <= 0.0:
         return float("nan")
     return float(float(xc @ yc) / denom)
 

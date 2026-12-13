@@ -759,7 +759,7 @@ const en = {
   'layersEditor.deleteLayer': 'Delete',
   'layersEditor.param.causalHint': 'Each position attends only to itself and earlier positions. Turn on for a next-token language model.',
   'layersEditor.param.learnedHint': 'Use a trainable position table instead of the fixed sinusoidal one.',
-  'layersEditor.hint': 'Double-click to edit architecture',
+  'layersEditor.hint': 'Edit architecture',
   'layersEditor.import.fail': 'Import failed: {error}',
   'layersEditor.import.selectModel': 'Select SequentialModel to Import',
   'layersEditor.import.noContent': 'No layers or SequentialModel nodes in this file.',
@@ -1066,6 +1066,7 @@ const en = {
 
   // Results Panel — expandable errors
   'results.clickToExpand': 'Show error details',
+  'results.hideErrorDetails': 'Hide error details',
   'results.clickToHighlight': 'Highlight this node',
   'results.imageAlt': 'Node output image',
   'results.videoAlt': 'Node output clip',

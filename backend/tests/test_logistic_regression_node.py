@@ -9,6 +9,7 @@ import pytest
 import sklearn
 import sklearn.linear_model
 import torch
+from packaging.version import Version
 
 from app.nodes.classical.logistic_regression_node import LogisticRegressionNode
 
@@ -147,7 +148,9 @@ def test_l2_matches_scikit_learns_default():
     """l2 is scikit-learn's default penalty; the node fits exactly that model."""
     x, y = _signal_and_noise()
     res = _run(x, y, x, penalty="l2", C=0.05)
-    ref = sklearn.linear_model.LogisticRegression(C=0.05, max_iter=200).fit(x.numpy(), y)
+    # Compare to a fit at a fixed strength, independently of the node helper.
+    strength = {"alpha": 20.0} if Version(sklearn.__version__).release >= (1, 10) else {"C": 0.05}
+    ref = sklearn.linear_model.LogisticRegression(**strength, max_iter=200).fit(x.numpy(), y)
     assert torch.allclose(res["coef"], torch.from_numpy(ref.coef_).float(), rtol=0, atol=1e-6)
 
 
@@ -215,13 +218,20 @@ _L1_RATIO_SPELLING = {
     "l1": {"C": 0.5, "l1_ratio": 1.0, "solver": "saga"},
     "none": {"C": math.inf, "solver": "lbfgs"},
 }
-#: Versions either side of 1.8, with the spelling each must get.
+#: From 1.10 regularisation uses alpha, not its reciprocal C.
+_ALPHA_SPELLING = {
+    "l2": {"alpha": 2.0, "l1_ratio": 0.0, "solver": "lbfgs"},
+    "l1": {"alpha": 2.0, "l1_ratio": 1.0, "solver": "saga"},
+    "none": {"alpha": 0.0, "solver": "lbfgs"},
+}
+#: Versions on either side of each API change.
 _SPELLING_BY_VERSION = {
     "1.3.0": _PENALTY_SPELLING,
     "1.7.2": _PENALTY_SPELLING,
     "1.8.0rc1": _L1_RATIO_SPELLING,
     "1.9.1": _L1_RATIO_SPELLING,
-    "1.10.dev0": _L1_RATIO_SPELLING,
+    "1.10.dev0": _ALPHA_SPELLING,
+    "1.10.0": _ALPHA_SPELLING,
 }
 
 
@@ -229,7 +239,7 @@ _SPELLING_BY_VERSION = {
 @pytest.mark.parametrize("version", list(_SPELLING_BY_VERSION))
 def test_the_spelling_follows_the_installed_version(monkeypatch, version, penalty):
     """The fits above run the installed version's spelling for real; this
-    covers both on every CI job by faking the version."""
+    covers every supported spelling on every CI job by faking the version."""
     seen = {}
 
     def build(**kwargs):

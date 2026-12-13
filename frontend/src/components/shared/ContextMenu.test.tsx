@@ -30,7 +30,7 @@ describe('ContextMenu', () => {
         onClose={onClose}
       />
     );
-    fireEvent.click(screen.getByText('Bar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Bar' }));
     expect(onSelect).toHaveBeenCalledWith('bar');
     expect(onClose).toHaveBeenCalled();
   });

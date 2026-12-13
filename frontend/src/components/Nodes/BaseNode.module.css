@@ -350,6 +350,12 @@
 }
 
 .layersHint {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: underline;
   font-size: var(--fs-xs);
   line-height: var(--lh-snug);
   color: var(--text-muted);

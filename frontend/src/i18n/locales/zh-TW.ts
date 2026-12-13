@@ -663,7 +663,7 @@ const zhTW: Record<TranslationKey, string> = {
   'layersEditor.deleteLayer': '刪除',
   'layersEditor.param.causalHint': '每個位置只關注自己和更早的位置。下一個 token 預測的語言模型要開啟。',
   'layersEditor.param.learnedHint': '改用可訓練的位置表，取代固定的正弦位置編碼。',
-  'layersEditor.hint': '雙擊以編輯架構',
+  'layersEditor.hint': '編輯模型架構',
   'layersEditor.import.fail': '匯入失敗：{error}',
   'layersEditor.import.selectModel': '選擇要匯入的 SequentialModel',
   'layersEditor.import.noContent': '此檔案沒有層級或 SequentialModel 節點。',
@@ -962,6 +962,7 @@ const zhTW: Record<TranslationKey, string> = {
 
   // Results Panel — expandable errors
   'results.clickToExpand': '顯示錯誤詳情',
+  'results.hideErrorDetails': '收起錯誤詳情',
   'results.clickToHighlight': '高亮這個節點',
   'results.imageAlt': '節點輸出影像',
   'results.videoAlt': '節點輸出影片',
