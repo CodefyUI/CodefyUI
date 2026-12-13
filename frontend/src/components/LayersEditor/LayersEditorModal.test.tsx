@@ -1340,7 +1340,10 @@ describe('LayersEditorModal', () => {
     // Select the second model (covers setSelectedIdx) then import. The
     // selector panel is the heading's parent; scope to its Import button so we
     // don't hit the header's Import button.
-    fireEvent.click(screen.getByText('Seq B'));
+    const choice = screen.getByRole('button', { name: /Seq B/ });
+    expect(choice).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(choice);
+    expect(choice).toHaveAttribute('aria-pressed', 'true');
     const panel = heading.parentElement as HTMLElement;
     fireEvent.click(within(panel).getByText('Import'));
     act(() => vi.advanceTimersByTime(60));

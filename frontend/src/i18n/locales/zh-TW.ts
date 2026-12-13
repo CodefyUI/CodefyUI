@@ -962,6 +962,7 @@ const zhTW: Record<TranslationKey, string> = {
 
   // Results Panel — expandable errors
   'results.clickToExpand': '顯示錯誤詳情',
+  'results.hideErrorDetails': '收起錯誤詳情',
   'results.clickToHighlight': '高亮這個節點',
   'results.imageAlt': '節點輸出影像',
   'results.videoAlt': '節點輸出影片',

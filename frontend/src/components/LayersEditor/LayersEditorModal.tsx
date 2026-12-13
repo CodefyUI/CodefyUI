@@ -477,10 +477,16 @@ function SequentialModelSelector({
         </div>
         <div style={{ flex: 1, overflowY: 'auto', padding: '8px 12px' }}>
           {models.map((m, i) => (
-            <div
+            <button
+              type="button"
               key={m.nodeId}
+              aria-pressed={selectedIdx === i}
               onClick={() => setSelectedIdx(i)}
               style={{
+                display: 'block',
+                width: '100%',
+                font: 'inherit',
+                textAlign: 'start',
                 padding: '10px 12px',
                 margin: '4px 0',
                 borderRadius: 6,
@@ -490,13 +496,13 @@ function SequentialModelSelector({
                 transition: 'all 0.15s',
               }}
             >
-              <div style={{ fontWeight: 600, color: '#eee', fontSize: '0.8125rem' }}>
+              <span style={{ display: 'block', fontWeight: 600, color: '#eee', fontSize: '0.8125rem' }}>
                 {m.label}
-              </div>
-              <div style={{ fontSize: '0.6875rem', color: '#666', marginTop: 2 }}>
+              </span>
+              <span style={{ display: 'block', fontSize: '0.6875rem', color: '#aaa', marginTop: 2 }}>
                 ID: {m.nodeId}
-              </div>
-            </div>
+              </span>
+            </button>
           ))}
         </div>
         <div style={{

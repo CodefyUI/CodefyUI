@@ -1066,6 +1066,7 @@ const en = {
 
   // Results Panel — expandable errors
   'results.clickToExpand': 'Show error details',
+  'results.hideErrorDetails': 'Hide error details',
   'results.clickToHighlight': 'Highlight this node',
   'results.imageAlt': 'Node output image',
   'results.videoAlt': 'Node output clip',

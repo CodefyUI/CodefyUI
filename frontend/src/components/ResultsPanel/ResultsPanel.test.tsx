@@ -120,13 +120,18 @@ describe('ResultsPanel — log tab basics', () => {
     expect(screen.getByText('abcdef12')).toBeInTheDocument();
     // error entry present
     const errEntry = screen.getByText('ValueError: bad shape');
+    const disclosure = screen.getByRole('button', { name: `${t('results.clickToExpand')}: ValueError: bad shape` });
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
     // collapsed initially: no expanded detail
     expect(screen.queryByText('bad shape')).not.toBeInTheDocument();
     // click the error row to expand -> friendlyError strips the "ValueError:" prefix
     fireEvent.click(errEntry);
     expect(screen.getByText('bad shape')).toBeInTheDocument();
-    // click again to collapse
-    fireEvent.click(errEntry);
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(disclosure).toHaveAccessibleName(`${t('results.hideErrorDetails')}: ValueError: bad shape`);
+    // The focusable disclosure can also toggle the same row.
+    fireEvent.click(disclosure);
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('bad shape')).not.toBeInTheDocument();
   });
 
@@ -189,7 +194,7 @@ describe('ResultsPanel — log tab basics', () => {
   it('clicking a node-id badge highlights that node and stops propagation', () => {
     seedLogs([makeLog({ message: 'ValueError: oops', type: 'error', nodeId: 'node-xyz-1' })]);
     render(<ResultsPanel />);
-    const badge = screen.getByText('node-xyz'); // slice(0,8)
+    const badge = screen.getByRole('button', { name: 'node-xyz' }); // slice(0,8)
     fireEvent.click(badge);
     expect(useTabStore.getState().getActiveTab().selectedNodeId).toBe('node-xyz-1');
     // stopPropagation: the error row did NOT expand

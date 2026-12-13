@@ -339,7 +339,7 @@ function ScatterModalBody({
       d2: (p.x - v.cx) ** 2 + (p.y - v.cy) ** 2,
     }));
     const filtered = q
-      ? scored.filter((s) => (s.p.label ?? `#${s.i}`).toLowerCase().includes(q))
+      ? scored.filter((s) => (s.p.label?.trim() || `#${s.i}`).toLowerCase().includes(q))
       : scored;
     filtered.sort((a, b) => a.d2 - b.d2);
     return filtered.slice(0, LIST_MAX);
@@ -416,23 +416,21 @@ function ScatterModalBody({
                         className={`${styles.row} ${hoverIdx === i ? styles.rowActive : ''} ${
                           isHidden ? styles.rowHidden : ''
                         }`}
-                        onClick={() => centerOn(p)}
                         onMouseEnter={() => setHoverIdx(i)}
                         onMouseLeave={() => setHoverIdx(null)}
                       >
-                        <span
-                          className={styles.swatch}
-                          style={{ background: getTokenColor(p.cluster ?? i) }}
-                        />
-                        <span className={styles.label}>{p.label ?? `#${i}`}</span>
+                        <button type="button" className={styles.centerBtn} onClick={() => centerOn(p)}>
+                          <span
+                            className={styles.swatch}
+                            style={{ background: getTokenColor(p.cluster ?? i) }}
+                          />
+                          <span className={styles.label}>{p.label?.trim() || `#${i}`}</span>
+                        </button>
                         <button
                           type="button"
                           className={styles.eyeBtn}
                           aria-label={isHidden ? t('scatter.showPoint') : t('scatter.hidePoint')}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleHidden(i);
-                          }}
+                          onClick={() => toggleHidden(i)}
                         >
                           {isHidden ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
                         </button>
@@ -574,7 +572,7 @@ function ScatterModalBody({
       </div>
       {tip && (
         <div className={styles.tooltip} style={{ left: tip.x + 14, top: tip.y + 14 }}>
-          <div className={styles.tooltipLabel}>{tip.label ?? `#${tip.i}`}</div>
+          <div className={styles.tooltipLabel}>{tip.label?.trim() || `#${tip.i}`}</div>
           <div className={styles.tooltipCoords}>
             ({tip.px.toFixed(3)}, {tip.py.toFixed(3)})
           </div>
