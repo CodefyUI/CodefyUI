@@ -96,6 +96,22 @@ def trusted_ca(ca, monkeypatch):
     monkeypatch.setattr(agent_trust, "first_use_context", context)
 
 
+def test_agent_tls_floor_and_system_verification(certs):
+    system = ControlPlaneTrust().context()
+    assert system.check_hostname and system.verify_mode == ssl.CERT_REQUIRED
+    pinned = ControlPlaneTrust(certs.fingerprint).context()
+    for ctx in (system, pinned, agent_trust._leaf_context()):
+        assert ctx.minimum_version >= ssl.TLSVersion.TLSv1_2
+
+
+@pytest.mark.parametrize("floor", [ssl.TLSVersion.MINIMUM_SUPPORTED, ssl.TLSVersion.TLSv1_3])
+def test_system_context_only_raises_a_weak_minimum(monkeypatch, floor):
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = floor
+    monkeypatch.setattr(agent_trust, "first_use_context", lambda: ctx)
+    assert ControlPlaneTrust().context().minimum_version == max(floor, ssl.TLSVersion.TLSv1_2)
+
+
 # ── an HTTPS enrollment endpoint ──────────────────────────────────────────
 
 

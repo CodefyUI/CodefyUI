@@ -71,6 +71,19 @@ def first_use_context() -> ssl.SSLContext:
     return ssl.create_default_context()
 
 
+def _leaf_context() -> ssl.SSLContext:
+    """Read a leaf without CA validation, only for a pin check or a probe.
+
+    This context alone does not authenticate a peer. Application connections
+    must install both handshake hooks in ControlPlaneTrust.context first.
+    """
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    ctx.minimum_version = max(ctx.minimum_version, ssl.TLSVersion.TLSv1_2)
+    return ctx
+
+
 class ControlPlaneTrust:
     """The TLS verifier shared by enrollment and the worker socket.
 
@@ -99,11 +112,10 @@ class ControlPlaneTrust:
     def context(self) -> ssl.SSLContext:
         """A client context that runs :meth:`check` after each handshake."""
         if self.expected is not None:
-            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
+            ctx = _leaf_context()
         else:
             ctx = first_use_context()
+            ctx.minimum_version = max(ctx.minimum_version, ssl.TLSVersion.TLSv1_2)
         trust = self
 
         class PinnedSocket(ssl.SSLSocket):
@@ -131,9 +143,7 @@ def probe_fingerprint(url: str,
     if not host:
         return None
     port = parts.port or 443
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
+    ctx = _leaf_context()
     try:
         with socket.create_connection((host, port), timeout=timeout) as raw, \
                 ctx.wrap_socket(raw, server_hostname=host) as tls:
